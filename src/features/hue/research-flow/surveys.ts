@@ -41,6 +41,28 @@ export type PriceVerificationMethod =
 	| "public_menu"
 	| "photo_board";
 
+export type CustomerSegment =
+	| "local_resident"
+	| "student"
+	| "office_worker"
+	| "domestic_tourist"
+	| "international_tourist";
+
+export type CompetitorOperatingStatus =
+	| "open"
+	| "temporarily_closed"
+	| "permanently_closed";
+
+export type CompetitorPriceTier = "budget" | "mid" | "specialty" | "premium";
+
+export type CompetitorRatingPlatform =
+	| "google_maps"
+	| "foody"
+	| "shopee_food"
+	| "tripadvisor"
+	| "booking"
+	| "other";
+
 export type BaseObservation = {
 	id: string;
 	researchId: string;
@@ -71,6 +93,14 @@ export type CustomerSurveyRecord = BaseObservation & {
 	willingnessToPayVnd?: number | null;
 	/** Anonymous qualitative note — ZERO PII (no name/phone/email/GPS). */
 	interviewSummaryNote?: string | null;
+	/** Optional P1 structured fields (backward-compatible). */
+	customerSegment?: CustomerSegment | null;
+	themeTags?: string[];
+	incumbentNps?: number | null;
+	psmTooCheapVnd?: number | null;
+	psmBargainVnd?: number | null;
+	psmExpensiveVnd?: number | null;
+	psmTooExpensiveVnd?: number | null;
 };
 
 /** Price observation — NEVER counted as customer respondents. */
@@ -87,6 +117,7 @@ export type PriceObservationRecord = BaseObservation & {
 	matchedPoiId?: string | null;
 	outsideMapList?: boolean;
 	verificationMethod?: PriceVerificationMethod | null;
+	closedShop?: boolean;
 };
 
 /** Foot-traffic count — footfall is NEVER equated to orders. */
@@ -102,10 +133,30 @@ export type TrafficCountRecord = BaseObservation & {
 	anomalyNote?: string | null;
 };
 
+/** Competitor profile observation — NEVER counted as customer respondents. */
+export type CompetitorProfileRecord = BaseObservation & {
+	kind: "competitor_profile";
+	shopName: string;
+	matchedPoiId?: string | null;
+	outsideMapList?: boolean;
+	operatingStatus: CompetitorOperatingStatus;
+	priceTier: CompetitorPriceTier;
+	typicalPriceVnd: number;
+	seatingCapacity?: number | null;
+	peakOccupancyPct?: number | null;
+	ratingScore?: number | null;
+	reviewCount?: number | null;
+	ratingPlatform?: CompetitorRatingPlatform | null;
+	distanceM?: number | null;
+	uspNote?: string | null;
+	weaknessNote?: string | null;
+};
+
 export type PrimaryObservation =
 	| CustomerSurveyRecord
 	| PriceObservationRecord
-	| TrafficCountRecord;
+	| TrafficCountRecord
+	| CompetitorProfileRecord;
 
 export type ObservationScopeFilter = {
 	researchId?: string;
@@ -285,6 +336,27 @@ export const SURVEY_TIME_SLOTS: readonly SurveyTimeSlot[] = [
 	"evening",
 ];
 
+export const CUSTOMER_SEGMENTS: readonly CustomerSegment[] = [
+	"local_resident",
+	"student",
+	"office_worker",
+	"domestic_tourist",
+	"international_tourist",
+];
+
+export const COMPETITOR_OPERATING_STATUSES: readonly CompetitorOperatingStatus[] =
+	["open", "temporarily_closed", "permanently_closed"];
+
+export const COMPETITOR_PRICE_TIERS: readonly CompetitorPriceTier[] = [
+	"budget",
+	"mid",
+	"specialty",
+	"premium",
+];
+
+export const COMPETITOR_RATING_PLATFORMS: readonly CompetitorRatingPlatform[] =
+	["google_maps", "foody", "shopee_food", "tripadvisor", "booking", "other"];
+
 export const INTERVIEW_GUIDE_VI: InterviewGuide = {
 	title: "Hướng dẫn khảo sát 4 câu hỏi chuẩn",
 	noPiiReminder:
@@ -411,6 +483,64 @@ function isPriceVerificationMethod(
 		value === "public_menu" ||
 		value === "photo_board"
 	);
+}
+
+function isCustomerSegment(value: unknown): value is CustomerSegment {
+	return (
+		value === "local_resident" ||
+		value === "student" ||
+		value === "office_worker" ||
+		value === "domestic_tourist" ||
+		value === "international_tourist"
+	);
+}
+
+function isCompetitorOperatingStatus(
+	value: unknown,
+): value is CompetitorOperatingStatus {
+	return (
+		value === "open" ||
+		value === "temporarily_closed" ||
+		value === "permanently_closed"
+	);
+}
+
+function isCompetitorPriceTier(value: unknown): value is CompetitorPriceTier {
+	return (
+		value === "budget" ||
+		value === "mid" ||
+		value === "specialty" ||
+		value === "premium"
+	);
+}
+
+function isCompetitorRatingPlatform(
+	value: unknown,
+): value is CompetitorRatingPlatform {
+	return (
+		value === "google_maps" ||
+		value === "foody" ||
+		value === "shopee_food" ||
+		value === "tripadvisor" ||
+		value === "booking" ||
+		value === "other"
+	);
+}
+
+function cleanThemeTags(raw: unknown): string[] | undefined {
+	if (!Array.isArray(raw)) return undefined;
+	const seen = new Set<string>();
+	const tags: string[] = [];
+	for (const item of raw) {
+		if (typeof item !== "string") continue;
+		const trimmed = item.trim();
+		if (trimmed.length === 0 || trimmed.length > 60) continue;
+		const key = normalizeToken(trimmed);
+		if (seen.has(key)) continue;
+		seen.add(key);
+		tags.push(trimmed);
+	}
+	return tags;
 }
 
 function normalizeToken(value: string): string {
@@ -553,14 +683,96 @@ export function validateObservation(
 		) {
 			errors.push("Invalid tradeoffChoice.");
 		}
+		if (
+			record.customerSegment !== undefined &&
+			record.customerSegment !== null &&
+			!isCustomerSegment(record.customerSegment)
+		) {
+			errors.push("Invalid customerSegment.");
+		}
+		if (record.themeTags !== undefined) {
+			if (!Array.isArray(record.themeTags)) {
+				errors.push("themeTags must be an array of strings.");
+			} else {
+				for (const tag of record.themeTags) {
+					if (typeof tag !== "string") {
+						errors.push("Each themeTag must be a string.");
+						break;
+					}
+					const trimmed = tag.trim();
+					if (trimmed.length === 0 || trimmed.length > 60) {
+						errors.push("Each themeTag must be 1 to 60 characters.");
+						break;
+					}
+				}
+			}
+		}
+		if (record.incumbentNps !== undefined && record.incumbentNps !== null) {
+			if (
+				!Number.isInteger(record.incumbentNps) ||
+				record.incumbentNps < 0 ||
+				record.incumbentNps > 10
+			) {
+				errors.push("incumbentNps must be an integer between 0 and 10.");
+			}
+		}
+		const psmEntries: { label: string; value: number | null | undefined }[] = [
+			{ label: "psmTooCheapVnd", value: record.psmTooCheapVnd },
+			{ label: "psmBargainVnd", value: record.psmBargainVnd },
+			{ label: "psmExpensiveVnd", value: record.psmExpensiveVnd },
+			{ label: "psmTooExpensiveVnd", value: record.psmTooExpensiveVnd },
+		];
+		let psmValidNumbers = true;
+		for (const entry of psmEntries) {
+			if (entry.value !== undefined && entry.value !== null) {
+				if (!isFiniteNonNegative(entry.value)) {
+					errors.push(`${entry.label} must be >= 0 or null.`);
+					psmValidNumbers = false;
+				}
+			}
+		}
+		if (psmValidNumbers) {
+			const present = psmEntries
+				.map((entry, idx) =>
+					typeof entry.value === "number" ? { idx, value: entry.value } : null,
+				)
+				.filter(
+					(item): item is { idx: number; value: number } => item !== null,
+				);
+			for (let i = 1; i < present.length; i += 1) {
+				if (present[i]!.value < present[i - 1]!.value) {
+					errors.push(
+						"PSM prices must be monotonic: tooCheap <= bargain <= expensive <= tooExpensive.",
+					);
+					break;
+				}
+			}
+			if (
+				present.length === 4 &&
+				typeof record.psmTooExpensiveVnd === "number" &&
+				record.psmTooExpensiveVnd <= 0
+			) {
+				errors.push(
+					"psmTooExpensiveVnd must be greater than 0 when all 4 PSM prices are provided.",
+				);
+			}
+		}
 	} else if (record.kind === "price") {
 		if (!isNonEmptyString(record.shopName)) errors.push("Missing shopName.");
-		if (!isNonEmptyString(record.itemName)) errors.push("Missing itemName.");
-		if (!isNonEmptyString(record.servingSize))
-			errors.push("Missing servingSize.");
 		if (!isPurchaseChannel(record.channel)) errors.push("Invalid channel.");
-		if (!isPositiveFinite(record.regularPriceVnd)) {
-			errors.push("regularPriceVnd must be greater than 0.");
+		if (record.closedShop === true) {
+			if (!isFiniteNonNegative(record.regularPriceVnd)) {
+				errors.push(
+					"regularPriceVnd must be >= 0 for a closed-shop observation.",
+				);
+			}
+		} else {
+			if (!isNonEmptyString(record.itemName)) errors.push("Missing itemName.");
+			if (!isNonEmptyString(record.servingSize))
+				errors.push("Missing servingSize.");
+			if (!isPositiveFinite(record.regularPriceVnd)) {
+				errors.push("regularPriceVnd must be greater than 0.");
+			}
 		}
 		if (
 			record.promoPriceVnd !== undefined &&
@@ -634,6 +846,70 @@ export function validateObservation(
 			}
 		} else if (!isPositiveFinite(record.durationMinutes)) {
 			errors.push("durationMinutes must be greater than 0.");
+		}
+	} else if (record.kind === "competitor_profile") {
+		if (!isNonEmptyString(record.shopName)) errors.push("Missing shopName.");
+		if (!isCompetitorOperatingStatus(record.operatingStatus)) {
+			errors.push("Invalid operatingStatus.");
+		}
+		if (!isCompetitorPriceTier(record.priceTier)) {
+			errors.push("Invalid priceTier.");
+		}
+		if (record.operatingStatus === "permanently_closed") {
+			if (!isFiniteNonNegative(record.typicalPriceVnd)) {
+				errors.push(
+					"typicalPriceVnd must be >= 0 for a permanently closed competitor.",
+				);
+			}
+		} else if (!isPositiveFinite(record.typicalPriceVnd)) {
+			errors.push("typicalPriceVnd must be greater than 0.");
+		}
+		if (
+			record.seatingCapacity !== undefined &&
+			record.seatingCapacity !== null &&
+			(!Number.isInteger(record.seatingCapacity) || record.seatingCapacity < 0)
+		) {
+			errors.push("seatingCapacity must be a non-negative integer or null.");
+		}
+		if (
+			record.peakOccupancyPct !== undefined &&
+			record.peakOccupancyPct !== null &&
+			(!Number.isFinite(record.peakOccupancyPct) ||
+				record.peakOccupancyPct < 0 ||
+				record.peakOccupancyPct > 100)
+		) {
+			errors.push("peakOccupancyPct must be between 0 and 100.");
+		}
+		if (
+			record.ratingPlatform !== undefined &&
+			record.ratingPlatform !== null &&
+			!isCompetitorRatingPlatform(record.ratingPlatform)
+		) {
+			errors.push("Invalid ratingPlatform.");
+		}
+		if (record.ratingScore !== undefined && record.ratingScore !== null) {
+			const maxRating = record.ratingPlatform === "booking" ? 10 : 5;
+			if (
+				!Number.isFinite(record.ratingScore) ||
+				record.ratingScore < 0 ||
+				record.ratingScore > maxRating
+			) {
+				errors.push(`ratingScore must be between 0 and ${maxRating}.`);
+			}
+		}
+		if (
+			record.reviewCount !== undefined &&
+			record.reviewCount !== null &&
+			(!Number.isInteger(record.reviewCount) || record.reviewCount < 0)
+		) {
+			errors.push("reviewCount must be a non-negative integer or null.");
+		}
+		if (
+			record.distanceM !== undefined &&
+			record.distanceM !== null &&
+			!isFiniteNonNegative(record.distanceM)
+		) {
+			errors.push("distanceM must be >= 0 or null.");
 		}
 	} else {
 		errors.push("Unknown observation kind.");
@@ -1048,6 +1324,7 @@ export function latestShopQuotes(rows: readonly PriceObservationRecord[]) {
 	const latest = new Map<string, PriceObservationRecord>();
 	for (const row of rows) {
 		if (!isValidHueObservedAt(row.observedAt)) continue;
+		if (row.closedShop === true) continue;
 		const key = JSON.stringify([priceGroupKey(row), shopDedupKey(row)]);
 		const prev = latest.get(key);
 		if (!prev || newerObservation(row, prev)) latest.set(key, row);
@@ -1060,7 +1337,13 @@ export function summarizePriceObservations(
 ): PriceGroupSummary[] {
 	const groups = new Map<string, PriceObservationRecord[]>();
 	for (const row of records) {
-		if (row.kind !== "price" || !isValidHueObservedAt(row.observedAt)) continue;
+		if (
+			row.kind !== "price" ||
+			!isValidHueObservedAt(row.observedAt) ||
+			row.closedShop === true
+		) {
+			continue;
+		}
 		const key = priceGroupKey(row);
 		const bucket = groups.get(key);
 		if (bucket) bucket.push(row);
@@ -1125,17 +1408,23 @@ export function summarizeCheckedCompetitors(
 		if (row.kind !== "price" || !isValidHueObservedAt(row.observedAt)) continue;
 		const key = shopDedupKey(row);
 
-		if (!isFieldVerifiedPriceObservation(row)) {
-			unverifiedShops.add(key);
-			continue;
-		}
-
 		const hasMatchedPoi =
 			typeof row.matchedPoiId === "string" &&
 			row.matchedPoiId.trim().length > 0;
 		const matchesMapPoiId =
 			hasMatchedPoi &&
 			normalizedMapPois.has(normalizeToken(row.matchedPoiId as string));
+		const isVerifiedClosedMapShop =
+			row.sourceType === "field" &&
+			row.closedShop === true &&
+			mapPoiIds !== undefined &&
+			matchesMapPoiId &&
+			row.outsideMapList !== true;
+
+		if (!isFieldVerifiedPriceObservation(row) && !isVerifiedClosedMapShop) {
+			unverifiedShops.add(key);
+			continue;
+		}
 
 		let isOnMap: boolean | null;
 		if (row.outsideMapList === true) {
@@ -1353,6 +1642,39 @@ function normalizeLegacyRecord(
 				: raw.interviewSummaryNote === null
 					? { interviewSummaryNote: null }
 					: {}),
+			...(isCustomerSegment(raw.customerSegment)
+				? { customerSegment: raw.customerSegment }
+				: raw.customerSegment === null
+					? { customerSegment: null }
+					: {}),
+			...(Array.isArray(raw.themeTags)
+				? { themeTags: cleanThemeTags(raw.themeTags) ?? [] }
+				: {}),
+			...(typeof raw.incumbentNps === "number"
+				? { incumbentNps: raw.incumbentNps }
+				: raw.incumbentNps === null
+					? { incumbentNps: null }
+					: {}),
+			...(typeof raw.psmTooCheapVnd === "number"
+				? { psmTooCheapVnd: raw.psmTooCheapVnd }
+				: raw.psmTooCheapVnd === null
+					? { psmTooCheapVnd: null }
+					: {}),
+			...(typeof raw.psmBargainVnd === "number"
+				? { psmBargainVnd: raw.psmBargainVnd }
+				: raw.psmBargainVnd === null
+					? { psmBargainVnd: null }
+					: {}),
+			...(typeof raw.psmExpensiveVnd === "number"
+				? { psmExpensiveVnd: raw.psmExpensiveVnd }
+				: raw.psmExpensiveVnd === null
+					? { psmExpensiveVnd: null }
+					: {}),
+			...(typeof raw.psmTooExpensiveVnd === "number"
+				? { psmTooExpensiveVnd: raw.psmTooExpensiveVnd }
+				: raw.psmTooExpensiveVnd === null
+					? { psmTooExpensiveVnd: null }
+					: {}),
 		};
 		const check = validateObservation(candidate);
 		if (!check.valid) {
@@ -1403,6 +1725,93 @@ function normalizeLegacyRecord(
 				? { verificationMethod: raw.verificationMethod }
 				: raw.verificationMethod === null
 					? { verificationMethod: null }
+					: {}),
+			...(typeof raw.closedShop === "boolean"
+				? { closedShop: raw.closedShop }
+				: {}),
+		};
+		const check = validateObservation(candidate);
+		if (!check.valid) {
+			return {
+				record: null,
+				legacyNullDuration: false,
+				rejection: {
+					id: rawId,
+					reason: "invalid_fields",
+					detail: check.errors.join(" "),
+				},
+			};
+		}
+		return { record: candidate, legacyNullDuration: false, rejection: null };
+	}
+
+	if (kind === "competitor_profile") {
+		const candidate: CompetitorProfileRecord = {
+			kind: "competitor_profile",
+			id: typeof raw.id === "string" ? raw.id : "",
+			researchId: typeof raw.researchId === "string" ? raw.researchId : "",
+			siteId: typeof raw.siteId === "string" ? raw.siteId : "",
+			observedAt: typeof raw.observedAt === "string" ? raw.observedAt : "",
+			sourceType: isSourceType(raw.sourceType) ? raw.sourceType : "field",
+			consentSaved: Boolean(raw.consentSaved),
+			shopName: typeof raw.shopName === "string" ? raw.shopName : "",
+			...(typeof raw.matchedPoiId === "string"
+				? { matchedPoiId: raw.matchedPoiId }
+				: raw.matchedPoiId === null
+					? { matchedPoiId: null }
+					: {}),
+			...(typeof raw.outsideMapList === "boolean"
+				? { outsideMapList: raw.outsideMapList }
+				: {}),
+			operatingStatus: isCompetitorOperatingStatus(raw.operatingStatus)
+				? raw.operatingStatus
+				: ("invalid" as CompetitorOperatingStatus),
+			priceTier: isCompetitorPriceTier(raw.priceTier)
+				? raw.priceTier
+				: ("invalid" as CompetitorPriceTier),
+			typicalPriceVnd:
+				typeof raw.typicalPriceVnd === "number"
+					? raw.typicalPriceVnd
+					: Number.NaN,
+			...(typeof raw.seatingCapacity === "number"
+				? { seatingCapacity: raw.seatingCapacity }
+				: raw.seatingCapacity === null
+					? { seatingCapacity: null }
+					: {}),
+			...(typeof raw.peakOccupancyPct === "number"
+				? { peakOccupancyPct: raw.peakOccupancyPct }
+				: raw.peakOccupancyPct === null
+					? { peakOccupancyPct: null }
+					: {}),
+			...(typeof raw.ratingScore === "number"
+				? { ratingScore: raw.ratingScore }
+				: raw.ratingScore === null
+					? { ratingScore: null }
+					: {}),
+			...(typeof raw.reviewCount === "number"
+				? { reviewCount: raw.reviewCount }
+				: raw.reviewCount === null
+					? { reviewCount: null }
+					: {}),
+			...(isCompetitorRatingPlatform(raw.ratingPlatform)
+				? { ratingPlatform: raw.ratingPlatform }
+				: raw.ratingPlatform === null
+					? { ratingPlatform: null }
+					: {}),
+			...(typeof raw.distanceM === "number"
+				? { distanceM: raw.distanceM }
+				: raw.distanceM === null
+					? { distanceM: null }
+					: {}),
+			...(typeof raw.uspNote === "string"
+				? { uspNote: raw.uspNote }
+				: raw.uspNote === null
+					? { uspNote: null }
+					: {}),
+			...(typeof raw.weaknessNote === "string"
+				? { weaknessNote: raw.weaknessNote }
+				: raw.weaknessNote === null
+					? { weaknessNote: null }
 					: {}),
 		};
 		const check = validateObservation(candidate);
@@ -1835,6 +2244,37 @@ export function applySurveysImport(
 	return next;
 }
 
-export function getInterviewGuide(locale: Locale): InterviewGuide {
-	return locale === "en" ? INTERVIEW_GUIDE_EN : INTERVIEW_GUIDE_VI;
+const INDUSTRY_Q4_OVERRIDES: Record<string, { vi: string; en: string }> = {
+	restaurant: {
+		vi: "Nếu chọn giữa quán gần cách 3 phút giá 90.000đ/suất và quán xa cách 10 phút giá 65.000đ/suất, bạn chọn bên nào và vì sao?",
+		en: "Between a 3-minute walk at 90,000 VND per meal and a 10-minute walk at 65,000 VND per meal, which would you pick and why?",
+	},
+	hotel: {
+		vi: "Nếu chọn giữa khách sạn gần trung tâm cách 3 phút giá 900.000đ/đêm và lựa chọn xa hơn cách 10 phút giá 650.000đ/đêm, bạn chọn bên nào và vì sao?",
+		en: "Between a hotel 3 minutes away at 900,000 VND per night and one 10 minutes away at 650,000 VND per night, which would you pick and why?",
+	},
+	school: {
+		vi: "Nếu chọn giữa cơ sở gần cách 3 phút phí 300.000đ và cơ sở xa hơn cách 10 phút phí 200.000đ, bạn chọn bên nào và vì sao?",
+		en: "Between a center 3 minutes away at 300,000 VND and one 10 minutes away at 200,000 VND, which would you pick and why?",
+	},
+	tourism: {
+		vi: "Nếu chọn giữa dịch vụ gần điểm tham quan cách 3 phút giá 150.000đ và lựa chọn xa hơn cách 10 phút giá 100.000đ, bạn chọn bên nào và vì sao?",
+		en: "Between a service 3 minutes from the attraction at 150,000 VND and one 10 minutes away at 100,000 VND, which would you pick and why?",
+	},
+};
+
+export function getInterviewGuide(
+	locale: Locale,
+	industry?: string,
+): InterviewGuide {
+	const base = locale === "en" ? INTERVIEW_GUIDE_EN : INTERVIEW_GUIDE_VI;
+	const normalized = industry?.trim().toLowerCase() ?? "";
+	const override = INDUSTRY_Q4_OVERRIDES[normalized];
+	if (!override) return base;
+	return {
+		...base,
+		questions: base.questions.map((q) =>
+			q.id === "q4" ? { ...q, question: override[locale] } : q,
+		),
+	};
 }

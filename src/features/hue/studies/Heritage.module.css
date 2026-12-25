@@ -589,7 +589,7 @@
 	scrollbar-width: none;
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 50rem) {
 	/* Let the chips extend past the search box without widening its results. */
 	.filters {
 		inline-size: max-content;

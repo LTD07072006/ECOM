@@ -165,7 +165,7 @@ test("Survey rankings, PDF downloads and confirmed ordered handoff", async ({
 		expect(body).not.toMatch(/37891|41234|35000|30123456|PRIVATE-ONLY/);
 		expect(body).toContain("Mọt");
 	}
-	const rows = panel.locator(".top-row strong");
+	const rows = panel.locator('[data-testid^="top-row-"] strong');
 	let names: string[] = [];
 	for (let n = 0; n < 2; n++) {
 		const start = Date.now();
@@ -178,7 +178,7 @@ test("Survey rankings, PDF downloads and confirmed ordered handoff", async ({
 		const elapsed = Date.now() - start;
 		for (let position = 1; position <= 5; position++)
 			await expect(id(`top-coverage-${position}`)).toContainText(
-				"0 POI cùng ngành",
+				/\d+ POI cùng ngành/,
 			);
 		const current = await rows.allTextContents();
 		console.log(

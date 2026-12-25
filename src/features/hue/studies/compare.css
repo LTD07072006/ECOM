@@ -2038,3 +2038,133 @@
 		max-block-size: 15rem;
 	}
 }
+
+/* ====================================== P1 Finance Depth & Cannibalization */
+.study-compare-cannibalization,
+.study-compare-capex,
+.study-compare-invest-metrics,
+.study-compare-tornado-wrap,
+.study-compare-heatmap-wrap {
+	display: grid;
+	gap: 0.65rem;
+	margin-block-start: 1rem;
+	padding-block-start: 0.85rem;
+	border-block-start: 1px solid var(--lane-rule);
+	min-inline-size: 0;
+}
+
+.study-compare-capex > summary {
+	cursor: pointer;
+	font-size: 0.9rem;
+	font-weight: 700;
+	color: var(--lane-ink);
+}
+
+.study-compare-capex > summary:focus-visible {
+	outline: 2px solid var(--accent-teal-deep, #174b68);
+	outline-offset: 2px;
+}
+
+.study-compare-season-controls,
+.study-compare-invest-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem 0.85rem;
+}
+
+.study-compare-invest-head h3,
+.study-compare-invest-head h4,
+.study-compare-cannibalization h3 {
+	margin: 0;
+	font-size: 0.95rem;
+}
+
+.study-compare-tornado-grid {
+	display: grid;
+	gap: 0.85rem;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+}
+
+.study-compare-heatmap td {
+	font-variant-numeric: tabular-nums;
+	text-align: end;
+	white-space: nowrap;
+}
+
+.study-compare-heatmap td[data-band="deficit"] {
+	background: #fdf0eb;
+	color: #8c2d19;
+}
+
+.study-compare-heatmap td[data-band="tight"] {
+	background: #fef7e6;
+	color: #7c4d12;
+}
+
+.study-compare-heatmap td[data-band="healthy"] {
+	background: #eaf5f1;
+	color: #0e5a4f;
+}
+
+.study-compare-heatmap td[data-base="true"] {
+	outline: 2px solid var(--accent-teal-deep, #174b68);
+	outline-offset: -2px;
+	font-weight: 700;
+}
+
+/* ============================================ Wave 2 Preview & Campus Box */
+.study-compare-preview-details {
+	margin-block-start: 0.75rem;
+	padding: 0.7rem 0.9rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.5rem;
+	background: var(--lane-surface);
+	min-inline-size: 0;
+}
+
+.study-compare-preview-details > summary {
+	cursor: pointer;
+	font-size: 0.875rem;
+	font-weight: 700;
+	color: var(--lane-ink);
+}
+
+.study-compare-preview-details > summary:focus-visible {
+	outline: 2px solid var(--accent-teal-deep, #174b68);
+	outline-offset: 2px;
+}
+
+.study-compare-preview-body {
+	display: grid;
+	gap: 0.6rem;
+	margin-block-start: 0.65rem;
+	min-inline-size: 0;
+}
+
+.study-compare-campus-callout {
+	margin-block-start: 0.75rem;
+	padding: 0.75rem 0.9rem;
+	border: 1px solid #b8d2df;
+	border-radius: 0.5rem;
+	background: #f4f9fb;
+	display: grid;
+	gap: 0.4rem;
+	min-inline-size: 0;
+}
+
+.study-compare-campus-callout h3 {
+	margin: 0;
+	font-size: 0.875rem;
+	color: var(--lane-ink);
+}
+
+.study-compare-campus-list {
+	margin: 0;
+	padding-inline-start: 1.15rem;
+	display: grid;
+	gap: 0.25rem;
+	font-size: 0.8125rem;
+	line-height: 1.45;
+}

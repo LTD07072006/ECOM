@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { type CompareFinance, SURPLUS_BASIS_NOTE } from "../compare-finance";
+import { TornadoSensitivityChart } from "../HueCharts";
 import type {
 	MarketAndBreakEvenResult,
 	MarketAndBreakEvenInput,
@@ -266,6 +267,7 @@ const sensitivityLabels = {
 	price: ["Giá bán", "Price"],
 	cost: ["Biến phí", "Variable cost"],
 	share: ["Thị phần", "Share"],
+	days: ["Ngày mở/tháng", "Open days/month"],
 };
 
 export function ScenarioResults({
@@ -340,33 +342,40 @@ export function ScenarioResults({
 						: "Choose a change above 0 and at most 100%."}
 				</p>
 			) : (
-				<div className="rf-depth-table-wrap">
-					<table className="rf-depth-table">
-						<caption>
-							{vi
-								? "Thay đổi chênh lệch sau định phí (đ/tháng). Mỗi hàng độc lập."
-								: "Surplus change (VND/month). Each row is independent."}
-						</caption>
-						<thead>
-							<tr>
-								<th>{vi ? "Biến" : "Input"}</th>
-								<th>−{shock}%</th>
-								<th>+{shock}%</th>
-							</tr>
-						</thead>
-						<tbody>
-							{rows.map((row) => (
-								<tr key={row.field}>
-									<th scope="row">
-										{sensitivityLabels[row.field][vi ? 0 : 1]}
-									</th>
-									<td>{money(row.lowerDeltaVnd)}</td>
-									<td>{money(row.upperDeltaVnd)}</td>
+				<>
+					<TornadoSensitivityChart
+						rows={rows}
+						shockPercent={Number(shock)}
+						locale={locale}
+					/>
+					<div className="rf-depth-table-wrap">
+						<table className="rf-depth-table">
+							<caption>
+								{vi
+									? "Thay đổi chênh lệch sau định phí (đ/tháng). Mỗi hàng độc lập."
+									: "Surplus change (VND/month). Each row is independent."}
+							</caption>
+							<thead>
+								<tr>
+									<th>{vi ? "Biến" : "Input"}</th>
+									<th>−{shock}%</th>
+									<th>+{shock}%</th>
 								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
+							</thead>
+							<tbody>
+								{rows.map((row) => (
+									<tr key={row.field}>
+										<th scope="row">
+											{sensitivityLabels[row.field][vi ? 0 : 1]}
+										</th>
+										<td>{money(row.lowerDeltaVnd)}</td>
+										<td>{money(row.upperDeltaVnd)}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				</>
 			)}
 		</>
 	);

@@ -108,6 +108,22 @@ const copy = {
 		cashFlowEndNet: (months: number) => `Vị thế tiền ròng T${months}`,
 		cashFlowTableCaption: "Bảng tổng hợp dòng tiền tích lũy",
 		cashFlowSite: "Điểm",
+		cashFlowWorkingCapital: "Đệm vốn lưu động tối thiểu",
+		cashFlowTroughMonth: (month: number) => `đáy tháng ${month}`,
+		tornadoTitle: "Biểu đồ tornado độ nhạy",
+		tornadoEmpty: "Chưa đủ dữ liệu để vẽ phân tích độ nhạy.",
+		tornadoNegative: "Tác động giảm thặng dư",
+		tornadoPositive: "Tác động tăng thặng dư",
+		tornadoFieldLabels: {
+			orders: "Số đơn/ngày",
+			price: "Giá bán",
+			variableCost: "Biến phí/đơn",
+			cost: "Biến phí/đơn",
+			rent: "Tiền thuê",
+			otherFixed: "Chi phí cố định khác",
+			share: "Thị phần mục tiêu",
+			days: "Ngày mở cửa/tháng",
+		} as Record<string, string>,
 		money: "₫",
 		monthsUnit: "tháng",
 	},
@@ -174,6 +190,22 @@ const copy = {
 		cashFlowEndNet: (months: number) => `Net cash position M${months}`,
 		cashFlowTableCaption: "Cumulative cash flow summary table",
 		cashFlowSite: "Site",
+		cashFlowWorkingCapital: "Min working-capital buffer",
+		cashFlowTroughMonth: (month: number) => `trough M${month}`,
+		tornadoTitle: "Sensitivity tornado chart",
+		tornadoEmpty: "Not enough data to draw sensitivity analysis.",
+		tornadoNegative: "Lower surplus impact",
+		tornadoPositive: "Higher surplus impact",
+		tornadoFieldLabels: {
+			orders: "Orders/day",
+			price: "Unit price",
+			variableCost: "Variable cost",
+			cost: "Variable cost",
+			rent: "Rent",
+			otherFixed: "Other fixed costs",
+			share: "Target share",
+			days: "Open days/month",
+		} as Record<string, string>,
 		money: "₫",
 		monthsUnit: "mo",
 	},
@@ -1018,6 +1050,16 @@ export function CumulativeCashFlowChart({
 		(entry) => entry.schedule.usable && entry.schedule.points.length > 0,
 	);
 	const hasDeposit = usableSites.some((entry) => entry.schedule.deposit > 0);
+	const hasWorkingCapitalInfo = usableSites.some((entry) => {
+		const s = entry.schedule;
+		return (
+			s.seasonalityApplied ||
+			s.rampUpApplied ||
+			(s.minCumulativeCashFlow !== null &&
+				s.fitOut !== null &&
+				s.minCumulativeCashFlow < -s.fitOut)
+		);
+	});
 
 	const width = 460;
 	const height = 220;
@@ -1197,6 +1239,9 @@ export function CumulativeCashFlowChart({
 								{hasDeposit ? (
 									<th scope="col">{text.cashFlowEndNet(horizon)}</th>
 								) : null}
+								{hasWorkingCapitalInfo ? (
+									<th scope="col">{text.cashFlowWorkingCapital}</th>
+								) : null}
 							</tr>
 						</thead>
 						<tbody>
@@ -1223,6 +1268,17 @@ export function CumulativeCashFlowChart({
 									{hasDeposit ? (
 										<td>{money(entry.schedule.endCumulativeNetCash)}</td>
 									) : null}
+									{hasWorkingCapitalInfo ? (
+										<td>
+											{entry.schedule.minWorkingCapitalBufferVnd !== null
+												? `${money(entry.schedule.minWorkingCapitalBufferVnd)}${
+														entry.schedule.cashTroughMonth !== null
+															? ` (${text.cashFlowTroughMonth(entry.schedule.cashTroughMonth)})`
+															: ""
+													}`
+												: "—"}
+										</td>
+									) : null}
 								</tr>
 							))}
 						</tbody>
@@ -1230,6 +1286,210 @@ export function CumulativeCashFlowChart({
 				</div>
 			) : null}
 
+			<p className="hue-chart-note">{SURPLUS_BASIS_NOTE[locale]}</p>
+		</section>
+	);
+}
+
+/* ------------------------------------------------- tornado sensitivity */
+
+export type TornadoSensitivityRow = {
+	field: string;
+	label?: string;
+	lowerDeltaVnd: number | null;
+	upperDeltaVnd: number | null;
+	impact: number;
+};
+
+export type TornadoSensitivityChartProps = {
+	rows: readonly TornadoSensitivityRow[];
+	shockPercent: number;
+	locale?: Locale;
+	title?: string;
+};
+
+/**
+ * Center-axis diverging horizontal bar SVG for one-at-a-time sensitivity rows.
+ * Negative deltas render terracotta (`#b0511b`) to the left; positive deltas
+ * render teal-navy (`#174b68`) to the right. Missing (`null`) values render `—`.
+ */
+export function TornadoSensitivityChart({
+	rows,
+	shockPercent,
+	locale: localeProp,
+	title,
+}: TornadoSensitivityChartProps) {
+	const contextLocale = useLocale();
+	const locale = localeProp ?? contextLocale;
+	const text = copy[locale];
+	const titleId = useId();
+
+	const heading = title ?? text.tornadoTitle;
+	const shockText = formatNumber(locale, Math.abs(shockPercent), {
+		maximumFractionDigits: 1,
+	});
+	const formatDelta = (value: number | null): string => {
+		if (value === null || !Number.isFinite(value)) return "—";
+		const sign = value > 0 ? "+" : value < 0 ? "−" : "";
+		return `${sign}${formatNumber(locale, Math.abs(value), { maximumFractionDigits: 0 })} ${text.money}`;
+	};
+
+	const labelOf = (row: TornadoSensitivityRow): string =>
+		row.label ?? text.tornadoFieldLabels[row.field] ?? row.field;
+
+	const maxAbs = Math.max(
+		1,
+		...rows.flatMap((row) => [
+			row.lowerDeltaVnd !== null && Number.isFinite(row.lowerDeltaVnd)
+				? Math.abs(row.lowerDeltaVnd)
+				: 0,
+			row.upperDeltaVnd !== null && Number.isFinite(row.upperDeltaVnd)
+				? Math.abs(row.upperDeltaVnd)
+				: 0,
+		]),
+	);
+
+	const width = 460;
+	const labelCol = 112;
+	const valueCol = 62;
+	const plotLeft = labelCol + valueCol;
+	const plotRight = width - valueCol;
+	const cx = (plotLeft + plotRight) / 2;
+	const half = (plotRight - plotLeft) / 2;
+	const rowHeight = 36;
+	const top = 26;
+	const height = Math.max(top + 24, top + rows.length * rowHeight + 8);
+
+	const barWidth = (value: number | null): number =>
+		value === null || !Number.isFinite(value)
+			? 0
+			: (Math.abs(value) / maxAbs) * half;
+
+	const summary = rows
+		.map(
+			(row) =>
+				`${labelOf(row)}: −${shockText}% ${formatDelta(row.lowerDeltaVnd)}, +${shockText}% ${formatDelta(row.upperDeltaVnd)}`,
+		)
+		.join(". ");
+
+	return (
+		<section className="hue-chart hue-chart-tornado" aria-labelledby={titleId}>
+			<h4 id={titleId} className="hue-chart-title">
+				{heading}
+			</h4>
+			{rows.length > 0 ? (
+				<>
+					<svg
+						className="hue-chart-svg hue-chart-svg-wide hue-chart-svg-tornado"
+						viewBox={`0 0 ${width} ${height}`}
+						role="img"
+						aria-label={`${heading}. ${summary}`}
+					>
+						<title>{`${heading}. ${summary}`}</title>
+						<text
+							className="hue-chart-axis-label"
+							x={cx - 8}
+							y={14}
+							textAnchor="end"
+						>
+							{`−${shockText}%`}
+						</text>
+						<text
+							className="hue-chart-axis-label"
+							x={cx + 8}
+							y={14}
+							textAnchor="start"
+						>
+							{`+${shockText}%`}
+						</text>
+						<line
+							className="hue-chart-axis"
+							x1={cx}
+							y1={18}
+							x2={cx}
+							y2={height - 6}
+						/>
+						{rows.map((row, index) => {
+							const y = top + index * rowHeight;
+							const lower = row.lowerDeltaVnd;
+							const upper = row.upperDeltaVnd;
+							const lowerW = barWidth(lower);
+							const upperW = barWidth(upper);
+							const drawBar = (
+								val: number | null,
+								barW: number,
+								barY: number,
+								keySuffix: string,
+							) => {
+								if (val === null || !Number.isFinite(val) || barW <= 0)
+									return null;
+								const isNeg = val < 0;
+								return (
+									<rect
+										key={`${row.field}-${keySuffix}`}
+										className={`hue-chart-bar ${isNeg ? "is-negative" : "is-positive"}`}
+										x={isNeg ? cx - barW : cx}
+										y={barY}
+										width={barW}
+										height={10}
+										rx={2}
+										fill={isNeg ? "#b0511b" : "#174b68"}
+									/>
+								);
+							};
+
+							return (
+								<g key={row.field}>
+									<text
+										className="hue-chart-label"
+										x={0}
+										y={y + 18}
+										textAnchor="start"
+									>
+										{labelOf(row)}
+									</text>
+									{drawBar(lower, lowerW, y + 4, "lower")}
+									{drawBar(upper, upperW, y + 17, "upper")}
+									<text
+										className="hue-chart-value"
+										x={plotLeft - 4}
+										y={y + 13}
+										textAnchor="end"
+									>
+										{formatDelta(lower)}
+									</text>
+									<text
+										className="hue-chart-value"
+										x={plotRight + 4}
+										y={y + 26}
+										textAnchor="start"
+									>
+										{formatDelta(upper)}
+									</text>
+								</g>
+							);
+						})}
+					</svg>
+					<div className="hue-chart-tornado-legend" aria-hidden="true">
+						<span>
+							<span
+								className="hue-chart-key"
+								style={{ background: "#b0511b" }}
+							/>{" "}
+							{text.tornadoNegative}
+						</span>
+						<span>
+							<span
+								className="hue-chart-key"
+								style={{ background: "#174b68" }}
+							/>{" "}
+							{text.tornadoPositive}
+						</span>
+					</div>
+				</>
+			) : (
+				<p className="hue-hint">{text.tornadoEmpty}</p>
+			)}
 			<p className="hue-chart-note">{SURPLUS_BASIS_NOTE[locale]}</p>
 		</section>
 	);

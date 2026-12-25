@@ -1,0 +1,41 @@
+# Optional standalone Valhalla routing engine for strict walking isochrones
+# on `/hue/compare` and `/api/hue/isochrone?strict=1`.
+#
+# Quick start:
+#   docker compose -f docker-compose.valhalla.yml up -d
+#   # Then set in your Next.js environment (.env.local):
+#   # ECOM_VALHALLA_URL=http://127.0.0.1:8002
+#
+# Fast Huế-only build (<30s instead of full Vietnam):
+#   1. Place a pre-clipped Huế extract at `./data/hue-latest.osm.pbf`
+#   2. Mount it into `/custom_files/hue-latest.osm.pbf` and unset `tile_urls`:
+#      volumes:
+#        - valhalla_hue_tiles:/custom_files
+#        - ./data/hue-latest.osm.pbf:/custom_files/hue-latest.osm.pbf:ro
+
+services:
+  valhalla:
+    image: ghcr.io/valhalla/valhalla-scripted:latest
+    container_name: ecom-valhalla-hue
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${VALHALLA_PORT:-8002}:8002"
+    volumes:
+      - valhalla_hue_tiles:/custom_files
+    environment:
+      tile_urls: "${VALHALLA_TILE_URLS:-https://download.geofabrik.de/asia/vietnam/vietnam-latest.osm.pbf}"
+      build_elevation: "False"
+      build_admins: "False"
+      build_time_zones: "False"
+      serve_tiles: "True"
+      use_tiles_ignore_pbf: "True"
+      force_rebuild: "False"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8002/status >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+volumes:
+  valhalla_hue_tiles:

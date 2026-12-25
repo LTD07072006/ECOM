@@ -15,6 +15,7 @@ import {
 	INTERVIEW_GUIDE_EN,
 	INTERVIEW_GUIDE_VI,
 	isFieldVerifiedPriceObservation,
+	latestShopQuotes,
 	loadSurveysFromStorage,
 	type PriceObservationRecord,
 	type PrimaryObservation,
@@ -28,6 +29,7 @@ import {
 	type TrafficCountRecord,
 	upsertObservation,
 	validateAndClassifyBatch,
+	validateObservation,
 } from "../../src/features/hue/research-flow/surveys";
 
 function createMemoryStorage(initial?: Record<string, string>) {
@@ -774,4 +776,126 @@ test("D06 WTP segmentation keeps missing values and reported spending independen
 		denominator: 5,
 		missingCount: 1,
 	});
+});
+
+test("closedShop validates with zero price/empty item, persists in storage, excludes from medians, counts as checked on-map shop, and emits conflict reconciliation", () => {
+	const closedShop = makePrice({
+		id: "closed-1",
+		sourceType: "field",
+		verificationMethod: null,
+		shopName: "Quán Đã Nghỉ",
+		itemName: "",
+		servingSize: "",
+		regularPriceVnd: 0,
+		matchedPoiId: "poi-closed",
+		closedShop: true,
+		sourceNote: "Cửa đóng kín",
+	});
+	const openShop = makePrice({
+		id: "open-1",
+		sourceType: "field",
+		verificationMethod: "on_site_menu",
+		shopName: "Quán Mở",
+		itemName: "Cà phê muối",
+		servingSize: "M",
+		regularPriceVnd: 30_000,
+		matchedPoiId: "poi-open",
+	});
+	const openShopInvalid = makePrice({
+		id: "open-bad",
+		itemName: "",
+		servingSize: "",
+		regularPriceVnd: 0,
+	});
+
+	expect(validateObservation(closedShop).valid).toBe(true);
+	expect(validateObservation(openShopInvalid).valid).toBe(false);
+
+	const storage = createMemoryStorage({
+		[primarySurveyStorageKey]: JSON.stringify({
+			version: SURVEY_STORAGE_VERSION,
+			records: [closedShop, openShop],
+		}),
+	});
+	const loaded = loadSurveysFromStorage(storage);
+	expect(loaded.status).toBe("ok");
+	expect(
+		(loaded.records.find((r) => r.id === "closed-1") as PriceObservationRecord)
+			.closedShop,
+	).toBe(true);
+
+	expect(latestShopQuotes([closedShop, openShop]).map((r) => r.id)).toEqual([
+		"open-1",
+	]);
+	const groups = summarizePriceObservations([closedShop, openShop]);
+	expect(groups).toHaveLength(1);
+	expect(groups[0]?.medianRegularPriceVnd).toBe(30_000);
+
+	const checked = summarizeCheckedCompetitors(
+		[closedShop, openShop],
+		["poi-closed", "poi-open"],
+	);
+	expect(checked.checkedMapShopCount).toBe(2);
+	expect(checked.unverifiedPublicMenuShopCount).toBe(0);
+
+	const metrics = selectObservationMetrics([closedShop, openShop], {
+		minSample: 5,
+		mapPoiIds: ["poi-closed", "poi-open"],
+	});
+	expect(metrics.observedPriceSummary.priceVnd).toBe(30_000);
+	expect(metrics.observedPriceSummary.sampleSize).toBe(1);
+	expect(metrics.matchingPriceRows.map((r) => r.id)).toEqual(["open-1"]);
+	expect(
+		metrics.reconciliationObservations.find(
+			(row) => row.id === "recon-price-closed-1",
+		),
+	).toMatchObject({
+		status: "conflict",
+		closedShop: true,
+	});
+});
+
+test("PrimarySurveyPanel renders enhanced JSON I/O controls, closed-shop badge, and nearbyPois prop", () => {
+	const closedShop = makePrice({
+		id: "p-closed-ui",
+		sourceType: "field",
+		shopName: "Quán Cũ",
+		itemName: "",
+		servingSize: "",
+		regularPriceVnd: 0,
+		matchedPoiId: "poi-1",
+		closedShop: true,
+	});
+	const viHtml = renderToStaticMarkup(
+		createElement(PrimarySurveyPanel, {
+			locale: "vi",
+			researchId: "r-1",
+			siteId: "site-a",
+			siteName: "Cà phê Chân Cầu",
+			records: [closedShop],
+			minSample: 10,
+			consent: true,
+			nearbyPois: [{ id: "poi-1", name: "Quán Cũ", distanceM: 120 }],
+			onChange: () => {},
+		}),
+	);
+	expect(viHtml).toContain("Xuất tất cả điểm trong phiên");
+	expect(viHtml).toContain("Tải tệp .json");
+	expect(viHtml).toContain("Sao chép JSON");
+	expect(viHtml).toContain('type="file"');
+	expect(viHtml).toContain('accept=".json,application/json"');
+
+	const preview = previewSurveysImport(
+		JSON.stringify({
+			version: SURVEY_STORAGE_VERSION,
+			records: [{ ...closedShop, sourceNote: "Xác nhận lại" }],
+		}),
+		[closedShop],
+	);
+	expect(preview.ok).toBe(true);
+	expect(preview.conflicts).toHaveLength(1);
+	expect(preview.conflicts[0]?.existing.id).toBe("p-closed-ui");
+	expect(
+		(preview.conflicts[0]?.incoming as PriceObservationRecord).sourceNote,
+	).toBe("Xác nhận lại");
 });

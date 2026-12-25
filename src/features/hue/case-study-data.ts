@@ -237,8 +237,8 @@ export const SECONDARY_RESEARCH_DISCLOSURE = {
 		en: "Secondary research paired with a fieldwork plan — no primary field survey collected yet, zero fabricated data.",
 	},
 	detail: {
-		vi: "Hồ sơ tách bạch 4 tầng bằng chứng theo src/features/hue/research-flow/evidence.ts: (1) Công bố (published), (2) Xác minh công khai từ xa (observed / remote-verified), (3) Giả định tài chính (assumed), và (4) Chỉ số tính toán (computed). Mọi lượt phỏng vấn khách hàng, đếm lưu lượng và báo giá thuê chốt chủ nhà đều đang ở trạng thái chờ khảo sát thực địa (sampleCount = 0).",
-		en: "This dossier separates 4 evidence tiers matching src/features/hue/research-flow/evidence.ts: (1) Published, (2) Observed / remote-verified from public sources, (3) Assumed financial inputs, and (4) Computed indices. Primary customer interviews, footfall counts, and landlord-confirmed lease quotes remain pending fieldwork (sampleCount = 0).",
+		vi: "Hồ sơ tách bạch 4 tầng bằng chứng: (1) Công bố (published), (2) Xác minh công khai từ xa (observed / remote-verified), (3) Giả định tài chính (assumed), và (4) Chỉ số tính toán (computed). Mọi lượt phỏng vấn khách hàng, đếm lưu lượng và báo giá thuê chốt chủ nhà đều đang ở trạng thái chờ khảo sát thực địa (chưa có mẫu sơ cấp nào).",
+		en: "This dossier separates 4 evidence tiers: (1) Published, (2) Observed / remote-verified from public sources, (3) Assumed financial inputs, and (4) Computed indices. Primary customer interviews, footfall counts, and landlord-confirmed lease quotes remain pending fieldwork (no primary samples collected yet).",
 	},
 	layers: [
 		{

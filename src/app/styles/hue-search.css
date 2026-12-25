@@ -120,7 +120,7 @@
 .hue-search-chips {
 	display: flex;
 	/* FIX-02: chips wrap onto a second row instead of scrolling sideways, so no
-	   label is cut (Doanh nghiệp (968) included) and the strip never hides a chip
+	   label is cut (Doanh nghiệp (934) included) and the strip never hides a chip
 	   behind the map's right-hand controls. */
 	flex-wrap: wrap;
 	align-items: center;

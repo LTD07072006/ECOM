@@ -36,9 +36,13 @@ import {
 import {
 	blankFinance,
 	buildCumulativeCashFlow,
+	buildRentOrdersMatrix,
+	type CapexBreakdown,
 	type CashFlowHorizon,
 	type CompareFinance,
 	cashFlowHorizons,
+	compareFinanceSensitivity,
+	computeInvestmentMetrics,
 	draftGaps,
 	evaluateOrderScenarios,
 	type FinanceDraft,
@@ -46,15 +50,25 @@ import {
 	type FinanceReadout,
 	financeFields,
 	financeReadout,
+	HUE_DEFAULT_FLOOD_CLOSURE_DAYS,
+	HUE_RAMP_UP_PRESET,
+	HUE_SEASONALITY_NOTE,
+	HUE_SEASONALITY_PRESET,
 	maxDaysPerMonth,
 	ordersToMatchOrBeat,
 	parseFinanceDraft,
 	rankFinance,
 	reversalBetween,
 	type ScenarioEvaluationCell,
+	summarizeCapexBreakdown,
 	SURPLUS_BASIS_NOTE,
 } from "../compare-finance";
-import { circleOverlap, sharedPoints } from "../compare-geometry";
+import {
+	CANNIBALIZATION_DISCLAIMER,
+	circleOverlap,
+	estimateCannibalization,
+	sharedPoints,
+} from "../compare-geometry";
 import {
 	checkWalkingIsochroneAvailability,
 	computeIsochroneOverlap,
@@ -89,6 +103,7 @@ import {
 	type CumulativeCashFlowSiteSeries,
 	SiteMultiRadiusChart,
 	SiteRadarChart,
+	TornadoSensitivityChart,
 } from "../HueCharts";
 import { opportunityPoints } from "../hue-analytics";
 import type { HueMapMode } from "../hue-basemap";
@@ -108,6 +123,22 @@ import {
 	poiGroup,
 	pointProperties,
 } from "../points";
+import {
+	computeLocalRoadWalkingIsochrone,
+	type LocalWalkingIsochroneResult,
+} from "../local-walking-isochrone";
+import {
+	DASYMETRIC_PREVIEW_VERSION,
+	estimateDasymetricCirclePopulation,
+} from "../dasymetric-population";
+import {
+	campusesForWards,
+	MACRO_CONTEXT_DISCLAIMER,
+} from "../hue-ward-context";
+import {
+	ACCESS_V3_FORMULA_VERSION,
+	compareAccessV3,
+} from "../site-access-sensitivity";
 import {
 	compareDemandNormalization,
 	DEMAND_NORM_FORMULA_VERSION,
@@ -172,7 +203,11 @@ import {
 	resolveDeferBothReason,
 } from "../research-flow/ExecutiveSummaryCard";
 import { SiteMarkets } from "../research-flow/SiteMarkets";
-import { resolveSiteScenario } from "../research-flow/scenario";
+import {
+	importFinance,
+	resolveSiteScenario,
+	scenarioSensitivity,
+} from "../research-flow/scenario";
 import type { PrimaryObservation } from "../research-flow/surveys";
 import { CASE_STUDY_CENTERS, CASE_STUDY_META } from "../case-study-data";
 import { CaseStudyEvidenceSection } from "./CaseStudyEvidenceSection";
@@ -431,6 +466,36 @@ const copy = {
 		walkingRetry: "Thử tải lại vùng đi bộ",
 		walkingStatusOk: "Đa giác thực từ Valhalla (đi bộ)",
 		walkingStatusUnconfigured: "Chưa cấu hình Valhalla",
+		localWalkingToggle: "Đi bộ theo mạng đường cục bộ (OSM)",
+		localWalkingStatusOk: "Mạng đường cục bộ OSM (đi bộ 4,5 km/h)",
+		localWalkingNote:
+			"Tính ngoại tuyến bằng Dijkstra trên đồ thị roads.geojson (4,5 km/h) bám theo đường và cầu, không vượt ngang sông Hương. Không thay thế điểm site-score v2 và không dùng chuẩn bán kính 500 m.",
+		localWalkingRoadKm: "Đường tiếp cận",
+		localWalkingBridges: "Cầu đã qua",
+		localWalkingFailed: "Không tạo được vùng đi bộ cục bộ",
+		accessV3Title: "Xem trước Tiếp cận v3 theo chiều dài đường (km)",
+		accessV3Hint:
+			"So sánh v2 (đếm đoạn đường nhị phân chính + hẻm/dân cư) với v3 (chiều dài km cắt đúng vòng tròn, trọng số theo cấp đường trên mọi lớp đi được). Chỉ để kiểm chứng độ nhạy — KHÔNG thay thế điểm v2.",
+		accessV3VersionNote:
+			"Phiên bản xem trước: {version} · tham chiếu {count} tâm phường.",
+		accessV3AccessV2: "Tiếp cận v2 (%)",
+		accessV3AccessV3: "Tiếp cận v3 (%)",
+		accessV3ClippedKm: "Km trong vòng",
+		accessV3ExcludedKm: "Km ngoài v2",
+		accessV3ScoreDelta: "Δ điểm tổng",
+		accessV3RankChanged: "Đổi thứ hạng dẫn đầu (v2: {v2} → v3: {v3})",
+		accessV3RankSame: "Giữ nguyên thứ hạng dẫn đầu ({leader})",
+		dasymetricTitle: "Xem trước phân bổ dân số theo đường & POI (dasymetric)",
+		dasymetricHint:
+			"Bảo toàn tổng dân số từng phường nhưng dồn trọng số vào ô lưới có đường và POI thay vì trải đều tuyệt đối. Chỉ để tham khảo — KHÔNG thay thế điểm v2.",
+		dasymetricVersionNote: "Phiên bản xem trước: {version} · {roads}",
+		dasymetricRoadsLoaded: "đã nạp đường OSM",
+		dasymetricRoadsMissing: "chưa nạp đường (fallback trải đều)",
+		dasymetricUniform: "Trải đều (người)",
+		dasymetricWeighted: "Dasymetric (người)",
+		dasymetricDelta: "Chênh lệch",
+		dasymetricActiveShare: "Tỉ lệ ô hoạt động",
+		campusCalloutTitle: "Cụm Đại học Huế lân cận (bối cảnh vĩ mô)",
 		walkingFieldworkTitle: "Khảo sát thực địa từ kết quả so sánh",
 		walkingFieldworkHint:
 			"Mang các điểm A/B/C kèm tọa độ, ngành, bán kính và danh mục kiểm chứng mặt tiền sang Thực địa. Mọi số liệu tài chính riêng tư KHÔNG bao giờ được gửi qua URL hay bộ nhớ chuyển tiếp.",
@@ -893,6 +958,36 @@ const copy = {
 		walkingRetry: "Retry walking isochrone",
 		walkingStatusOk: "Real Valhalla pedestrian polygon",
 		walkingStatusUnconfigured: "Valhalla unconfigured",
+		localWalkingToggle: "Local OSM road-graph walk",
+		localWalkingStatusOk: "Local OSM road-graph (4.5 km/h walk)",
+		localWalkingNote:
+			"Computed offline via Dijkstra on the local roads.geojson graph (4.5 km/h), following streets and bridges without jumping across the Hương River. Does not replace site-score v2 or reuse 500 m radius benchmarks.",
+		localWalkingRoadKm: "Reached road",
+		localWalkingBridges: "Bridges crossed",
+		localWalkingFailed: "Local walking polygon unavailable",
+		accessV3Title: "Access v3 length-weighted preview (km)",
+		accessV3Hint:
+			"Compares v2 (binary major + residential/alley segment count) against v3 (circle-clipped road km weighted by navigable highway class). Sensitivity preview only — does NOT replace v2.",
+		accessV3VersionNote:
+			"Preview version: {version} · {count} reference ward centres.",
+		accessV3AccessV2: "v2 access (%)",
+		accessV3AccessV3: "v3 access (%)",
+		accessV3ClippedKm: "Clipped km",
+		accessV3ExcludedKm: "Excl. in v2 km",
+		accessV3ScoreDelta: "Δ total score",
+		accessV3RankChanged: "Leader changed (v2: {v2} → v3: {v3})",
+		accessV3RankSame: "Leader unchanged ({leader})",
+		dasymetricTitle: "Dasymetric road/POI population preview",
+		dasymetricHint:
+			"Conserves each ward's published population while concentrating weight onto grid cells crossed by roads and POIs instead of uniform area spreading. Reference preview only — does NOT replace v2.",
+		dasymetricVersionNote: "Preview version: {version} · {roads}",
+		dasymetricRoadsLoaded: "OSM roads loaded",
+		dasymetricRoadsMissing: "roads unloaded (uniform fallback)",
+		dasymetricUniform: "Uniform (people)",
+		dasymetricWeighted: "Dasymetric (people)",
+		dasymetricDelta: "Delta",
+		dasymetricActiveShare: "Active cell share",
+		campusCalloutTitle: "Nearby Hue University clusters (macro context)",
 		walkingFieldworkTitle: "Fieldwork handoff from Compare",
 		walkingFieldworkHint:
 			"Carry A/B/C coordinates, industry, radius, and site-verification checklist to Fieldwork. Private financial inputs are NEVER placed in the URL or handoff storage.",
@@ -1870,6 +1965,8 @@ export function Compare({
 			remapSites(financeSites, sites, financeSummaries, null),
 		);
 	}
+	const [cannibalizationTransferPct, setCannibalizationTransferPct] =
+		useState("25");
 
 	/* ------------------------------------------- local config & undo state */
 
@@ -2024,9 +2121,17 @@ export function Compare({
 	const [walkingState, setWalkingState] = useState<
 		Record<
 			number,
-			{ loading: boolean; result: WalkingIsochroneFetchResult | null }
+			{
+				loading: boolean;
+				result:
+					| WalkingIsochroneFetchResult
+					| LocalWalkingIsochroneResult
+					| null;
+			}
 		>
 	>({});
+	const [accessV3Open, setAccessV3Open] = useState(false);
+	const [dasymetricOpen, setDasymetricOpen] = useState(false);
 
 	const isochroneSessionsRef = useRef([
 		createWalkingIsochroneSession(),
@@ -2050,19 +2155,42 @@ export function Compare({
 	}, [resolvedInitialIsochrone]);
 
 	const walkingConfigured = isochroneAvailability?.configured === true;
+	const localWalkingAvailable =
+		!walkingConfigured && Boolean(data.roads?.features?.length);
 
 	useEffect(() => {
 		const sessions = isochroneSessionsRef.current;
 		if (
 			walkingReloadNonce < 0 ||
 			catchmentMode !== "walking" ||
-			!walkingConfigured ||
 			sites.length === 0
 		) {
 			for (const session of sessions) {
 				session.switchToRadiusMode(effectiveRadiusKm);
 			}
 			setWalkingState({});
+			return;
+		}
+
+		if (!walkingConfigured) {
+			for (const session of sessions) {
+				session.switchToRadiusMode(effectiveRadiusKm);
+			}
+			if (!localWalkingAvailable) {
+				setWalkingState({});
+				return;
+			}
+			const nextLocal: Record<
+				number,
+				{ loading: boolean; result: LocalWalkingIsochroneResult | null }
+			> = {};
+			sites.forEach((site, idx) => {
+				nextLocal[idx] = {
+					loading: false,
+					result: computeLocalRoadWalkingIsochrone(data, site, walkingMinutes),
+				};
+			});
+			setWalkingState(nextLocal);
 			return;
 		}
 
@@ -2095,6 +2223,8 @@ export function Compare({
 	}, [
 		catchmentMode,
 		walkingConfigured,
+		localWalkingAvailable,
+		data,
 		walkingMinutes,
 		sites,
 		effectiveRadiusKm,
@@ -2278,6 +2408,7 @@ export function Compare({
 				});
 				const financials = resolveSiteScenario(researchBrief, siteId);
 				const compStats = siteCompetitorStats.get(siteId);
+				const topWard = site.scoreResult.wardShares?.[0] ?? null;
 				return {
 					siteId,
 					slotLabel: site.letter,
@@ -2288,6 +2419,14 @@ export function Compare({
 					mapPoiIds: hasPoiLayer ? compStats?.mapPoiIds : undefined,
 					brief: researchBrief,
 					territory: {
+						wardCode: topWard?.code ?? null,
+						wardName: topWard?.name ?? null,
+						profilePopulation: topWard?.population ?? null,
+						profileAreaKm2: topWard?.areaKm2 ?? null,
+						estimatedRadiusPopulation:
+							site.scoreResult.residentProxy?.value != null
+								? Math.round(site.scoreResult.residentProxy.value)
+								: null,
 						layersLoaded: {
 							wards: Boolean(data.wards),
 							pois: analysis.poisLoaded,
@@ -2388,6 +2527,15 @@ export function Compare({
 						site.scoreResult.matchedPoiCount < competitorSampleMinimum,
 				},
 				territory: {
+					wardCode: site.scoreResult.wardShares?.[0]?.code ?? null,
+					wardName: site.scoreResult.wardShares?.[0]?.name ?? null,
+					profilePopulation:
+						site.scoreResult.wardShares?.[0]?.population ?? null,
+					profileAreaKm2: site.scoreResult.wardShares?.[0]?.areaKm2 ?? null,
+					estimatedRadiusPopulation:
+						site.scoreResult.residentProxy?.value != null
+							? Math.round(site.scoreResult.residentProxy.value)
+							: null,
 					layersLoaded: {
 						wards: Boolean(data.wards),
 						pois: analysis.poisLoaded,
@@ -2534,6 +2682,7 @@ export function Compare({
 			weights,
 			wardCode: rawTopRun.wardCode,
 			excludedIds,
+			candidateMode: rawTopRun.candidateMode,
 		};
 		const matchesDiverse =
 			topRunKey({ ...options, diverse: true }) === rawTopRun.key ||
@@ -2703,6 +2852,10 @@ export function Compare({
 						somVnd: market?.somVnd ?? null,
 						sellableOrdersPerMonth: market?.sellableOrdersPerMonth ?? null,
 						surplus: market?.netMonthlySurplusVnd ?? null,
+						sensitivity: market
+							? scenarioSensitivity(f.marketInput, 0.1)
+							: undefined,
+						sensitivityShockPct: market ? 10 : undefined,
 					},
 				];
 			}),
@@ -2766,6 +2919,58 @@ export function Compare({
 		weights,
 		demandSubWeights,
 	]);
+
+	const accessV3Comparison = useMemo(() => {
+		if (
+			!accessV3Open ||
+			!analysis.weightsValid ||
+			!data.roads ||
+			analysis.sites.length === 0
+		)
+			return null;
+		return compareAccessV3({
+			data,
+			results: analysis.sites.map((site) => ({
+				...site.scoreResult,
+				siteId: site.letter,
+				label: `${site.letter} · ${site.name}`,
+			})),
+			target: scope.industry,
+			radiusKm: effectiveRadiusKm,
+			weights,
+		});
+	}, [
+		accessV3Open,
+		analysis.weightsValid,
+		analysis.sites,
+		data,
+		scope.industry,
+		effectiveRadiusKm,
+		weights,
+	]);
+
+	const dasymetricEstimates = useMemo(() => {
+		if (!dasymetricOpen || analysis.sites.length === 0) return null;
+		return analysis.sites.map((site) => ({
+			letter: site.letter,
+			name: site.name,
+			estimate: estimateDasymetricCirclePopulation(
+				data,
+				site.coords,
+				effectiveRadiusKm,
+			),
+		}));
+	}, [dasymetricOpen, analysis.sites, data, effectiveRadiusKm]);
+
+	const nearbyCampuses = useMemo(() => {
+		const wardCodes = new Set<string>();
+		for (const site of analysis.sites) {
+			for (const ws of site.scoreResult.wardShares) {
+				if (ws.code) wardCodes.add(ws.code);
+			}
+		}
+		return campusesForWards([...wardCodes]);
+	}, [analysis.sites]);
 
 	const hasPois = analysis.poisLoaded;
 	const poiPoints = useMemo(
@@ -3759,8 +3964,10 @@ export function Compare({
 						)}
 						{catchmentMode === "walking" && walkingRes?.ok ? (
 							<p className="study-compare-map-badge" role="status">
-								{text.walkingStatusOk} · {number(walkingRes.areaKm2, 2)}{" "}
-								{text.km2}
+								{walkingRes.source === "local-road-graph"
+									? text.localWalkingStatusOk
+									: text.walkingStatusOk}{" "}
+								· {number(walkingRes.areaKm2, 2)} {text.km2}
 							</p>
 						) : null}
 					</div>
@@ -3925,6 +4132,9 @@ export function Compare({
 						</option>
 						<option value="top-sites-panel">Top 5</option>
 						<option value="study-compare-finance">{text.financeTitle}</option>
+						<option value="compare-market-depth">
+							{vi ? "TAM–SAM–SOM & Độ nhạy" : "TAM–SAM–SOM & Sensitivity"}
+						</option>
 						{sites.length > 0 && (
 							<option value="research-evidence-title">
 								{vi ? "Bằng chứng" : "Evidence"}
@@ -4079,6 +4289,15 @@ export function Compare({
 								onClick={() => setCatchmentMode("walking")}
 							>
 								{text.catchmentWalking}
+							</button>
+						) : localWalkingAvailable ? (
+							<button
+								type="button"
+								data-testid="local-walking-toggle"
+								aria-pressed={catchmentMode === "walking"}
+								onClick={() => setCatchmentMode("walking")}
+							>
+								{text.localWalkingToggle}
 							</button>
 						) : null}
 					</div>
@@ -5562,6 +5781,87 @@ export function Compare({
 									{WATER_OVERLAP_NOTE[locale]} {ROAD_DISTANCE_NOTE[locale]}
 								</p>
 							</div>
+
+							{nearbyCampuses.length > 0 ? (
+								<div
+									className="study-compare-campus-callout"
+									data-testid="hue-campus-callout"
+								>
+									<h3>{text.campusCalloutTitle}</h3>
+									<ul className="study-compare-campus-list">
+										{nearbyCampuses.map((cluster) => (
+											<li key={`campus-cluster-${cluster.wardCode}`}>
+												<strong>
+													{cluster.wardName} ({cluster.wardCode}):
+												</strong>{" "}
+												{cluster.summary[locale]} (
+												{cluster.campuses.map((c) => c.name).join(", ")})
+											</li>
+										))}
+									</ul>
+									<p className="hue-hint">{MACRO_CONTEXT_DISCLAIMER[locale]}</p>
+								</div>
+							) : null}
+
+							<details
+								className="study-compare-preview-details"
+								data-testid="dasymetric-preview"
+								onToggle={(event) =>
+									setDasymetricOpen(event.currentTarget.open)
+								}
+							>
+								<summary>{text.dasymetricTitle}</summary>
+								<div className="study-compare-preview-body">
+									<p className="hue-hint">{text.dasymetricHint}</p>
+									<p className="hue-hint">
+										{fill(text.dasymetricVersionNote, {
+											version: DASYMETRIC_PREVIEW_VERSION,
+											roads: data.roads?.features?.length
+												? text.dasymetricRoadsLoaded
+												: text.dasymetricRoadsMissing,
+										})}
+									</p>
+									{dasymetricEstimates && dasymetricEstimates.length > 0 ? (
+										<div className="study-table">
+											<table>
+												<thead>
+													<tr>
+														<th scope="col">{text.site}</th>
+														<th scope="col">{text.dasymetricUniform}</th>
+														<th scope="col">{text.dasymetricWeighted}</th>
+														<th scope="col">{text.dasymetricDelta}</th>
+														<th scope="col">{text.dasymetricActiveShare}</th>
+													</tr>
+												</thead>
+												<tbody>
+													{dasymetricEstimates.map(
+														({ letter, name, estimate }) => (
+															<tr key={`dasy-${letter}`}>
+																<th scope="row">
+																	{letter} · {name}
+																</th>
+																<td>{number(estimate.uniformProxy, 0)}</td>
+																<td>{number(estimate.dasymetricProxy, 0)}</td>
+																<td>
+																	{estimate.deltaPeople > 0 ? "+" : ""}
+																	{number(estimate.deltaPeople, 0)} (
+																	{estimate.deltaPct > 0 ? "+" : ""}
+																	{number(estimate.deltaPct, 1)}%)
+																</td>
+																<td>
+																	{number(estimate.activeCellShare * 100, 1)}%
+																</td>
+															</tr>
+														),
+													)}
+												</tbody>
+											</table>
+										</div>
+									) : (
+										<p className="hue-hint">{text.addSecond}</p>
+									)}
+								</div>
+							</details>
 						</div>
 					</section>
 
@@ -5871,6 +6171,140 @@ export function Compare({
 						) : (
 							<p className="hue-hint">{text.intersectionNone}</p>
 						)}
+
+						{pairs.length ? (
+							<div
+								className="study-compare-cannibalization"
+								data-testid="cannibalization-card"
+							>
+								<h3>
+									{vi
+										? "Kịch bản trùng khách ước tính (giả định minh họa)"
+										: "Illustrative cannibalization scenario"}
+								</h3>
+								<div className="study-actions study-compare-noprint">
+									<span className="hue-hint">
+										{vi ? "Hệ số dịch chuyển:" : "Transfer factor:"}
+									</span>
+									{([15, 25, 40] as const).map((preset) => (
+										<button
+											key={`cannib-preset-${preset}`}
+											type="button"
+											aria-pressed={
+												Number(cannibalizationTransferPct) === preset
+											}
+											onClick={() =>
+												setCannibalizationTransferPct(String(preset))
+											}
+										>
+											{preset}%
+										</button>
+									))}
+									<label className="study-compare-inline-field">
+										<span>{vi ? "Tùy chỉnh (%)" : "Custom (%)"}</span>
+										<input
+											type="number"
+											min={0}
+											max={100}
+											step="any"
+											value={cannibalizationTransferPct}
+											aria-label={
+												vi
+													? "Hệ số dịch chuyển trùng khách (%)"
+													: "Cannibalization transfer factor (%)"
+											}
+											onChange={(e) =>
+												setCannibalizationTransferPct(e.target.value)
+											}
+										/>
+									</label>
+								</div>
+								<div className="study-table">
+									<table>
+										<thead>
+											<tr>
+												<th scope="col">{text.intersectionPair}</th>
+												<th scope="col">
+													{vi ? "Chồng lấn hình học" : "Geometric overlap"}
+												</th>
+												<th scope="col">
+													{vi ? "Đơn dịch chuyển/ngày" : "Displaced orders/day"}
+												</th>
+												<th scope="col">
+													{vi ? "Đơn dịch chuyển/tháng" : "Displaced orders/mo"}
+												</th>
+												<th scope="col">
+													{vi
+														? "Doanh thu dịch chuyển/tháng"
+														: "Displaced revenue/mo"}
+												</th>
+											</tr>
+										</thead>
+										<tbody>
+											{pairs.map((pair) => {
+												const base = financeSummaries[pair.from];
+												const rawPct = cannibalizationTransferPct.trim();
+												const transferFactor =
+													rawPct === "" ? Number.NaN : Number(rawPct) / 100;
+												const est =
+													base?.usable && base.input
+														? estimateCannibalization(
+																pair.share,
+																base.input.orders,
+																base.input.price,
+																base.input.days,
+																transferFactor,
+															)
+														: null;
+												return (
+													<tr key={`cannib-${pair.from}-${pair.to}`}>
+														<th scope="row">
+															{letters[pair.from]} – {letters[pair.to]}
+														</th>
+														<td>{number(pair.share * 100, 1)}%</td>
+														{est?.usable ? (
+															<>
+																<td>{number(est.displacedOrdersPerDay, 1)}</td>
+																<td>
+																	{number(est.displacedOrdersPerMonth, 0)}
+																</td>
+																<td>
+																	{number(est.displacedRevenuePerMonthVnd, 0)}{" "}
+																	{text.money}
+																</td>
+															</>
+														) : (
+															<td colSpan={3}>
+																<span className="hue-hint">
+																	{est
+																		? vi
+																			? "Nhập hệ số dịch chuyển hợp lệ từ 0% đến 100%."
+																			: "Enter a valid transfer factor from 0% to 100%."
+																		: vi
+																			? `Thiếu số tài chính cơ sở cho điểm ${letters[pair.from]} — `
+																			: `Missing baseline finance for site ${letters[pair.from]} — `}
+																</span>
+																{!est ? (
+																	<button
+																		type="button"
+																		onClick={() => setActiveTab("finance")}
+																	>
+																		{vi
+																			? "Mở tab Tài chính"
+																			: "Open Finance tab"}
+																	</button>
+																) : null}
+															</td>
+														)}
+													</tr>
+												);
+											})}
+										</tbody>
+									</table>
+								</div>
+								<p className="hue-hint">{CANNIBALIZATION_DISCLAIMER[locale]}</p>
+							</div>
+						) : null}
 					</section>
 				</div>
 
@@ -5929,6 +6363,104 @@ export function Compare({
 								</table>
 							</div>
 						)}
+
+						<details
+							className="study-compare-preview-details"
+							data-testid="access-v3-preview"
+							onToggle={(event) => setAccessV3Open(event.currentTarget.open)}
+						>
+							<summary>{text.accessV3Title}</summary>
+							<div className="study-compare-preview-body">
+								<p className="hue-hint">{text.accessV3Hint}</p>
+								{accessV3Comparison ? (
+									<>
+										<p className="hue-hint">
+											{fill(text.accessV3VersionNote, {
+												version: ACCESS_V3_FORMULA_VERSION,
+												count: number(accessV3Comparison.referenceCount),
+											})}
+										</p>
+										<div className="study-table">
+											<table>
+												<thead>
+													<tr>
+														<th scope="col">{text.site}</th>
+														<th scope="col">{text.accessV3AccessV2}</th>
+														<th scope="col">{text.accessV3AccessV3}</th>
+														<th scope="col">{text.accessV3ClippedKm}</th>
+														<th scope="col">{text.accessV3ExcludedKm}</th>
+														<th scope="col">{text.accessV3ScoreDelta}</th>
+													</tr>
+												</thead>
+												<tbody>
+													{accessV3Comparison.rows.map((row) => (
+														<tr key={`av3-${row.siteId}`}>
+															<th scope="row">{row.label}</th>
+															<td>
+																{row.v2AccessPct !== null
+																	? number(row.v2AccessPct, 1)
+																	: "—"}
+															</td>
+															<td>
+																{row.v3AccessPct !== null
+																	? number(row.v3AccessPct, 1)
+																	: "—"}
+															</td>
+															<td>
+																{row.v3RawKm !== null
+																	? number(row.v3RawKm, 2)
+																	: "—"}
+															</td>
+															<td>
+																{row.v3PreviouslyExcludedKm !== null
+																	? number(row.v3PreviouslyExcludedKm, 2)
+																	: "—"}
+															</td>
+															<td>
+																{row.deltaScore !== null
+																	? `${row.deltaScore > 0 ? "+" : ""}${number(row.deltaScore, 1)}`
+																	: "—"}
+															</td>
+														</tr>
+													))}
+												</tbody>
+											</table>
+										</div>
+										<p className="study-compare-demand-norm-summary">
+											<span
+												className="study-compare-demand-norm-badge"
+												data-rank-changed={String(
+													accessV3Comparison.rankChanged,
+												)}
+											>
+												{accessV3Comparison.rankChanged
+													? fill(text.accessV3RankChanged, {
+															v2:
+																accessV3Comparison.v2Leader ??
+																text.demandNormNoLeader,
+															v3:
+																accessV3Comparison.v3Leader ??
+																text.demandNormNoLeader,
+														})
+													: fill(text.accessV3RankSame, {
+															leader:
+																accessV3Comparison.v3Leader ??
+																text.demandNormNoLeader,
+														})}
+											</span>
+										</p>
+									</>
+								) : (
+									<p className="hue-hint">
+										{!data.roads
+											? text.roadsGate
+											: analysis.weightsValid
+												? text.addSecond
+												: text.demandNormInvalidWeights}
+									</p>
+								)}
+							</div>
+						</details>
 					</section>
 
 					<section
@@ -5936,11 +6468,18 @@ export function Compare({
 						aria-labelledby="compare-walking-heading"
 					>
 						<h2 id="compare-walking-heading">{text.walkingSectionTitle}</h2>
-						{!walkingConfigured ? (
+						{!walkingConfigured && !localWalkingAvailable ? (
 							<p className="hue-hint">{text.walkingUnconfiguredNote}</p>
 						) : (
 							<>
-								<p className="hue-hint">{WALKING_SCORING_NOTE[locale]}</p>
+								{!walkingConfigured && localWalkingAvailable ? (
+									<p className="hue-hint">{text.walkingUnconfiguredNote}</p>
+								) : null}
+								<p className="hue-hint">
+									{walkingConfigured
+										? WALKING_SCORING_NOTE[locale]
+										: text.localWalkingNote}
+								</p>
 								<div className="study-actions study-compare-noprint">
 									{WALKING_ISOCHRONE_MINUTES.map((min) => (
 										<button
@@ -5959,12 +6498,14 @@ export function Compare({
 									))}
 									{catchmentMode === "walking" ? (
 										<>
-											<button
-												type="button"
-												onClick={() => setWalkingReloadNonce((n) => n + 1)}
-											>
-												{text.walkingRetry}
-											</button>
+											{walkingConfigured ? (
+												<button
+													type="button"
+													onClick={() => setWalkingReloadNonce((n) => n + 1)}
+												>
+													{text.walkingRetry}
+												</button>
+											) : null}
 											<button
 												type="button"
 												onClick={() => setCatchmentMode("radius")}
@@ -5983,6 +6524,12 @@ export function Compare({
 													<tr>
 														<th scope="col">{text.site}</th>
 														<th scope="col">{text.walkingArea}</th>
+														{!walkingConfigured ? (
+															<>
+																<th scope="col">{text.localWalkingRoadKm}</th>
+																<th scope="col">{text.localWalkingBridges}</th>
+															</>
+														) : null}
 														<th scope="col">{competitorRowLabel}</th>
 														<th scope="col">{text.poiSample}</th>
 														<th scope="col">{text.companySample}</th>
@@ -5993,6 +6540,7 @@ export function Compare({
 													{analysis.sites.map((site) => {
 														const entry = walkingState[site.index];
 														const counts = walkingCountsBySite[site.index];
+														const res = entry?.result;
 														return (
 															<tr key={`walk-row-${site.letter}`}>
 																<th scope="row">
@@ -6003,12 +6551,32 @@ export function Compare({
 																		? fill(text.walkingLoading, {
 																				min: String(walkingMinutes),
 																			})
-																		: entry?.result?.ok
-																			? `${number(entry.result.areaKm2, 3)} ${text.km2}`
-																			: entry?.result && !entry.result.ok
-																				? entry.result.message[locale]
+																		: res?.ok
+																			? `${number(res.areaKm2, 3)} ${text.km2}`
+																			: res && !res.ok
+																				? "message" in res
+																					? res.message[locale]
+																					: `${text.localWalkingFailed} (${res.reason})`
 																				: "—"}
 																</td>
+																{!walkingConfigured ? (
+																	<>
+																		<td>
+																			{res?.ok &&
+																			res.source === "local-road-graph"
+																				? `${number(res.reachedRoadKm, 2)} km`
+																				: "—"}
+																		</td>
+																		<td>
+																			{res?.ok &&
+																			res.source === "local-road-graph"
+																				? res.bridgesCrossed.length > 0
+																					? res.bridgesCrossed.join(", ")
+																					: "—"
+																				: "—"}
+																		</td>
+																	</>
+																) : null}
 																<td>
 																	{counts ? number(counts.competitors) : "—"}
 																</td>
@@ -6100,6 +6668,20 @@ export function Compare({
 					analysis={analysis}
 					activeTab={activeTab}
 					topRun={topRun}
+					researchBrief={researchBrief}
+					onSyncScenarioFromFinance={(siteId, finance) =>
+						setResearchBrief({
+							...researchBrief,
+							siteScenarios: {
+								...researchBrief.siteScenarios,
+								[siteId]: {
+									...(researchBrief.siteScenarios?.[siteId] ?? {}),
+									...importFinance(finance),
+								},
+							},
+							updatedAt: new Date().toISOString(),
+						})
+					}
 					researchReportAddon={researchReportAddon}
 					topResearchReportAddon={topResearchReportAddon}
 					number={number}
@@ -6239,66 +6821,72 @@ export function Compare({
 						sites={scenarioSites}
 						locale={locale}
 						pois={data.pois?.features}
+						industry={scope.industry}
+						targetPriceVnd={sharedFinancials.effectivePriceVnd}
 					/>
-					<MarketDepthPanel
-						locale={locale}
-						scopeKey={researchBrief.scopeKey}
-						brief={researchBrief}
-						scenarioSites={scenarioSites}
-						onScenarioChange={(siteId, draft) =>
-							setResearchBrief({
-								...researchBrief,
-								siteScenarios: {
-									...researchBrief.siteScenarios,
-									[siteId]: draft,
-								},
-								updatedAt: new Date().toISOString(),
-							})
-						}
-						customerSurvey={primaryMetrics?.customerSummary}
-						priceGroup={
-							primaryMetrics?.priceGroups.length === 1
-								? primaryMetrics.priceGroups[0]
-								: undefined
-						}
-						competitors={{
-							areas: analysis.sites.map((site) => {
-								const siteId = `${site.coords.lon.toFixed(6)},${site.coords.lat.toFixed(6)}`;
-								const stats = siteCompetitorStats.get(siteId);
-								return {
-									areaId: site.letter,
-									customersFourGroupPoi:
-										stats?.customersFourGroupPoiCount ?? null,
-									compareAllGroupPoi: site.scoreResult.sampleSize,
-									sameIndustry: site.scoreResult.matchedPoiCount,
-									checkedCompetitors: stats?.checkedCompetitorsCount ?? null,
-								};
-							}),
-							overlap: "unknown",
-						}}
-						matrix={{
-							cells: analysis.matrix.cells.map((cell) => ({
-								status: cell.status,
-								radiusKm: cell.radiusKm,
-								weightsLabel: cell.weightsLabel,
-								presetIndex: cell.presetIndex,
-								leader: cell.leader ? { letter: cell.leader.letter } : null,
-								isActive: cell.isActive,
-							})),
-						}}
-						capacity={{
-							breakEvenOrdersPerDay: sharedFinancials.breakEvenOrdersPerDay,
-							maxOrdersPerDay: sharedFinancials.maxOrdersPerDay,
-							contributionPerOrderVnd: sharedFinancials.contributionPerOrderVnd,
-						}}
-						breakEvenDefaults={{
-							fixedCostVnd: sharedFinancials.effectiveFixedCostVnd,
-							rentVndMonth: sharedFinancials.rentVndMonth ?? null,
-							otherFixedCostVndMonth:
-								sharedFinancials.otherFixedCostVndMonth ?? null,
-							variableCostPerOrderVnd: sharedFinancials.variableCostPerOrderVnd,
-						}}
-					/>
+					<div id="compare-market-depth">
+						<MarketDepthPanel
+							locale={locale}
+							scopeKey={researchBrief.scopeKey}
+							brief={researchBrief}
+							scenarioSites={scenarioSites}
+							onScenarioChange={(siteId, draft) =>
+								setResearchBrief({
+									...researchBrief,
+									siteScenarios: {
+										...researchBrief.siteScenarios,
+										[siteId]: draft,
+									},
+									updatedAt: new Date().toISOString(),
+								})
+							}
+							customerSurvey={primaryMetrics?.customerSummary}
+							priceGroup={
+								primaryMetrics?.priceGroups.length === 1
+									? primaryMetrics.priceGroups[0]
+									: undefined
+							}
+							competitors={{
+								areas: analysis.sites.map((site) => {
+									const siteId = `${site.coords.lon.toFixed(6)},${site.coords.lat.toFixed(6)}`;
+									const stats = siteCompetitorStats.get(siteId);
+									return {
+										areaId: site.letter,
+										customersFourGroupPoi:
+											stats?.customersFourGroupPoiCount ?? null,
+										compareAllGroupPoi: site.scoreResult.sampleSize,
+										sameIndustry: site.scoreResult.matchedPoiCount,
+										checkedCompetitors: stats?.checkedCompetitorsCount ?? null,
+									};
+								}),
+								overlap: "unknown",
+							}}
+							matrix={{
+								cells: analysis.matrix.cells.map((cell) => ({
+									status: cell.status,
+									radiusKm: cell.radiusKm,
+									weightsLabel: cell.weightsLabel,
+									presetIndex: cell.presetIndex,
+									leader: cell.leader ? { letter: cell.leader.letter } : null,
+									isActive: cell.isActive,
+								})),
+							}}
+							capacity={{
+								breakEvenOrdersPerDay: sharedFinancials.breakEvenOrdersPerDay,
+								maxOrdersPerDay: sharedFinancials.maxOrdersPerDay,
+								contributionPerOrderVnd:
+									sharedFinancials.contributionPerOrderVnd,
+							}}
+							breakEvenDefaults={{
+								fixedCostVnd: sharedFinancials.effectiveFixedCostVnd,
+								rentVndMonth: sharedFinancials.rentVndMonth ?? null,
+								otherFixedCostVndMonth:
+									sharedFinancials.otherFixedCostVndMonth ?? null,
+								variableCostPerOrderVnd:
+									sharedFinancials.variableCostPerOrderVnd,
+							}}
+						/>
+					</div>
 				</section>
 
 				{/* -------- TAB 5: RISKS & LIMITS -------- */}
@@ -6377,6 +6965,8 @@ function CompareFinanceAndReport({
 	analysis,
 	activeTab,
 	topRun,
+	researchBrief,
+	onSyncScenarioFromFinance,
 	researchReportAddon,
 	topResearchReportAddon,
 
@@ -6393,6 +6983,8 @@ function CompareFinanceAndReport({
 	analysis: CompareAnalysis;
 	activeTab: CompareTabId;
 	topRun: TopRun | null;
+	researchBrief: ResearchBrief;
+	onSyncScenarioFromFinance: (siteId: string, finance: CompareFinance) => void;
 	researchReportAddon: ReturnType<typeof buildResearchReportAddon>;
 	topResearchReportAddon: ReturnType<typeof buildResearchReportAddon> | null;
 
@@ -6426,6 +7018,33 @@ function CompareFinanceAndReport({
 	);
 	const [refundDepositAtEnd, setRefundDepositAtEnd] = useState(true);
 	const [cashFlowHorizon, setCashFlowHorizon] = useState<CashFlowHorizon>(12);
+	const blankCapexDraft = () => ({
+		fitOut: "",
+		equipment: "",
+		deposit: "",
+		licensesAndSetup: "",
+		workingCapitalReserve: "",
+	});
+	const [capexRows, setCapexRows] = useState<
+		Record<keyof CapexBreakdown, string>[]
+	>(() =>
+		Array.from({ length: Math.min(scope.centers.length, maxSites) }, () => ({
+			fitOut: "",
+			equipment: "",
+			deposit: "",
+			licensesAndSetup: "",
+			workingCapitalReserve: "",
+		})),
+	);
+	const [rampUpEnabled, setRampUpEnabled] = useState(false);
+	const [seasonalityEnabled, setSeasonalityEnabled] = useState(false);
+	const [seasonStartMonth, setSeasonStartMonth] = useState("1");
+	const [floodClosureDays, setFloodClosureDays] = useState(
+		String(HUE_DEFAULT_FLOOD_CLOSURE_DAYS),
+	);
+	const [discountRatePct, setDiscountRatePct] = useState("10");
+	const [tornadoShockPct, setTornadoShockPct] = useState("10");
+	const [heatmapSiteIndex, setHeatmapSiteIndex] = useState(0);
 
 	useEffect(() => {
 		onDraftChange(
@@ -6461,6 +7080,12 @@ function CompareFinanceAndReport({
 			high: "",
 		});
 		const nextDeposits = remapSites(draftSites, sites, deposits, "");
+		const nextCapexRows = remapSites(
+			draftSites,
+			sites,
+			capexRows,
+			blankCapexDraft(),
+		);
 		if (restoring) {
 			nextDrafts[c] = restoring.draft;
 			nextScenarios[c] = restoring.scenario;
@@ -6470,6 +7095,8 @@ function CompareFinanceAndReport({
 		setDrafts(nextDrafts);
 		setScenarios(nextScenarios);
 		setDeposits(nextDeposits);
+		setCapexRows(nextCapexRows);
+		if (heatmapSiteIndex >= sites.length) setHeatmapSiteIndex(0);
 	}
 
 	/* --------------------------------------------------------------- finance */
@@ -6556,7 +7183,17 @@ function CompareFinanceAndReport({
 		[pairs, parsedInputs],
 	);
 
-	/** P1.3 12 / 24 / 36-month cumulative cash-flow schedules. */
+	/** P1.3 12 / 24 / 36-month cumulative cash-flow schedules (dynamic options opt-in). */
+	const parsedStartMonth = useMemo(() => {
+		const raw = Number(seasonStartMonth);
+		return Number.isInteger(raw) && raw >= 1 && raw <= 12 ? raw : 1;
+	}, [seasonStartMonth]);
+	const parsedFloodDays = useMemo(() => {
+		const raw = Number(floodClosureDays);
+		return Number.isFinite(raw) && raw >= 0 && raw <= 365
+			? raw
+			: HUE_DEFAULT_FLOOD_CLOSURE_DAYS;
+	}, [floodClosureDays]);
 	const cashFlowSeries: CumulativeCashFlowSiteSeries[] = useMemo(
 		() =>
 			sites.map((_, index) => {
@@ -6583,6 +7220,14 @@ function CompareFinanceAndReport({
 										? cashFlowHorizon
 										: null
 									: null,
+							rampUpMonths: rampUpEnabled ? HUE_RAMP_UP_PRESET : undefined,
+							seasonalityMultipliers: seasonalityEnabled
+								? HUE_SEASONALITY_PRESET
+								: undefined,
+							startMonth: seasonalityEnabled ? parsedStartMonth : undefined,
+							floodClosureDaysPerYear: seasonalityEnabled
+								? parsedFloodDays
+								: undefined,
 						},
 					),
 				};
@@ -6593,10 +7238,67 @@ function CompareFinanceAndReport({
 			parsedInputs,
 			cashFlowHorizon,
 			refundDepositAtEnd,
+			rampUpEnabled,
+			seasonalityEnabled,
+			parsedStartMonth,
+			parsedFloodDays,
 			analysis.sites,
 			text.site,
 		],
 	);
+
+	const capexSummaries = useMemo(
+		() =>
+			sites.map((_, index) => {
+				const row = capexRows[index] ?? blankCapexDraft();
+				const num = (v: string) => {
+					const trimmed = v.trim();
+					if (trimmed === "") return 0;
+					const parsed = Number(trimmed);
+					return Number.isFinite(parsed) ? parsed : Number.NaN;
+				};
+				const input: CapexBreakdown = {
+					fitOut: num(row.fitOut),
+					equipment: num(row.equipment),
+					deposit: num(row.deposit),
+					licensesAndSetup: num(row.licensesAndSetup),
+					workingCapitalReserve: num(row.workingCapitalReserve),
+				};
+				return { input, summary: summarizeCapexBreakdown(input) };
+			}),
+		[sites, capexRows],
+	);
+
+	const investmentMetricsList = useMemo(() => {
+		const rawRate = discountRatePct.trim();
+		const rate = rawRate === "" ? Number.NaN : Number(rawRate) / 100;
+		return cashFlowSeries.map((entry) =>
+			computeInvestmentMetrics(entry.schedule, rate),
+		);
+	}, [cashFlowSeries, discountRatePct]);
+
+	const parsedTornadoShock = useMemo(() => {
+		const raw = tornadoShockPct.trim();
+		const pct = raw === "" ? Number.NaN : Number(raw);
+		return Number.isFinite(pct) && pct > 0 && pct <= 100 ? pct : 0;
+	}, [tornadoShockPct]);
+
+	const tornadoBySite = useMemo(
+		() =>
+			sites.map((_, index) => {
+				const parsed = parsedInputs[index];
+				if (!parsed || parsedTornadoShock <= 0) return [];
+				return compareFinanceSensitivity(parsed, parsedTornadoShock / 100);
+			}),
+		[sites, parsedInputs, parsedTornadoShock],
+	);
+
+	const activeHeatmapIndex =
+		heatmapSiteIndex < sites.length ? heatmapSiteIndex : 0;
+	const rentOrdersMatrix = useMemo(() => {
+		const parsed = parsedInputs[activeHeatmapIndex];
+		return parsed ? buildRentOrdersMatrix(parsed) : null;
+	}, [parsedInputs, activeHeatmapIndex]);
 
 	const sensitivity = useMemo(
 		() =>
@@ -6824,6 +7526,194 @@ function CompareFinanceAndReport({
 						</table>
 					</div>
 
+					{/* P1 Itemized CAPEX Breakdown */}
+					<details className="study-compare-capex study-compare-noprint">
+						<summary>
+							{locale === "vi"
+								? "Chi tiết vốn đầu tư ban đầu (CAPEX) từng điểm"
+								: "Itemized upfront CAPEX breakdown by site"}
+						</summary>
+						<p className="hue-hint">
+							{locale === "vi"
+								? "Tách riêng fit-out, thiết bị, tiền cọc hoàn lại, giấy phép/tồn kho đầu kỳ và dự phòng vốn lưu động. Bấm đồng bộ để cập nhật fit-out và tiền cọc vào bảng trên."
+								: "Separate fit-out, equipment, refundable deposit, licenses/initial inventory and working-capital buffer. Click sync to push totals into the table above."}
+						</p>
+						<div className="study-table">
+							<table>
+								<thead>
+									<tr>
+										<th scope="col">{text.tableColumn}</th>
+										{sites.map((site, index) => (
+											<th scope="col" key={`${site.lon}-${site.lat}-capex-h`}>
+												{letters[index] ?? "?"}
+											</th>
+										))}
+									</tr>
+								</thead>
+								<tbody>
+									{(
+										[
+											["fitOut", "Fit-out / cải tạo", "Fit-out / renovation"],
+											["equipment", "Thiết bị", "Equipment"],
+											[
+												"deposit",
+												"Tiền cọc thuê (hoàn lại)",
+												"Refundable deposit",
+											],
+											[
+												"licensesAndSetup",
+												"Giấy phép & tồn kho đầu kỳ",
+												"Licenses & initial inventory",
+											],
+											[
+												"workingCapitalReserve",
+												"Dự phòng vốn lưu động",
+												"Working capital buffer",
+											],
+										] as const
+									).map(([field, viLabel, enLabel]) => (
+										<tr key={`capex-${field}`}>
+											<th scope="row">{locale === "vi" ? viLabel : enLabel}</th>
+											{sites.map((site, index) => (
+												<td key={`${site.lon}-${site.lat}-capex-${field}`}>
+													<input
+														type="number"
+														min={0}
+														step={1000000}
+														inputMode="numeric"
+														value={capexRows[index]?.[field] ?? ""}
+														aria-label={`${letters[index]} ${locale === "vi" ? viLabel : enLabel}`}
+														onChange={(event) => {
+															const value = event.target.value;
+															setCapexRows((rows) =>
+																rows.map((row, at) =>
+																	at === index
+																		? { ...row, [field]: value }
+																		: row,
+																),
+															);
+														}}
+													/>
+												</td>
+											))}
+										</tr>
+									))}
+									<tr>
+										<th scope="row">
+											{locale === "vi"
+												? "Tổng vốn không hoàn lại (fit-out + thiết bị + giấy phép/tồn kho)"
+												: "Non-refundable CAPEX"}
+										</th>
+										{capexSummaries.map(({ summary }, index) => (
+											<td key={`capex-nonref-${letters[index]}`}>
+												{summary.usable
+													? money(summary.nonRefundableCapex)
+													: "—"}
+											</td>
+										))}
+									</tr>
+									<tr>
+										<th scope="row">
+											{locale === "vi"
+												? "Tổng tiền cần chuẩn bị ban đầu"
+												: "Total upfront cash"}
+										</th>
+										{capexSummaries.map(({ summary }, index) => (
+											<td key={`capex-total-${letters[index]}`}>
+												<strong>
+													{summary.usable
+														? money(summary.totalUpfrontCash)
+														: "—"}
+												</strong>
+											</td>
+										))}
+									</tr>
+									<tr>
+										<th scope="row">
+											{locale === "vi"
+												? "Cảnh báo hụt vốn lưu động"
+												: "Buffer shortfall check"}
+										</th>
+										{capexSummaries.map(({ input, summary }, index) => {
+											const needed =
+												cashFlowSeries[index]?.schedule
+													.minWorkingCapitalBufferVnd ?? null;
+											const shortfall =
+												summary.usable &&
+												needed !== null &&
+												needed > input.workingCapitalReserve
+													? needed - input.workingCapitalReserve
+													: 0;
+											return (
+												<td key={`capex-buf-${letters[index]}`}>
+													{needed === null ? (
+														"—"
+													) : shortfall > 0 ? (
+														<span className="study-compare-warning-line">
+															{locale === "vi"
+																? `Thiếu ${money(shortfall)} (cần tối thiểu ${money(needed)})`
+																: `Short by ${money(shortfall)} (min ${money(needed)})`}
+														</span>
+													) : (
+														<span>
+															{locale === "vi"
+																? `Đủ (cần tối thiểu ${money(needed)})`
+																: `OK (min ${money(needed)})`}
+														</span>
+													)}
+												</td>
+											);
+										})}
+									</tr>
+									<tr>
+										<th scope="row">
+											{locale === "vi"
+												? "Đồng bộ vào bảng tài chính"
+												: "Sync to finance table"}
+										</th>
+										{capexSummaries.map(({ input, summary }, index) => (
+											<td key={`capex-sync-${letters[index]}`}>
+												<button
+													type="button"
+													disabled={
+														!summary.usable || summary.totalUpfrontCash === 0
+													}
+													onClick={() => {
+														if (
+															!summary.usable ||
+															summary.nonRefundableCapex === null
+														)
+															return;
+														const nextFitOut = String(
+															summary.nonRefundableCapex,
+														);
+														const nextDeposit = String(input.deposit);
+														setDrafts((rows) =>
+															rows.map((row, at) =>
+																at === index
+																	? { ...row, fitOut: nextFitOut }
+																	: row,
+															),
+														);
+														setDeposits((rows) =>
+															rows.map((row, at) =>
+																at === index ? nextDeposit : row,
+															),
+														);
+													}}
+												>
+													{locale === "vi"
+														? "Cập nhật fit-out & cọc"
+														: "Sync fit-out & deposit"}
+												</button>
+											</td>
+										))}
+									</tr>
+								</tbody>
+							</table>
+						</div>
+					</details>
+
 					<h3>{text.derivedTitle}</h3>
 					<p className="hue-hint">
 						{ranking.complete < 2
@@ -7029,12 +7919,203 @@ function CompareFinanceAndReport({
 								/>
 								<span>{text.depositRefundToggle}</span>
 							</label>
+							<label className="study-compare-check">
+								<input
+									type="checkbox"
+									checked={rampUpEnabled}
+									onChange={(event) => setRampUpEnabled(event.target.checked)}
+								/>
+								<span>
+									{locale === "vi"
+										? "Chạy đà 3 tháng đầu (40% / 70% / 100%)"
+										: "3-month ramp-up (40% / 70% / 100%)"}
+								</span>
+							</label>
+							<label className="study-compare-check">
+								<input
+									type="checkbox"
+									checked={seasonalityEnabled}
+									onChange={(event) =>
+										setSeasonalityEnabled(event.target.checked)
+									}
+								/>
+								<span>
+									{locale === "vi"
+										? "Mùa vụ Huế (T4–T6 cao điểm · T10–T11 mưa lũ)"
+										: "Huế seasonality (Apr–Jun peak · Oct–Nov rain/flood)"}
+								</span>
+							</label>
 						</div>
+						{seasonalityEnabled ? (
+							<div className="study-compare-season-controls study-compare-noprint">
+								<label className="study-compare-inline-field">
+									<span>
+										{locale === "vi"
+											? "Tháng bắt đầu (1–12)"
+											: "Start month (1–12)"}
+									</span>
+									<input
+										type="number"
+										min={1}
+										max={12}
+										step={1}
+										value={seasonStartMonth}
+										onChange={(event) =>
+											setSeasonStartMonth(event.target.value)
+										}
+									/>
+								</label>
+								<label className="study-compare-inline-field">
+									<span>
+										{locale === "vi"
+											? "Ngày đóng cửa mưa lũ/năm"
+											: "Flood closure days/year"}
+									</span>
+									<input
+										type="number"
+										min={0}
+										max={365}
+										step={1}
+										value={floodClosureDays}
+										onChange={(event) =>
+											setFloodClosureDays(event.target.value)
+										}
+									/>
+								</label>
+							</div>
+						) : null}
 						<CumulativeCashFlowChart
 							sites={cashFlowSeries}
 							horizon={cashFlowHorizon}
 						/>
+						<p className="hue-hint">{HUE_SEASONALITY_NOTE[locale]}</p>
 						<p className="hue-hint">{text.cashFlowUnmodeledNote}</p>
+
+						{/* P1 Investment Metrics Card (NPV / ROI / Year-1 Cash-on-Cash / Trough) */}
+						<div className="study-compare-invest-metrics">
+							<div className="study-compare-invest-head">
+								<h4>
+									{locale === "vi"
+										? "Chỉ số đầu tư (NPV, ROI, Cash-on-Cash năm 1)"
+										: "Investment metrics (NPV, ROI, Year-1 Cash-on-Cash)"}
+								</h4>
+								<label className="study-compare-inline-field study-compare-noprint">
+									<span>
+										{locale === "vi"
+											? "Lãi suất chiết khấu năm (%)"
+											: "Annual discount rate (%)"}
+									</span>
+									<input
+										type="number"
+										min={0}
+										max={500}
+										step="any"
+										value={discountRatePct}
+										aria-label={
+											locale === "vi"
+												? "Lãi suất chiết khấu năm (%)"
+												: "Annual discount rate (%)"
+										}
+										onChange={(event) => setDiscountRatePct(event.target.value)}
+									/>
+								</label>
+							</div>
+							<div className="study-table">
+								<table>
+									<thead>
+										<tr>
+											<th scope="col">{text.tableColumn}</th>
+											{sites.map((site, index) => (
+												<th
+													scope="col"
+													key={`${site.lon}-${site.lat}-invest-h`}
+												>
+													{letters[index] ?? "?"}
+												</th>
+											))}
+										</tr>
+									</thead>
+									<tbody>
+										<tr>
+											<th scope="row">
+												{locale === "vi"
+													? `NPV (${cashFlowHorizon} tháng)`
+													: `NPV (${cashFlowHorizon} mo)`}
+											</th>
+											{investmentMetricsList.map((m, index) => (
+												<td key={`npv-${letters[index]}`}>
+													{m.usable ? money(m.npvVnd) : "—"}
+												</td>
+											))}
+										</tr>
+										<tr>
+											<th scope="row">ROI (%)</th>
+											{investmentMetricsList.map((m, index) => (
+												<td key={`roi-${letters[index]}`}>
+													{m.usable && m.roiPercent !== null
+														? `${number(m.roiPercent, 1)}%`
+														: "—"}
+												</td>
+											))}
+										</tr>
+										<tr>
+											<th scope="row">
+												{locale === "vi"
+													? "Cash-on-Cash năm 1 (%)"
+													: "Year-1 Cash-on-Cash (%)"}
+											</th>
+											{investmentMetricsList.map((m, index) => (
+												<td key={`coc-${letters[index]}`}>
+													{m.usable && m.year1CashOnCashPercent !== null
+														? `${number(m.year1CashOnCashPercent, 1)}%`
+														: "—"}
+												</td>
+											))}
+										</tr>
+										<tr>
+											<th scope="row">
+												{locale === "vi" ? "Hoàn vốn" : "Payback"}
+											</th>
+											{investmentMetricsList.map((m, index) => (
+												<td key={`pb-${letters[index]}`}>
+													{m.usable && m.paybackMonth !== null
+														? `${number(m.paybackMonth, 0)} ${text.months}`
+														: "—"}
+												</td>
+											))}
+										</tr>
+										<tr>
+											<th scope="row">
+												{locale === "vi" ? "Đáy dòng tiền ròng" : "Cash trough"}
+											</th>
+											{investmentMetricsList.map((m, index) => (
+												<td key={`trough-${letters[index]}`}>
+													{m.usable && m.peakCashOutlayVnd !== null
+														? `${money(-m.peakCashOutlayVnd)}${
+																m.cashTroughMonth !== null
+																	? ` (T${m.cashTroughMonth})`
+																	: ""
+															}`
+														: "—"}
+												</td>
+											))}
+										</tr>
+										<tr>
+											<th scope="row">
+												{locale === "vi"
+													? "Vốn lưu động dự phòng tối thiểu"
+													: "Min working capital buffer"}
+											</th>
+											{investmentMetricsList.map((m, index) => (
+												<td key={`buf-${letters[index]}`}>
+													{m.usable ? money(m.minWorkingCapitalBufferVnd) : "—"}
+												</td>
+											))}
+										</tr>
+									</tbody>
+								</table>
+							</div>
+						</div>
 					</section>
 
 					{/* P1.3 Three-scenario table (blank low/high never become 0 or NaN) */}
@@ -7154,6 +8235,246 @@ function CompareFinanceAndReport({
 					) : (
 						<p className="hue-hint">{text.intersectionNone}</p>
 					)}
+
+					{/* P1 Tornado Sensitivity Chart per usable site */}
+					<div className="study-compare-tornado-wrap">
+						<div className="study-compare-invest-head">
+							<h3>
+								{locale === "vi"
+									? "Biểu đồ tornado độ nhạy theo từng biến"
+									: "Tornado one-variable sensitivity"}
+							</h3>
+							<label className="study-compare-inline-field study-compare-noprint">
+								<span>
+									{locale === "vi" ? "Mức biến động (±%)" : "Shock (±%)"}
+								</span>
+								<input
+									type="number"
+									min={1}
+									max={100}
+									step="any"
+									value={tornadoShockPct}
+									aria-label={
+										locale === "vi"
+											? "Mức biến động độ nhạy tornado (±%)"
+											: "Tornado sensitivity shock (±%)"
+									}
+									onChange={(event) => setTornadoShockPct(event.target.value)}
+								/>
+							</label>
+						</div>
+						{tornadoBySite.some((rows) => rows.length > 0) ? (
+							<div className="study-compare-tornado-grid">
+								{sites.map((site, index) => {
+									const rows = tornadoBySite[index];
+									if (!rows?.length) return null;
+									const letter = letters[index] ?? "?";
+									const name = analysis.sites[index]?.name ?? letter;
+									return (
+										<TornadoSensitivityChart
+											key={`tornado-${site.lon}-${site.lat}`}
+											rows={rows}
+											shockPercent={parsedTornadoShock}
+											locale={locale}
+											title={`${letter} · ${name} (±${parsedTornadoShock}%)`}
+										/>
+									);
+								})}
+							</div>
+						) : (
+							<p className="hue-hint">
+								{locale === "vi"
+									? "Nhập đủ 9 ô tài chính cho ít nhất một điểm và mức biến động 1–100% để vẽ biểu đồ tornado."
+									: "Complete all 9 finance inputs for at least one site and choose a 1–100% shock to render tornado charts."}
+							</p>
+						)}
+					</div>
+
+					{/* P1 2D Rent × Daily Orders Heatmap */}
+					<div className="study-compare-heatmap-wrap">
+						<div className="study-compare-invest-head">
+							<h3>
+								{locale === "vi"
+									? "Ma trận 2 chiều: Tiền thuê × Đơn/ngày"
+									: "2D Rent × Daily Orders surplus matrix"}
+							</h3>
+							{sites.length > 1 ? (
+								<div className="study-compare-segmented study-compare-noprint">
+									{sites.map((site, index) => (
+										<button
+											key={`hm-site-${site.lon}-${site.lat}`}
+											type="button"
+											aria-pressed={activeHeatmapIndex === index}
+											onClick={() => setHeatmapSiteIndex(index)}
+										>
+											{letters[index] ?? "?"}
+										</button>
+									))}
+								</div>
+							) : null}
+						</div>
+						{rentOrdersMatrix?.usable ? (
+							<div className="study-table">
+								<table className="study-compare-heatmap">
+									<thead>
+										<tr>
+											<th scope="col">
+												{locale === "vi"
+													? "Thuê \\ Đơn/ngày"
+													: "Rent \\ Orders/day"}
+											</th>
+											{rentOrdersMatrix.orders.map((orderCount, oIdx) => (
+												<th scope="col" key={`hm-col-${oIdx}-${orderCount}`}>
+													{number(orderCount, 0)}
+												</th>
+											))}
+										</tr>
+									</thead>
+									<tbody>
+										{rentOrdersMatrix.cells.map((row, rIdx) => {
+											const rowRent = rentOrdersMatrix.rents[rIdx] ?? 0;
+											return (
+												<tr key={`hm-row-${rowRent}`}>
+													<th scope="row">{money(rowRent)}</th>
+													{row.map((cell) => {
+														const signedSurplus =
+															cell.surplusMonth === null
+																? "—"
+																: `${cell.surplusMonth > 0 ? "+" : cell.surplusMonth < 0 ? "−" : ""}${number(Math.abs(cell.surplusMonth), 0)} ${text.money}`;
+														return (
+															<td
+																key={`hm-cell-${cell.rent}-${cell.orders}`}
+																data-band={cell.band ?? undefined}
+																data-base={cell.isBase ? "true" : undefined}
+															>
+																{signedSurplus}
+															</td>
+														);
+													})}
+												</tr>
+											);
+										})}
+									</tbody>
+								</table>
+							</div>
+						) : (
+							<p className="hue-hint">
+								{locale === "vi"
+									? `Nhập đủ số tài chính cho điểm ${letters[activeHeatmapIndex] ?? "A"} để xem ma trận tiền thuê × đơn/ngày.`
+									: `Complete finance inputs for site ${letters[activeHeatmapIndex] ?? "A"} to view the rent × orders matrix.`}
+							</p>
+						)}
+					</div>
+				</section>
+
+				<section
+					className="study-section"
+					aria-labelledby="compare-finance-market-bridge"
+				>
+					<h2 id="compare-finance-market-bridge">
+						{locale === "vi"
+							? "Liên kết TAM–SAM–SOM & Độ nhạy ±10%"
+							: "Linked TAM–SAM–SOM & ±10% Sensitivity"}
+					</h2>
+					<p className="hue-hint">
+						{locale === "vi"
+							? "Đồng bộ chi phí thuê, vận hành, giá bán và chi phí biến đổi đã nhập sang mô hình TAM–SAM–SOM của từng điểm để xem đòn bẩy nhạy nhất (±10%)."
+							: "Sync rent, operating cost, average ticket and variable cost into each site's TAM–SAM–SOM model to inspect the top ±10% sensitivity driver."}
+					</p>
+					{sites.length > 0 ? (
+						<div className="study-table">
+							<table>
+								<thead>
+									<tr>
+										<th scope="col">{locale === "vi" ? "Điểm" : "Site"}</th>
+										<th scope="col">
+											{locale === "vi"
+												? "Nhu cầu SOM (đơn/tháng)"
+												: "SOM demand (orders/mo)"}
+										</th>
+										<th scope="col">
+											{locale === "vi"
+												? "Biến nhạy nhất (±10%)"
+												: "Top ±10% driver"}
+										</th>
+										<th scope="col">
+											{locale === "vi" ? "Thao tác" : "Action"}
+										</th>
+									</tr>
+								</thead>
+								<tbody>
+									{sites.map((site, index) => {
+										const siteId = `${site.lon.toFixed(6)},${site.lat.toFixed(6)}`;
+										const letter = letters[index] ?? "?";
+										const resolved = resolveSiteScenario(researchBrief, siteId);
+										const topDriver =
+											scenarioSensitivity(resolved.marketInput, 0.1)[0] ?? null;
+										const parsed = parsedInputs[index] ?? null;
+										const driverLabels: Record<
+											string,
+											{ vi: string; en: string }
+										> = {
+											orders: { vi: "Tần suất đơn", en: "Order frequency" },
+											price: { vi: "Giá bán bình quân", en: "Average price" },
+											cost: { vi: "Chi phí biến đổi", en: "Variable cost" },
+											share: { vi: "Thị phần mục tiêu", en: "Expected share" },
+											rent: { vi: "Tiền thuê", en: "Rent" },
+										};
+										return (
+											<tr key={`bridge-${siteId}`}>
+												<th scope="row">{letter}</th>
+												<td>
+													{resolved.demandOrdersPerMonth != null
+														? number(resolved.demandOrdersPerMonth, 0)
+														: "—"}
+												</td>
+												<td>
+													{topDriver
+														? `${driverLabels[topDriver.field]?.[locale] ?? topDriver.field} (±${number(topDriver.impact, 0)} ₫/th)`
+														: "—"}
+												</td>
+												<td>
+													<button
+														type="button"
+														disabled={!parsed}
+														onClick={() => {
+															if (parsed) {
+																onSyncScenarioFromFinance(siteId, parsed);
+															}
+														}}
+													>
+														{locale === "vi"
+															? "Đồng bộ sang TAM–SAM–SOM"
+															: "Sync to TAM–SAM–SOM"}
+													</button>
+												</td>
+											</tr>
+										);
+									})}
+								</tbody>
+							</table>
+						</div>
+					) : (
+						<p className="hue-hint">{text.intersectionNone}</p>
+					)}
+					<div className="study-actions study-compare-noprint">
+						<button
+							type="button"
+							onClick={() => {
+								const el = document.getElementById("compare-market-depth");
+								if (!el) return;
+								const details = el.closest("details");
+								if (details) details.open = true;
+								el.tabIndex = -1;
+								el.focus({ preventScroll: true });
+								el.scrollIntoView({ block: "start" });
+							}}
+						>
+							{locale === "vi"
+								? "Mở phân tích TAM–SAM–SOM & Độ nhạy"
+								: "Open TAM–SAM–SOM & Sensitivity"}
+						</button>
+					</div>
 				</section>
 			</div>
 

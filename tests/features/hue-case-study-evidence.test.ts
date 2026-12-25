@@ -183,6 +183,8 @@ describe("CaseStudyEvidenceSection rendering (VI & EN, collapsed <details>)", ()
 		expect(htmlVi).toContain("Lam Cafè");
 		expect(htmlVi).toContain("TTTM Quảng Điền");
 		expect(htmlVi).toContain("P1-02");
+		expect(htmlVi).not.toContain("src/features/");
+		expect(htmlVi).not.toContain("11c3a96");
 
 		const htmlEn = renderToStaticMarkup(
 			createElement(CaseStudyEvidenceSection, {
@@ -192,6 +194,8 @@ describe("CaseStudyEvidenceSection rendering (VI & EN, collapsed <details>)", ()
 		);
 		expect(htmlEn).toContain("Secondary research paired with a fieldwork plan");
 		expect(htmlEn).toContain("15 Verified Café Competitors");
+		expect(htmlEn).not.toContain("src/features/");
+		expect(htmlEn).not.toContain("11c3a96");
 	});
 
 	test("renders customers variant with price medians and P1-02 disclosure", () => {
@@ -211,6 +215,8 @@ describe("CaseStudyEvidenceSection rendering (VI & EN, collapsed <details>)", ()
 		expect(htmlVi).toContain("WTP — mức sẵn lòng chi trả");
 		expect(htmlVi).toContain("Bộ 8 câu hỏi khảo sát sơ cấp mẫu");
 		expect(htmlVi).toContain("Sao chép bộ câu hỏi (Copy questionnaire)");
+		expect(htmlVi).not.toContain("src/features/");
+		expect(htmlVi).not.toContain("11c3a96");
 
 		const htmlEn = renderToStaticMarkup(
 			createElement(CaseStudyEvidenceSection, {

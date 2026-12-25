@@ -233,6 +233,7 @@ function makeTop(overrides: Partial<TopRun> = {}): TopRun {
 		key: "run-key",
 		dataVersion: "data-v1",
 		formulaVersion: "hue-site-score.v2",
+		candidateMode: "poi",
 		industry: "cafe",
 		radiusKm: 0.5,
 		weights: { ...defaultWeights },

@@ -8,6 +8,7 @@ import {
 	industries,
 	industryLabel,
 	isIndustry,
+	matchesIndustry,
 } from "../competition";
 import {
 	buildFallbackIsochrones,
@@ -30,7 +31,8 @@ import {
 import type { BasemapSource } from "../hue-display-policy";
 import { formatArea, formatDistance } from "../map-tools";
 import type { PointMode } from "../model";
-import type { Coordinates } from "../points";
+import { type Coordinates, coordinatesOf, distanceKm } from "../points";
+import { computeWardCircleIntersection } from "../site-score";
 import {
 	allSources,
 	centerCensus,
@@ -168,7 +170,7 @@ const copy = {
 		samplesHeading: "Tổng hợp khảo sát trên thiết bị",
 		samplesLoading: "Đang đọc dữ liệu khảo sát lưu trên thiết bị…",
 		samplesConsent:
-			"Chưa có đồng ý lưu cục bộ nên không tổng hợp gì. Bật đồng ý trong luồng khảo sát món ăn để dùng phần này.",
+			"Chưa có đồng ý lưu cục bộ nên không tổng hợp gì. Bật đồng ý trong ngăn Thu thập sơ cấp để dùng phần này.",
 		samplesScope:
 			"Chọn ít nhất một phường hoặc một tâm để giới hạn phạm vi mẫu. Không có phạm vi thì không hiển thị tổng hợp.",
 		samplesInsufficient: (eligible: number) =>
@@ -316,7 +318,7 @@ const copy = {
 		samplesHeading: "On-device survey aggregate",
 		samplesLoading: "Reading the survey data stored on this device…",
 		samplesConsent:
-			"No local-storage consent, so nothing is aggregated. Give consent in the food-survey flow to use this block.",
+			"No local-storage consent, so nothing is aggregated. Give consent in the Primary Survey drawer to use this block.",
 		samplesScope:
 			"Pick at least one ward or one centre to scope the sample. Without a scope no aggregate is shown.",
 		samplesInsufficient: (eligible: number) =>
@@ -535,6 +537,31 @@ export function Customers({
 		}
 		return ids;
 	}, [data.pois?.features]);
+	const nearbyPois = useMemo(() => {
+		if (!activeCentre || !data.pois?.features?.length) return [];
+		const rows: { id: string; name: string; distanceM: number }[] = [];
+		for (const feature of data.pois.features) {
+			if (!matchesIndustry(feature, scope.industry)) continue;
+			const coords = coordinatesOf(feature);
+			if (!coords) continue;
+			const distKm = distanceKm(activeCentre, coords);
+			if (distKm > scope.radiusKm) continue;
+			const props = feature.properties;
+			const id = typeof props?.id === "string" ? props.id.trim() : "";
+			const name = typeof props?.name === "string" ? props.name.trim() : "";
+			if (!id || !name) continue;
+			rows.push({ id, name, distanceM: Math.round(distKm * 1000) });
+		}
+		rows.sort((a, b) => a.distanceM - b.distanceM);
+		return rows;
+	}, [activeCentre, data.pois?.features, scope.industry, scope.radiusKm]);
+	const activeWardOverlap = useMemo(
+		() =>
+			activeCentre && data.wards
+				? computeWardCircleIntersection(data, activeCentre, scope.radiusKm)
+				: null,
+		[activeCentre, data, scope.radiusKm],
+	);
 	const samplePlan = useMemo(
 		() => createDefaultSamplePlan([researchSiteId], 5),
 		[researchSiteId],
@@ -632,6 +659,7 @@ export function Customers({
 	const activeCensus = censuses[activeIndex] ?? null;
 	const researchEvidence = useMemo(() => {
 		const hasPoiLayer = Boolean(data.pois);
+		const topWard = activeWardOverlap?.wardShares?.[0] ?? null;
 		return selectResearchEvidenceSummary({
 			locale,
 			scope: {
@@ -655,6 +683,14 @@ export function Customers({
 							minSample: customerSampleMinimum,
 							mapPoiIds: hasPoiLayer ? mapPoiIds : undefined,
 							territory: {
+								wardCode: topWard?.code ?? null,
+								wardName: topWard?.name ?? null,
+								profilePopulation: topWard?.population ?? null,
+								profileAreaKm2: topWard?.areaKm2 ?? null,
+								estimatedRadiusPopulation:
+									activeWardOverlap?.proxy != null
+										? Math.round(activeWardOverlap.proxy)
+										: null,
 								layersLoaded: {
 									wards: Boolean(data.wards),
 									pois: hasPoiLayer,
@@ -685,6 +721,7 @@ export function Customers({
 		activeCentre,
 		activeIndex,
 		activeSiteObservations,
+		activeWardOverlap,
 		data.companies,
 		data.pois,
 		data.version,
@@ -792,21 +829,16 @@ export function Customers({
 						researchId={flowState.researchId}
 						siteId={researchSiteId}
 						siteName={`${locale === "vi" ? "Tâm" : "Centre"} ${centerName(activeIndex)}`}
+						industry={scope.industry}
 						records={researchObservations}
 						allSiteRecords={researchObservations}
 						samplePlan={samplePlan}
 						mapPoiIds={mapPoiIds}
+						nearbyPois={nearbyPois}
 						minSample={customerSampleMinimum}
 						consent={researchConsent}
 						onChange={(next: PrimaryObservation[]) =>
-							flowState.update({
-								observations: [
-									...researchObservations.filter(
-										(record) => record.siteId !== researchSiteId,
-									),
-									...next.filter((record) => record.siteId === researchSiteId),
-								],
-							})
+							flowState.update({ observations: next })
 						}
 						onConsentChange={handleResearchConsentChange}
 					/>

@@ -1930,6 +1930,11 @@ export type ReferenceDemandComponent = {
 	companies: number;
 };
 
+export type ReferenceWardAnchor = {
+	ward: string;
+	point: Coordinates;
+};
+
 /**
  * Shared internal reference computation so `v2` reporting and opt-in
  * independent demand-normalization previews always evaluate the exact same
@@ -1943,9 +1948,11 @@ function computeReferenceSamplesInternal(
 ): {
 	report: ReferenceSampleReport;
 	demandComponents: ReferenceDemandComponent[];
+	wardAnchors: ReferenceWardAnchor[];
 } {
 	const samples: Sample[] = [];
 	const demandComponents: ReferenceDemandComponent[] = [];
+	const wardAnchors: ReferenceWardAnchor[] = [];
 	const cells = wardCells(data.wards);
 	const excludedReasons: Record<string, number> = {};
 	const bump = (reason: string) => {
@@ -1968,6 +1975,7 @@ function computeReferenceSamplesInternal(
 				nonZeroIndustrySamples: 0,
 			},
 			demandComponents: [],
+			wardAnchors: [],
 		};
 	}
 
@@ -2035,6 +2043,10 @@ function computeReferenceSamplesInternal(
 			proxy: raw.proxy,
 			companies: raw.companies,
 		});
+		wardAnchors.push({
+			ward: cell.code,
+			point: nearest,
+		});
 	}
 
 	return {
@@ -2051,6 +2063,7 @@ function computeReferenceSamplesInternal(
 			nonZeroIndustrySamples,
 		},
 		demandComponents,
+		wardAnchors,
 	};
 }
 
@@ -2082,6 +2095,20 @@ export function liveReferenceDemandComponents(
 ): ReferenceDemandComponent[] {
 	return computeReferenceSamplesInternal(data, target, radiusKm, demandMode)
 		.demandComponents;
+}
+
+/**
+ * Representative ward center points for the exact same valid reference wards
+ * returned by `liveReferenceSamplesWithReport`.
+ */
+export function liveReferenceWardAnchors(
+	data: Data,
+	target: ScoreTarget,
+	radiusKm: number,
+	demandMode: DemandSpatialMode = defaultDemandMode(target),
+): ReferenceWardAnchor[] {
+	return computeReferenceSamplesInternal(data, target, radiusKm, demandMode)
+		.wardAnchors;
 }
 
 /**

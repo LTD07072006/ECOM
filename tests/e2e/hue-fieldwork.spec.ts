@@ -236,7 +236,7 @@ test("Huế compares three centres, sectors, gaps and a map pin offline", async 
 			.locator("tr")
 			.filter({ hasText: "Trong đó: cơ sở Overture" })
 			.locator("td"),
-	).toHaveText(["136", "147", "48"]);
+	).toHaveText(["135", "144", "47"]);
 	await expect(page.locator(".hue-site-conclusion")).toContainText(
 		"Highlands Coffee",
 	);

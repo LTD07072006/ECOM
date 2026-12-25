@@ -1242,6 +1242,175 @@ function fmtVnd(locale: "vi" | "en", value: number | null | undefined): string {
 	return `${fmtInteger(locale, value)} ₫`;
 }
 
+type TornadoRow = {
+	field: string;
+	lowerDeltaVnd: number | null;
+	upperDeltaVnd: number | null;
+	impact: number;
+};
+
+function drawTornadoChart(
+	layout: PdfLayout,
+	snapshot: ReportSnapshot,
+	rows: readonly TornadoRow[],
+	shockPct: number | undefined,
+	siteLabel: string,
+	copy: ReportCopy,
+): void {
+	if (!snapshot.includeFinance) return;
+	const validRows = [...rows]
+		.filter(
+			(row) =>
+				(typeof row.lowerDeltaVnd === "number" &&
+					Number.isFinite(row.lowerDeltaVnd)) ||
+				(typeof row.upperDeltaVnd === "number" &&
+					Number.isFinite(row.upperDeltaVnd)),
+		)
+		.sort((a, b) => (b.impact || 0) - (a.impact || 0));
+	if (validRows.length === 0) return;
+
+	const locale = snapshot.locale;
+	const palette = layout.palette;
+	const shockText = fmtNumber(
+		locale,
+		typeof shockPct === "number" && Number.isFinite(shockPct) ? shockPct : 20,
+		0,
+	);
+	const rowHeight = 20;
+	const barHeight = 11;
+	const headerHeight = 28;
+	const axisFooterHeight = 18;
+	const totalHeight =
+		headerHeight + validRows.length * rowHeight + axisFooterHeight;
+
+	layout.ensure(totalHeight + 16);
+
+	const title = fillTemplate(copy.tornadoTitle, {
+		site: siteLabel || "—",
+		shock: shockText,
+	});
+	layout.paragraph(title, {
+		size: 9.2,
+		bold: true,
+		color: palette.tealDark,
+		gapAfter: 2,
+	});
+
+	let maxAbs = 0;
+	for (const row of validRows) {
+		if (
+			typeof row.lowerDeltaVnd === "number" &&
+			Number.isFinite(row.lowerDeltaVnd)
+		) {
+			maxAbs = Math.max(maxAbs, Math.abs(row.lowerDeltaVnd));
+		}
+		if (
+			typeof row.upperDeltaVnd === "number" &&
+			Number.isFinite(row.upperDeltaVnd)
+		) {
+			maxAbs = Math.max(maxAbs, Math.abs(row.upperDeltaVnd));
+		}
+	}
+	if (maxAbs <= 0) maxAbs = 1;
+
+	const labelColWidth = 112;
+	const valuePad = 62;
+	const plotLeft = layout.left + labelColWidth + valuePad;
+	const plotRight = layout.left + layout.contentWidth - valuePad;
+	const plotWidth = Math.max(80, plotRight - plotLeft);
+	const halfWidth = plotWidth / 2;
+	const zeroX = plotLeft + halfWidth;
+
+	const chartTop = layout.cursorY;
+	const chartBottom = chartTop - validRows.length * rowHeight;
+
+	// Center zero axis
+	layout.page.drawLine({
+		start: { x: zeroX, y: chartTop + 2 },
+		end: { x: zeroX, y: chartBottom - 2 },
+		thickness: 0.7,
+		color: palette.muted,
+	});
+
+	validRows.forEach((row, index) => {
+		const rowTop = chartTop - index * rowHeight;
+		const barY = rowTop - (rowHeight + barHeight) / 2;
+		const labelY = barY + 2.5;
+
+		// Faint horizontal guide per row
+		layout.page.drawLine({
+			start: { x: plotLeft, y: rowTop - rowHeight },
+			end: { x: plotRight, y: rowTop - rowHeight },
+			thickness: 0.25,
+			color: palette.line,
+		});
+
+		const rawLabel = copy.tornadoFields[row.field] ?? row.field;
+		const truncatedLabel = truncateText(rawLabel, labelColWidth - 6, (value) =>
+			layout.measureText(value, 8, false),
+		);
+		layout.drawText(truncatedLabel, layout.left, labelY, {
+			size: 8,
+			color: palette.ink,
+		});
+
+		const drawDeltaBar = (delta: number) => {
+			if (!Number.isFinite(delta) || delta === 0) return;
+			const barWidth = Math.max(
+				1,
+				(Math.min(Math.abs(delta), maxAbs) / maxAbs) * halfWidth,
+			);
+			const isPositive = delta > 0;
+			const x = isPositive ? zeroX : zeroX - barWidth;
+			layout.page.drawRectangle({
+				x,
+				y: barY,
+				width: barWidth,
+				height: barHeight,
+				color: isPositive ? palette.teal : palette.gold,
+			});
+			const sign = isPositive ? "+" : "";
+			const valText = `${sign}${fmtVnd(locale, delta)}`;
+			const textWidth = layout.measureText(valText, 6.8, false);
+			const textX = isPositive
+				? Math.min(layout.right - textWidth, x + barWidth + 3)
+				: Math.max(layout.left + labelColWidth, x - textWidth - 3);
+			layout.drawText(valText, textX, labelY + 0.5, {
+				size: 6.8,
+				color: isPositive ? palette.tealDark : palette.gold,
+			});
+		};
+
+		if (
+			typeof row.lowerDeltaVnd === "number" &&
+			Number.isFinite(row.lowerDeltaVnd)
+		) {
+			drawDeltaBar(row.lowerDeltaVnd);
+		}
+		if (
+			typeof row.upperDeltaVnd === "number" &&
+			Number.isFinite(row.upperDeltaVnd)
+		) {
+			drawDeltaBar(row.upperDeltaVnd);
+		}
+	});
+
+	// Zero label at axis bottom
+	const zeroLabel = "0 ₫";
+	const zeroLabelWidth = layout.measureText(zeroLabel, 7, false);
+	layout.drawText(zeroLabel, zeroX - zeroLabelWidth / 2, chartBottom - 11, {
+		size: 7,
+		color: palette.muted,
+	});
+
+	layout.cursorY = chartBottom - axisFooterHeight;
+	layout.paragraph(fillTemplate(copy.tornadoNote, { shock: shockText }), {
+		size: 7.8,
+		color: palette.muted,
+		gapAfter: 6,
+	});
+}
+
 function formatEvidenceStatusLabel(
 	status: string,
 	locale: "vi" | "en",
@@ -1586,12 +1755,14 @@ function drawResearchAppendix(
 		});
 	}
 
+	let financeHeadingPrinted = false;
 	if (
 		snapshot.includeFinance &&
 		addon.financeIncluded &&
 		addon.siteFinance?.length
 	) {
 		layout.heading(copy.researchFinanceTitle, 3);
+		financeHeadingPrinted = true;
 		for (const f of addon.siteFinance) {
 			// Site heading, eleven single-line rows and the final list gap.
 			layout.ensure(195);
@@ -1649,6 +1820,16 @@ function drawResearchAppendix(
 				],
 				{ labelWidth: 175 },
 			);
+			if (f.sensitivity?.length) {
+				drawTornadoChart(
+					layout,
+					snapshot,
+					f.sensitivity,
+					f.sensitivityShockPct,
+					f.label,
+					copy,
+				);
+			}
 		}
 	}
 	// 6. Optional finance summary — strictly gated by includeFinance AND addon.financeIncluded
@@ -1658,7 +1839,9 @@ function drawResearchAppendix(
 		addon.financeSummary
 	) {
 		layout.ensure(46);
-		layout.heading(copy.researchFinanceTitle, 3);
+		if (!financeHeadingPrinted) {
+			layout.heading(copy.researchFinanceTitle, 3);
+		}
 		const fin = addon.financeSummary;
 		layout.definitionList([
 			[copy.researchFinanceRent, fmtVnd(locale, fin.monthlyRentVnd)],

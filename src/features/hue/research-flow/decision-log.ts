@@ -64,6 +64,22 @@ function observationFingerprint(metrics: ObservationMetrics) {
 			r.weather,
 			r.standPoint,
 		]),
+		...(metrics.competitorProfileRows ?? []).map((r) => [
+			"competitor_profile",
+			r.sourceType,
+			r.observedAt,
+			r.matchedPoiId ?? r.shopName,
+			r.operatingStatus,
+			r.priceTier,
+			r.typicalPriceVnd,
+			r.seatingCapacity,
+			r.peakOccupancyPct,
+			r.ratingScore,
+			r.reviewCount,
+			r.ratingPlatform,
+			r.distanceM,
+			r.outsideMapList,
+		]),
 	]
 		.map((row) => JSON.stringify(row))
 		.sort();

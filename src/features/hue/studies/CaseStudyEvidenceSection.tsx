@@ -233,8 +233,8 @@ export function CaseStudyEvidenceSection({
 					{CASE_STUDY_META.title[locale]} ·{" "}
 					{vi ? "Ngày kiểm chứng" : "Verified date"}:{" "}
 					{CASE_STUDY_META.checkedDate} ·{" "}
-					{vi ? "Mốc baseline" : "Baseline commit"}:{" "}
-					<code>{CASE_STUDY_META.baselineCommit}</code>
+					{vi ? "Bộ dữ liệu tham chiếu" : "Reference dataset"}:{" "}
+					{CASE_STUDY_META.formulaVersion}
 				</p>
 
 				{variant === "compare" && (

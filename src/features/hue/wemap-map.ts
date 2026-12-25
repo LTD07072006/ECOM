@@ -429,7 +429,7 @@ export const wemapLabelZoom = {
 export const wemapSecondaryLabelZoom = wemapLabelZoom.points + 0.5;
 
 /**
- * The 968 sample sites are one purple blanket over the city core, so the source
+ * The 934 sample sites are one purple blanket over the city core, so the source
  * clusters them from `wemapCompanyClusterZoom` and only draws a badge of its own
  * once the camera can separate two sites.
  */
@@ -1377,7 +1377,7 @@ export function wemapLayers(
 			minzoom: wemapPinZoom,
 			sortKey: wemapPinSortKey(),
 		}),
-		// The 968 sample sites are one purple blanket over the core, so the SDK
+		// The 934 sample sites are one purple blanket over the core, so the SDK
 		// folds them into counted bubbles first: a bubble is a zoom target, never a
 		// place with a name. Only a camera that separates two sites draws badges.
 		{
@@ -3663,7 +3663,7 @@ export async function createWemapRenderer(
 		}) as unknown as WemapSourceSpec,
 	);
 	// SAFETY: the sample sites take a second clustered source with their own
-	// radius and range, so folding 968 badges never touches the POI source.
+	// radius and range, so folding 934 badges never touches the POI source.
 	map.addSource(
 		sources.companiesCluster,
 		wemapClusterSpec(wemapDataCollection(current, "companies"), {

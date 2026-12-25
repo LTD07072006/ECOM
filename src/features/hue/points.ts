@@ -28,7 +28,7 @@ export const companyEvidenceTiers: readonly CompanyEvidenceTier[] = [
 
 /**
  * Classifies one company row strictly by evidence.
- * Never auto-verifies OSM or Overture sample rows: all 968 `sample: true` rows
+ * Never auto-verifies OSM or Overture sample rows: all 934 `sample: true` rows
  * return `"reference"`, out-of-sample rows return `"review"`, and
  * `"verified-business"` requires an explicit verified flag plus evidence string.
  */
@@ -383,6 +383,34 @@ const kindGroups: Record<string, PoiGroupId> = {
 	advertising: "other",
 	gate: "other",
 	gatehouse: "other",
+	// Overture Places company kinds mapped to their closest sector groups.
+	electronics_store: "shopping",
+	hardware_home_and_garden_store: "shopping",
+	auto_dealer: "shopping",
+	automotive_service: "shopping",
+	printing_service: "shopping",
+	supplier_or_distributor: "shopping",
+	financial_service: "finance",
+	bank_or_credit_union: "finance",
+	travel_service: "tourism",
+	shipping_or_delivery_service: "transport",
+	b2b_transportation_and_storage_service: "transport",
+	manufacturer: "industrial",
+	building_or_construction_service: "industrial",
+	agricultural_service: "industrial",
+	b2b_industrial_and_machine_service: "industrial",
+	b2b_energy_and_utility_service: "industrial",
+	professional_service: "civic",
+	real_estate_service: "civic",
+	technical_service: "civic",
+	corporate_or_business_office: "civic",
+	media_service: "civic",
+	attorney_or_law_firm: "civic",
+	legal_service: "civic",
+	design_service: "civic",
+	b2b_service: "civic",
+	b2b_office_and_professional_service: "civic",
+	b2b_science_and_technology_service: "civic",
 };
 
 /** Groups an OSM kind; unlisted kinds fall back to `other`, never to a guess. */

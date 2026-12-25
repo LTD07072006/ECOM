@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import type {
 	EvaluationResult,
 	VerificationChecks,
@@ -103,6 +104,7 @@ export function VerificationPanel({
 	checks = [],
 	locale = "vi",
 }: VerificationPanelProps) {
+	const titleId = useId();
 	if (!evaluation)
 		return (
 			<section className="rf-verify-panel" aria-live="polite">
@@ -125,13 +127,13 @@ export function VerificationPanel({
 			: format.format(gisScreening.scoreRaw);
 
 	return (
-		<section className="rf-verify-panel" aria-labelledby="rf-verify-title">
+		<section className="rf-verify-panel" aria-labelledby={titleId}>
 			<div className="rf-verify-header">
 				<div>
 					<div className="rf-verify-kicker">
 						{isVi ? "A5 · KIỂM CHỨNG" : "A5 · VERIFICATION"}
 					</div>
-					<h2 id="rf-verify-title">
+					<h2 id={titleId}>
 						{isVi ? "Đánh giá" : "Evaluation"}{" "}
 						{evaluation.label ?? evaluation.siteId}
 					</h2>

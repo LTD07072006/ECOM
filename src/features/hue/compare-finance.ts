@@ -600,6 +600,27 @@ export function ordersToMatchOrBeat(
 export const cashFlowHorizons = [12, 24, 36] as const;
 export type CashFlowHorizon = (typeof cashFlowHorizons)[number];
 
+/** Illustrative ramp-up preset for the first 3 operating months (40% -> 70% -> 100%). */
+export const HUE_RAMP_UP_PRESET = [0.4, 0.7, 1.0] as const;
+
+/**
+ * Illustrative Hue monthly seasonality preset (Jan–Dec).
+ * Sum = 12.00, mean = 1.00 — redistributes revenue across the year without
+ * inventing extra annual volume. Reflects Tet lift, peak spring/summer travel,
+ * and rainy/flood dip in Oct–Nov.
+ */
+export const HUE_SEASONALITY_PRESET = [
+	0.95, 1.1, 1.0, 1.15, 1.15, 1.1, 1.05, 0.95, 0.95, 0.75, 0.75, 1.1,
+] as const;
+
+/** Default illustrative flood-closure days per year for Hue rainy-season sensitivity. */
+export const HUE_DEFAULT_FLOOD_CLOSURE_DAYS = 5;
+
+export const HUE_SEASONALITY_NOTE = {
+	vi: "Hệ số mùa vụ, giai đoạn chạy đà và ngày đóng cửa mùa mưa lũ là giả định minh họa do người dùng tùy chỉnh, không phải dự báo doanh thu đã kiểm chứng.",
+	en: "Seasonality multipliers, ramp-up pacing, and flood-closure days are illustrative user-editable assumptions, not verified revenue forecasts.",
+} as const;
+
 export type CashFlowOptions = {
 	/** Optional refundable security deposit locked at month 0, VND. */
 	deposit?: number;
@@ -609,6 +630,16 @@ export type CashFlowOptions = {
 	 * `deposit > 0`.
 	 */
 	depositRefundMonth?: number | null;
+	/** Optional per-month demand ramp-up multipliers starting at operating month 1 (e.g. `[0.4, 0.7, 1.0]`). */
+	rampUpMonths?: readonly number[];
+	/** Optional 12-element calendar-month seasonality multipliers (index 0 = Jan .. 11 = Dec). */
+	seasonalityMultipliers?: readonly number[];
+	/** Optional 1-based calendar month (`1..12`) corresponding to operating month 1. Defaults to `1`. */
+	startMonth?: number;
+	/** Optional annual flood-closure days (allocated across Oct–Nov when feasible). */
+	floodClosureDaysPerYear?: number;
+	/** Optional override for upfront non-refundable capex at month 0 (replaces `finance.fitOut`). */
+	upfrontCapexOverride?: number;
 };
 
 export type CashFlowPoint = {
@@ -634,7 +665,12 @@ export type CashFlowProblem =
 	| "invalid_finance"
 	| "invalid_horizon"
 	| "invalid_deposit"
-	| "invalid_refund_month";
+	| "invalid_refund_month"
+	| "invalid_ramp_up"
+	| "invalid_seasonality"
+	| "invalid_start_month"
+	| "invalid_flood_days"
+	| "invalid_capex";
 
 export type CumulativeCashFlowSchedule = {
 	usable: boolean;
@@ -656,6 +692,22 @@ export type CumulativeCashFlowSchedule = {
 	endCumulativeCashFlow: number | null;
 	endCashHeld: number;
 	endCumulativeNetCash: number | null;
+	/** Lowest cumulative operating cash flow across months `0..months`. */
+	minCumulativeCashFlow: number | null;
+	/** Lowest cumulative net cash (including tied-up deposit) across months `0..months`. */
+	minCumulativeNetCash: number | null;
+	/** First month where `cumulativeNetCash` reaches its minimum. */
+	cashTroughMonth: number | null;
+	/** Extra operating working-capital buffer needed beyond upfront capex + deposit to survive the trough. */
+	minWorkingCapitalBufferVnd: number | null;
+	/** Total peak cash outlay from pocket (`max(0, -minCumulativeNetCash)`). */
+	peakCashOutlayVnd: number | null;
+	/** True if cumulative operating cash flow dips back below 0 after reaching payback. */
+	dipsAfterPayback: boolean;
+	/** True when seasonality multipliers were provided. */
+	seasonalityApplied: boolean;
+	/** True when ramp-up multipliers were provided. */
+	rampUpApplied: boolean;
 	surplusBasisNote: { vi: string; en: string };
 };
 
@@ -677,6 +729,14 @@ function unavailableCashFlow(
 		endCumulativeCashFlow: null,
 		endCashHeld: 0,
 		endCumulativeNetCash: null,
+		minCumulativeCashFlow: null,
+		minCumulativeNetCash: null,
+		cashTroughMonth: null,
+		minWorkingCapitalBufferVnd: null,
+		peakCashOutlayVnd: null,
+		dipsAfterPayback: false,
+		seasonalityApplied: false,
+		rampUpApplied: false,
 		surplusBasisNote: { ...SURPLUS_BASIS_NOTE },
 	};
 }
@@ -684,10 +744,11 @@ function unavailableCashFlow(
 /**
  * Builds a 12 / 24 / 36-month cumulative cash-flow schedule on entered costs.
  *
- * - Month 0 deducts one-time `fitOut` once (never double-counted).
+ * - Month 0 deducts one-time `fitOut` (or `upfrontCapexOverride`) once (never double-counted).
  * - Optional `deposit` is separated into `cashHeld` and `depositFlow` so locked
  *   security deposits are never confused with operating expenses.
- * - `paybackMonth` is strictly `null` whenever `surplusMonth <= 0` or when
+ * - Flat fast-path stays bit-for-bit identical when dynamic options are omitted.
+ * - `paybackMonth` is strictly `null` whenever `surplusMonth <= 0` (flat) or when
  *   `cumulativeCashFlow` never reaches `>= 0` inside the selected horizon.
  */
 export function buildCumulativeCashFlow(
@@ -702,7 +763,12 @@ export function buildCumulativeCashFlow(
 		return unavailableCashFlow(months, "missing_finance");
 	}
 	const readout = financeReadout(finance);
-	if (!readout.usable || readout.surplusMonth === null) {
+	if (
+		!readout.usable ||
+		readout.surplusMonth === null ||
+		readout.monthlyFixed === null ||
+		readout.contribution === null
+	) {
 		return unavailableCashFlow(months, "invalid_finance");
 	}
 
@@ -729,55 +795,212 @@ export function buildCumulativeCashFlow(
 		}
 	}
 
-	const fitOut = normalizeZero(finance.fitOut);
+	const hasRampUp = options?.rampUpMonths !== undefined;
+	const hasSeasonality = options?.seasonalityMultipliers !== undefined;
+	const hasStartMonth = options?.startMonth !== undefined;
+	const hasFloodDays = options?.floodClosureDaysPerYear !== undefined;
+	const hasCapexOverride = options?.upfrontCapexOverride !== undefined;
+	const isDynamic =
+		hasRampUp ||
+		hasSeasonality ||
+		hasStartMonth ||
+		hasFloodDays ||
+		hasCapexOverride;
+
+	let rampUpMonths: readonly number[] | undefined;
+	if (hasRampUp) {
+		const raw = options?.rampUpMonths;
+		if (
+			!Array.isArray(raw) ||
+			!raw.every((value) => Number.isFinite(value) && value >= 0)
+		) {
+			return unavailableCashFlow(months, "invalid_ramp_up");
+		}
+		rampUpMonths = raw;
+	}
+
+	let seasonalityMultipliers: readonly number[] | undefined;
+	if (hasSeasonality) {
+		const raw = options?.seasonalityMultipliers;
+		if (
+			!Array.isArray(raw) ||
+			raw.length !== 12 ||
+			!raw.every((value) => Number.isFinite(value) && value >= 0)
+		) {
+			return unavailableCashFlow(months, "invalid_seasonality");
+		}
+		seasonalityMultipliers = raw;
+	}
+
+	const startMonth = options?.startMonth ?? 1;
+	if (
+		hasStartMonth &&
+		(!Number.isInteger(startMonth) || startMonth < 1 || startMonth > 12)
+	) {
+		return unavailableCashFlow(months, "invalid_start_month");
+	}
+
+	const floodClosureDays = options?.floodClosureDaysPerYear ?? 0;
+	if (
+		hasFloodDays &&
+		(!Number.isFinite(floodClosureDays) ||
+			floodClosureDays < 0 ||
+			floodClosureDays > 365)
+	) {
+		return unavailableCashFlow(months, "invalid_flood_days");
+	}
+
+	if (
+		hasCapexOverride &&
+		(options?.upfrontCapexOverride === undefined ||
+			!Number.isFinite(options.upfrontCapexOverride) ||
+			options.upfrontCapexOverride < 0)
+	) {
+		return unavailableCashFlow(months, "invalid_capex");
+	}
+
+	const fitOut = normalizeZero(
+		hasCapexOverride
+			? (options?.upfrontCapexOverride as number)
+			: finance.fitOut,
+	);
 	const surplusMonth = normalizeZero(readout.surplusMonth);
+	const monthlyFixed = readout.monthlyFixed;
+	const baseGrossMonth = finance.orders * finance.days * readout.contribution;
 	const points: CashFlowPoint[] = [];
 
 	// Month 0: one-time fit-out deducted once; deposit recorded separately as cash held.
+	const month0NetCash = normalizeZero(-fitOut - deposit);
 	points.push({
 		month: 0,
 		operatingCashFlow: normalizeZero(-fitOut),
 		cumulativeCashFlow: normalizeZero(-fitOut),
 		depositFlow: deposit > 0 ? normalizeZero(-deposit) : 0,
 		cashHeld: deposit,
-		cumulativeNetCash: normalizeZero(-fitOut - deposit),
+		cumulativeNetCash: month0NetCash,
 	});
 
+	let minCumulativeCashFlow = normalizeZero(-fitOut);
+	let minCumulativeNetCash = month0NetCash;
+	let cashTroughMonth = 0;
 	let paybackMonth: number | null = surplusMonth > 0 && fitOut === 0 ? 0 : null;
+	let dipsAfterPayback = false;
 
-	for (let month = 1; month <= months; month += 1) {
-		const cumulativeCashFlow = normalizeZero(-fitOut + month * surplusMonth);
-		const refundedNow = deposit > 0 && refundMonth === month;
-		const cashHeld =
-			deposit > 0 && (refundMonth === null || month < refundMonth)
-				? deposit
-				: 0;
-		const depositFlow = refundedNow ? deposit : 0;
-		const cumulativeNetCash = normalizeZero(cumulativeCashFlow - cashHeld);
+	if (!isDynamic) {
+		for (let month = 1; month <= months; month += 1) {
+			const cumulativeCashFlow = normalizeZero(-fitOut + month * surplusMonth);
+			const refundedNow = deposit > 0 && refundMonth === month;
+			const cashHeld =
+				deposit > 0 && (refundMonth === null || month < refundMonth)
+					? deposit
+					: 0;
+			const depositFlow = refundedNow ? deposit : 0;
+			const cumulativeNetCash = normalizeZero(cumulativeCashFlow - cashHeld);
 
-		points.push({
-			month,
-			operatingCashFlow: surplusMonth,
-			cumulativeCashFlow,
-			depositFlow,
-			cashHeld,
-			cumulativeNetCash,
-		});
+			points.push({
+				month,
+				operatingCashFlow: surplusMonth,
+				cumulativeCashFlow,
+				depositFlow,
+				cashHeld,
+				cumulativeNetCash,
+			});
 
-		if (
-			paybackMonth === null &&
-			surplusMonth > 0 &&
-			(Number.isSafeInteger(fitOut) && Number.isSafeInteger(surplusMonth)
-				? -fitOut + month * surplusMonth >= 0
-				: cumulativeCashFlow >= -DIVISION_EPS)
-		) {
-			paybackMonth = month;
+			if (cumulativeCashFlow < minCumulativeCashFlow) {
+				minCumulativeCashFlow = cumulativeCashFlow;
+			}
+			if (cumulativeNetCash < minCumulativeNetCash) {
+				minCumulativeNetCash = cumulativeNetCash;
+				cashTroughMonth = month;
+			}
+
+			if (
+				paybackMonth === null &&
+				surplusMonth > 0 &&
+				(Number.isSafeInteger(fitOut) && Number.isSafeInteger(surplusMonth)
+					? -fitOut + month * surplusMonth >= 0
+					: cumulativeCashFlow >= -DIVISION_EPS)
+			) {
+				paybackMonth = month;
+			}
+		}
+	} else {
+		let runningCumulative = normalizeZero(-fitOut);
+		const annualOpenDays = 12 * finance.days;
+
+		for (let month = 1; month <= months; month += 1) {
+			const rampFactor =
+				rampUpMonths && month - 1 < rampUpMonths.length
+					? rampUpMonths[month - 1]
+					: 1;
+			const calendarMonth = ((startMonth - 1 + (month - 1)) % 12) + 1;
+			const seasonFactor = seasonalityMultipliers
+				? seasonalityMultipliers[calendarMonth - 1]
+				: 1;
+
+			let floodFactor = 1;
+			if (floodClosureDays > 0 && finance.days > 0) {
+				if (floodClosureDays <= 2 * finance.days) {
+					const monthClosure =
+						calendarMonth === 10 || calendarMonth === 11
+							? floodClosureDays / 2
+							: 0;
+					floodFactor = Math.max(
+						0,
+						(finance.days - monthClosure) / finance.days,
+					);
+				} else {
+					floodFactor = Math.max(0, 1 - floodClosureDays / annualOpenDays);
+				}
+			}
+
+			const operatingCashFlow = normalizeZero(
+				baseGrossMonth * rampFactor * seasonFactor * floodFactor - monthlyFixed,
+			);
+			runningCumulative = normalizeZero(runningCumulative + operatingCashFlow);
+
+			const refundedNow = deposit > 0 && refundMonth === month;
+			const cashHeld =
+				deposit > 0 && (refundMonth === null || month < refundMonth)
+					? deposit
+					: 0;
+			const depositFlow = refundedNow ? deposit : 0;
+			const cumulativeNetCash = normalizeZero(runningCumulative - cashHeld);
+
+			points.push({
+				month,
+				operatingCashFlow,
+				cumulativeCashFlow: runningCumulative,
+				depositFlow,
+				cashHeld,
+				cumulativeNetCash,
+			});
+
+			if (runningCumulative < minCumulativeCashFlow) {
+				minCumulativeCashFlow = runningCumulative;
+			}
+			if (cumulativeNetCash < minCumulativeNetCash) {
+				minCumulativeNetCash = cumulativeNetCash;
+				cashTroughMonth = month;
+			}
+
+			if (paybackMonth === null) {
+				if (operatingCashFlow > 0 && runningCumulative >= -DIVISION_EPS) {
+					paybackMonth = month;
+				}
+			} else if (runningCumulative < -DIVISION_EPS) {
+				dipsAfterPayback = true;
+			}
 		}
 	}
 
 	const last = points[points.length - 1];
 	const exactPaybackMonths =
 		fitOut > 0 && surplusMonth > 0 ? fitOut / surplusMonth : null;
+	const peakCashOutlayVnd = normalizeZero(Math.max(0, -minCumulativeNetCash));
+	const minWorkingCapitalBufferVnd = normalizeZero(
+		Math.max(0, peakCashOutlayVnd - (fitOut + deposit)),
+	);
 
 	return {
 		usable: true,
@@ -793,6 +1016,14 @@ export function buildCumulativeCashFlow(
 		endCumulativeCashFlow: last?.cumulativeCashFlow ?? null,
 		endCashHeld: last?.cashHeld ?? 0,
 		endCumulativeNetCash: last?.cumulativeNetCash ?? null,
+		minCumulativeCashFlow,
+		minCumulativeNetCash,
+		cashTroughMonth,
+		minWorkingCapitalBufferVnd,
+		peakCashOutlayVnd,
+		dipsAfterPayback,
+		seasonalityApplied: Boolean(seasonalityMultipliers),
+		rampUpApplied: Boolean(rampUpMonths && rampUpMonths.length > 0),
 		surplusBasisNote: { ...SURPLUS_BASIS_NOTE },
 	};
 }
@@ -898,4 +1129,376 @@ export function evaluateOrderScenarios(
 		base: evaluateScenarioAt(finance, finance.orders),
 		high: resolveOptional(draft?.high),
 	};
+}
+
+/* ------------------------------------------- P1: capex breakdown summary */
+
+export type CapexBreakdown = {
+	fitOut: number;
+	equipment: number;
+	deposit: number;
+	licensesAndSetup: number;
+	workingCapitalReserve: number;
+};
+
+export type CapexBreakdownSummary = {
+	usable: boolean;
+	totalUpfrontCash: number | null;
+	nonRefundableCapex: number | null;
+	refundableDeposit: number | null;
+	workingCapitalReserve: number | null;
+	shares: CapexBreakdown | null;
+};
+
+const capexFields = [
+	"fitOut",
+	"equipment",
+	"deposit",
+	"licensesAndSetup",
+	"workingCapitalReserve",
+] as const;
+
+export function summarizeCapexBreakdown(
+	input: CapexBreakdown,
+): CapexBreakdownSummary {
+	if (
+		!capexFields.every(
+			(field) => Number.isFinite(input[field]) && input[field] >= 0,
+		)
+	) {
+		return {
+			usable: false,
+			totalUpfrontCash: null,
+			nonRefundableCapex: null,
+			refundableDeposit: null,
+			workingCapitalReserve: null,
+			shares: null,
+		};
+	}
+	const nonRefundableCapex = normalizeZero(
+		input.fitOut + input.equipment + input.licensesAndSetup,
+	);
+	const refundableDeposit = normalizeZero(input.deposit);
+	const workingCapitalReserve = normalizeZero(input.workingCapitalReserve);
+	const totalUpfrontCash = normalizeZero(
+		nonRefundableCapex + refundableDeposit + workingCapitalReserve,
+	);
+	const shareOf = (value: number) =>
+		totalUpfrontCash > 0 ? normalizeZero(value / totalUpfrontCash) : 0;
+
+	return {
+		usable: true,
+		totalUpfrontCash,
+		nonRefundableCapex,
+		refundableDeposit,
+		workingCapitalReserve,
+		shares: {
+			fitOut: shareOf(input.fitOut),
+			equipment: shareOf(input.equipment),
+			deposit: shareOf(input.deposit),
+			licensesAndSetup: shareOf(input.licensesAndSetup),
+			workingCapitalReserve: shareOf(input.workingCapitalReserve),
+		},
+	};
+}
+
+/* ------------------------------------------- P1: investment metrics (NPV) */
+
+export type InvestmentMetrics = {
+	usable: boolean;
+	reason: "invalid_cash_flow" | "invalid_discount_rate" | null;
+	discountRateAnnual: number;
+	monthlyDiscountRate: number | null;
+	npvVnd: number | null;
+	roiPercent: number | null;
+	year1CashOnCashPercent: number | null;
+	paybackMonth: number | null;
+	exactPaybackMonths: number | null;
+	minWorkingCapitalBufferVnd: number | null;
+	peakCashOutlayVnd: number | null;
+	cashTroughMonth: number | null;
+};
+
+/**
+ * Computes NPV, ROI %, and Year-1 Cash-on-Cash % from a cumulative cash-flow
+ * schedule using the effective monthly discount rate `(1 + r)^(1/12) - 1`.
+ */
+export function computeInvestmentMetrics(
+	cashFlow: CumulativeCashFlowSchedule,
+	discountRateAnnual: number,
+): InvestmentMetrics {
+	if (!cashFlow.usable || cashFlow.points.length === 0) {
+		return {
+			usable: false,
+			reason: "invalid_cash_flow",
+			discountRateAnnual,
+			monthlyDiscountRate: null,
+			npvVnd: null,
+			roiPercent: null,
+			year1CashOnCashPercent: null,
+			paybackMonth: null,
+			exactPaybackMonths: null,
+			minWorkingCapitalBufferVnd: null,
+			peakCashOutlayVnd: null,
+			cashTroughMonth: null,
+		};
+	}
+	if (
+		!Number.isFinite(discountRateAnnual) ||
+		discountRateAnnual <= -1 ||
+		discountRateAnnual > 5
+	) {
+		return {
+			usable: false,
+			reason: "invalid_discount_rate",
+			discountRateAnnual,
+			monthlyDiscountRate: null,
+			npvVnd: null,
+			roiPercent: null,
+			year1CashOnCashPercent: null,
+			paybackMonth: cashFlow.paybackMonth,
+			exactPaybackMonths: cashFlow.exactPaybackMonths,
+			minWorkingCapitalBufferVnd: cashFlow.minWorkingCapitalBufferVnd,
+			peakCashOutlayVnd: cashFlow.peakCashOutlayVnd,
+			cashTroughMonth: cashFlow.cashTroughMonth,
+		};
+	}
+
+	const monthlyDiscountRate = normalizeZero(
+		Math.pow(1 + discountRateAnnual, 1 / 12) - 1,
+	);
+	let npvVnd = 0;
+	let year1Operating = 0;
+	for (const pt of cashFlow.points) {
+		const netFlow = pt.operatingCashFlow + pt.depositFlow;
+		npvVnd += netFlow / Math.pow(1 + monthlyDiscountRate, pt.month);
+		if (pt.month >= 1 && pt.month <= 12) {
+			year1Operating += pt.operatingCashFlow;
+		}
+	}
+
+	const peakCashOutlayVnd =
+		cashFlow.peakCashOutlayVnd ??
+		normalizeZero(Math.max(0, (cashFlow.fitOut ?? 0) + cashFlow.deposit));
+	const endNet = cashFlow.endCumulativeNetCash ?? 0;
+
+	const roiPercent =
+		peakCashOutlayVnd > 0
+			? normalizeZero((endNet / peakCashOutlayVnd) * 100)
+			: null;
+	const year1CashOnCashPercent =
+		peakCashOutlayVnd > 0
+			? normalizeZero((year1Operating / peakCashOutlayVnd) * 100)
+			: null;
+
+	return {
+		usable: true,
+		reason: null,
+		discountRateAnnual,
+		monthlyDiscountRate,
+		npvVnd: normalizeZero(npvVnd),
+		roiPercent,
+		year1CashOnCashPercent,
+		paybackMonth: cashFlow.paybackMonth,
+		exactPaybackMonths: cashFlow.exactPaybackMonths,
+		minWorkingCapitalBufferVnd: cashFlow.minWorkingCapitalBufferVnd,
+		peakCashOutlayVnd,
+		cashTroughMonth: cashFlow.cashTroughMonth,
+	};
+}
+
+/* ------------------------------------ P1: 2D rent × orders surplus matrix */
+
+export type RentOrdersBand = "deficit" | "tight" | "healthy";
+
+export type RentOrdersCell = {
+	rent: number;
+	orders: number;
+	surplusMonth: number | null;
+	band: RentOrdersBand | null;
+	isBase: boolean;
+};
+
+export type RentOrdersMatrix = {
+	usable: boolean;
+	rents: number[];
+	orders: number[];
+	cells: RentOrdersCell[][];
+	baseRent: number | null;
+	baseOrders: number | null;
+};
+
+const DEFAULT_MATRIX_STEPS = [-0.2, -0.1, 0, 0.1, 0.2] as const;
+
+export function buildRentOrdersMatrix(
+	input: CompareFinance,
+	rentSteps: readonly number[] = DEFAULT_MATRIX_STEPS,
+	orderSteps: readonly number[] = DEFAULT_MATRIX_STEPS,
+): RentOrdersMatrix {
+	const base = financeReadout(input);
+	if (!base.usable) {
+		return {
+			usable: false,
+			rents: [],
+			orders: [],
+			cells: [],
+			baseRent: null,
+			baseOrders: null,
+		};
+	}
+
+	const rents = rentSteps.map((step) =>
+		normalizeZero(Math.max(0, Math.round(input.rent * (1 + step)))),
+	);
+	const orders = orderSteps.map((step) =>
+		normalizeZero(Math.max(0, Math.round(input.orders * (1 + step)))),
+	);
+
+	const cells: RentOrdersCell[][] = rentSteps.map((rentStep, rIdx) => {
+		const rent = rents[rIdx];
+		return orderSteps.map((orderStep, oIdx) => {
+			const orderCount = orders[oIdx];
+			const cellReadout = financeReadout({
+				...input,
+				rent,
+				orders: orderCount,
+			});
+			if (
+				!cellReadout.usable ||
+				cellReadout.surplusMonth === null ||
+				cellReadout.monthlyFixed === null
+			) {
+				return {
+					rent,
+					orders: orderCount,
+					surplusMonth: null,
+					band: null,
+					isBase: rentStep === 0 && orderStep === 0,
+				};
+			}
+			const surplus = normalizeZero(cellReadout.surplusMonth);
+			const threshold = cellReadout.monthlyFixed * 0.15;
+			const band: RentOrdersBand =
+				surplus < 0
+					? "deficit"
+					: surplus > 0 && surplus >= threshold
+						? "healthy"
+						: "tight";
+			return {
+				rent,
+				orders: orderCount,
+				surplusMonth: surplus,
+				band,
+				isBase: rentStep === 0 && orderStep === 0,
+			};
+		});
+	});
+
+	return {
+		usable: true,
+		rents,
+		orders,
+		cells,
+		baseRent: input.rent,
+		baseOrders: input.orders,
+	};
+}
+
+/* --------------------------------- P1: compare-finance tornado sensitivity */
+
+export type CompareFinanceSensitivityField =
+	| "orders"
+	| "price"
+	| "variableCost"
+	| "rent"
+	| "otherFixed"
+	| "days";
+
+export type CompareFinanceSensitivityRow = {
+	field: CompareFinanceSensitivityField;
+	lowerDeltaVnd: number | null;
+	upperDeltaVnd: number | null;
+	impact: number;
+};
+
+/**
+ * One-at-a-time sensitivity for `CompareFinance`.
+ * Perturbs `orders`, `price`, `variableCost`, `rent`, `otherFixed`, and `days`
+ * by `±change` (`0 < change <= 1`) and returns rows sorted by max |delta| desc.
+ */
+export function compareFinanceSensitivity(
+	input: CompareFinance,
+	change: number,
+): CompareFinanceSensitivityRow[] {
+	const base = financeReadout(input);
+	if (
+		!base.usable ||
+		base.surplusMonth === null ||
+		!Number.isFinite(change) ||
+		change <= 0 ||
+		change > 1
+	) {
+		return [];
+	}
+	const baseSurplus = base.surplusMonth;
+	const fields: CompareFinanceSensitivityField[] = [
+		"orders",
+		"price",
+		"variableCost",
+		"rent",
+		"otherFixed",
+		"days",
+	];
+
+	function delta(
+		field: CompareFinanceSensitivityField,
+		factor: number,
+	): number | null {
+		const updated: CompareFinance = { ...input };
+		switch (field) {
+			case "orders":
+				updated.orders = Math.max(0, input.orders * factor);
+				break;
+			case "price":
+				updated.price = Math.max(0, input.price * factor);
+				break;
+			case "variableCost":
+				updated.variableCost = Math.max(0, input.variableCost * factor);
+				break;
+			case "rent":
+				updated.rent = Math.max(0, input.rent * factor);
+				break;
+			case "otherFixed":
+				updated.payroll = Math.max(0, input.payroll * factor);
+				updated.utilities = Math.max(0, input.utilities * factor);
+				updated.operations = Math.max(0, input.operations * factor);
+				break;
+			case "days":
+				updated.days = Math.max(
+					1,
+					Math.min(maxDaysPerMonth, Math.round(input.days * factor)),
+				);
+				break;
+		}
+		const adjusted = financeReadout(updated);
+		return adjusted.usable && adjusted.surplusMonth !== null
+			? normalizeZero(adjusted.surplusMonth - baseSurplus)
+			: null;
+	}
+
+	return fields
+		.map((field) => {
+			const lowerDeltaVnd = delta(field, 1 - change);
+			const upperDeltaVnd = delta(field, 1 + change);
+			return {
+				field,
+				lowerDeltaVnd,
+				upperDeltaVnd,
+				impact: Math.max(
+					Math.abs(lowerDeltaVnd ?? 0),
+					Math.abs(upperDeltaVnd ?? 0),
+				),
+			};
+		})
+		.sort((a, b) => b.impact - a.impact);
 }

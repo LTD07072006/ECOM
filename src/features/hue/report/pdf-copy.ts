@@ -246,6 +246,17 @@ const vi = {
 	researchFinanceFixed: "Chi phí cố định/tháng",
 	researchFinanceVariable: "Chi phí biến đổi/đơn",
 	researchFinanceBreakEven: "Điểm hòa vốn (đơn/ngày)",
+	tornadoTitle: "Độ nhạy tài chính — {site} (±{shock}%)",
+	tornadoNote:
+		"Biến động thặng dư tháng (₫) khi từng giả định thay đổi ±{shock}% so với kịch bản gốc.",
+	tornadoFields: {
+		orders: "Sản lượng đơn/ngày",
+		price: "Giá bán/đơn",
+		cost: "Chi phí biến đổi/đơn",
+		share: "Thị phần mục tiêu",
+		rent: "Tiền thuê/tháng",
+		openDays: "Số ngày mở cửa/tháng",
+	} as Record<string, string>,
 	sources: [
 		{
 			label: "NQ 1675/NQ-UBTVQH15 — 40 đơn vị cấp phường",
@@ -519,6 +530,17 @@ const en: typeof vi = {
 	researchFinanceFixed: "Fixed monthly cost",
 	researchFinanceVariable: "Variable cost/order",
 	researchFinanceBreakEven: "Break-even (orders/day)",
+	tornadoTitle: "Finance sensitivity — {site} (±{shock}%)",
+	tornadoNote:
+		"Monthly surplus change (₫) when each assumption shifts ±{shock}% from the baseline scenario.",
+	tornadoFields: {
+		orders: "Orders/day",
+		price: "Price/order",
+		cost: "Variable cost/order",
+		share: "Target share",
+		rent: "Monthly rent",
+		openDays: "Open days/month",
+	} as Record<string, string>,
 	sources: [
 		{
 			label: "NQ 1675/NQ-UBTVQH15 — 40 ward-level units",

@@ -6,7 +6,7 @@ import "./fieldwork.css";
 import { usePrintDetails } from "../../../components/usePrintDetails";
 import { formatNumber } from "../../../lib/i18n";
 import type { Locale } from "../../../lib/i18n/locale";
-import { industryLabel } from "../competition";
+import { industryLabel, matchesIndustry } from "../competition";
 import { formatGeoJson, nudgeCoordinates as nudgeWgs84 } from "../coordinates";
 import {
 	buildGoogleMapsDirectionsUrl,
@@ -23,7 +23,12 @@ import {
 } from "../hue-routing";
 import { formatDistance } from "../map-tools";
 import type { Selection } from "../model";
-import { type Coordinates, distanceKm, pointProperties } from "../points";
+import {
+	type Coordinates,
+	coordinatesOf,
+	distanceKm,
+	pointProperties,
+} from "../points";
 import {
 	createDefaultSamplePlan,
 	loadResearchConsent,
@@ -113,7 +118,7 @@ const copy = {
 		poisGate: "Chưa tải lớp điểm nên chưa đếm được điểm quanh đầu cầu.",
 		noCorridors: "Lớp đường không có hình học cho cầu nào trong danh sách.",
 		missingBridges: (names: string) =>
-			`Thiếu hình học: ${names}. Không đo và không suy chiều dài.`,
+			`Thiếu hình học: ${names}. Các cầu này chưa có đoạn đường tương ứng trong lớp đường OSM (ví dụ Cầu Bạch Hổ / cầu đường sắt); không đo và không suy chiều dài.`,
 		span: "Khoảng cách thẳng",
 		spanCounts: (segments: string, vertices: string) =>
 			`đoạn: ${segments} · đỉnh: ${vertices}`,
@@ -325,7 +330,7 @@ const copy = {
 			"The point layer is not loaded, so nothing can be counted around the bridge ends.",
 		noCorridors: "No bridge in the list has geometry in the road layer.",
 		missingBridges: (names: string) =>
-			`No geometry for: ${names}. Nothing is measured or inferred.`,
+			`No geometry for: ${names}. These bridges have no matching road-network segment in the OSM road layer (e.g. Bạch Hổ / railway bridge); nothing is measured or inferred.`,
 		span: "Straight span",
 		spanCounts: (segments: string, vertices: string) =>
 			`segments: ${segments} · vertices: ${vertices}`,
@@ -713,6 +718,29 @@ export function Fieldwork({
 		}
 		return ids;
 	}, [data.pois?.features]);
+	const nearbyPois = useMemo(() => {
+		if (!activeAnchor.coordinates || !data.pois?.features?.length) return [];
+		const rows: { id: string; name: string; distanceM: number }[] = [];
+		for (const feature of data.pois.features) {
+			if (!matchesIndustry(feature, scope.industry)) continue;
+			const coords = coordinatesOf(feature);
+			if (!coords) continue;
+			const distKm = distanceKm(activeAnchor.coordinates, coords);
+			if (distKm > scope.radiusKm) continue;
+			const props = feature.properties;
+			const id = typeof props?.id === "string" ? props.id.trim() : "";
+			const name = typeof props?.name === "string" ? props.name.trim() : "";
+			if (!id || !name) continue;
+			rows.push({ id, name, distanceM: Math.round(distKm * 1000) });
+		}
+		rows.sort((a, b) => a.distanceM - b.distanceM);
+		return rows;
+	}, [
+		activeAnchor.coordinates,
+		data.pois?.features,
+		scope.industry,
+		scope.radiusKm,
+	]);
 	const researchSiteId = `${activeAnchor.coordinates.lon.toFixed(6)},${activeAnchor.coordinates.lat.toFixed(6)}`;
 	const samplePlan = useMemo(
 		() => createDefaultSamplePlan([researchSiteId], 5),
@@ -1041,6 +1069,43 @@ export function Fieldwork({
 			{ pan: true },
 		);
 		update({ centers: demoCenters, radiusKm: 0.5 });
+		commitStops((current) => {
+			let next = current;
+			for (let i = 0; i < demoCenters.length; i += 1) {
+				const coords = demoCenters[i];
+				const slot = letters[i] ?? "A";
+				const exact = resolveExactPoiAtCoord(data, coords);
+				if (exact.match && !exact.ambiguous) {
+					const feature = data.pois?.features?.find(
+						(candidate) => pointProperties(candidate).id === exact.match?.id,
+					);
+					if (feature) {
+						next = addFieldStop(next, { dataset: "pois", feature });
+						continue;
+					}
+				}
+				const alreadyExists = next.some((stop) => {
+					const stopCoords = stop.mapAttributes?.coordinates;
+					if (!stopCoords) return false;
+					return (
+						Math.abs(stopCoords.lon - coords.lon) <= 1e-6 &&
+						Math.abs(stopCoords.lat - coords.lat) <= 1e-6
+					);
+				});
+				if (alreadyExists) continue;
+				next = addCustomFieldStop(
+					next,
+					{
+						slot,
+						poiId: null,
+						name: vi ? `Điểm mẫu ${slot}` : `Example site ${slot}`,
+						coordinates: coords,
+					},
+					{ industry: scope.industry, radiusKm: 0.5 },
+				);
+			}
+			return next;
+		});
 	};
 
 	const addSelection = () => {
@@ -1493,22 +1558,17 @@ export function Fieldwork({
 				researchId={flowState.researchId}
 				siteId={researchSiteId}
 				siteName={activeAnchor.label ?? researchSiteId}
+				industry={scope.industry}
 				records={researchObservations}
 				allSiteRecords={researchObservations}
 				samplePlan={samplePlan}
 				mapPoiIds={mapPoiIds}
+				nearbyPois={nearbyPois}
 				minSample={5}
 				consent={researchConsent}
 				onChange={(next: PrimaryObservation[]) => {
 					setEditedSite(researchSiteId);
-					flowState.update({
-						observations: [
-							...researchObservations.filter(
-								(record) => record.siteId !== researchSiteId,
-							),
-							...next.filter((record) => record.siteId === researchSiteId),
-						],
-					});
+					flowState.update({ observations: next });
 				}}
 				saveStatus={
 					editedSite === researchSiteId

@@ -45,6 +45,13 @@ export type SiteReportFinance = ReportFinanceInput & {
 	somVnd: number | null;
 	sellableOrdersPerMonth: number | null;
 	surplus: number | null;
+	sensitivity?: readonly {
+		field: string;
+		lowerDeltaVnd: number | null;
+		upperDeltaVnd: number | null;
+		impact: number;
+	}[];
+	sensitivityShockPct?: number;
 };
 export type ReportAddonInput = {
 	siteFinance?: readonly SiteReportFinance[];

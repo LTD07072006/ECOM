@@ -142,11 +142,26 @@ export function resolveSiteScenario(brief: ResearchBrief, siteId: string) {
 	};
 }
 
-type SensitivityField = "orders" | "rent" | "price" | "cost" | "share";
+export type SensitivityField =
+	| "orders"
+	| "rent"
+	| "price"
+	| "cost"
+	| "share"
+	| "days";
+
+export type SensitivityRow = {
+	field: SensitivityField;
+	lowerDeltaVnd: number | null;
+	upperDeltaVnd: number | null;
+	impact: number;
+};
+
 export function scenarioSensitivity(
 	input: MarketAndBreakEvenInput,
 	change: number,
-) {
+	options?: { includeOpenDays?: boolean },
+): SensitivityRow[] {
 	const base = computeMarketAndBreakEven(input);
 	if (
 		base.status !== "ok" ||
@@ -157,6 +172,9 @@ export function scenarioSensitivity(
 		return [];
 	const fields: SensitivityField[] = ["orders", "price", "cost", "share"];
 	if (input.rentVndMonth != null) fields.push("rent");
+	if (options?.includeOpenDays && input.openDaysPerMonth != null) {
+		fields.push("days");
+	}
 	function delta(field: SensitivityField, factor: number) {
 		const updated = { ...input };
 		switch (field) {
@@ -182,6 +200,12 @@ export function scenarioSensitivity(
 			case "cost":
 				updated.variableCostPerOrderVnd =
 					(input.variableCostPerOrderVnd ?? 0) * factor;
+				break;
+			case "days":
+				updated.openDaysPerMonth = Math.max(
+					1,
+					Math.min(31, Math.round((input.openDaysPerMonth ?? 0) * factor)),
+				);
 				break;
 		}
 		const adjusted = computeMarketAndBreakEven(updated);

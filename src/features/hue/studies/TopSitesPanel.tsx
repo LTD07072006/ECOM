@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Industry, industryLabel } from "../competition";
 import type { Data } from "../model";
 import { osmSnapshot } from "../points";
+import type { SiteCandidateMode } from "../site-candidates";
 import {
 	computeSiteConfidence,
 	confidenceReasonLabel,
@@ -42,6 +43,14 @@ const copy = {
 		radius: "Bán kính",
 		weights: "Trọng số",
 		scope: "Phạm vi lọc tâm",
+		candidateMode: "Nguồn ứng viên",
+		candidateModePoi: "POI thương mại (mặc định)",
+		candidateModeHex: "Lưới lục giác (không thiên lệch POI)",
+		candidateModeVerified: "Mặt bằng cho thuê xác minh",
+		biasHex:
+			"Ứng viên là tâm lưới lục giác đều gần mạng đường OSM (bỏ thiên lệch cụm POI), không phải mặt bằng đang cho thuê.",
+		biasVerified:
+			"Ứng viên là mặt bằng cho thuê đã xác minh neo trên tâm đoạn đường OSM (chưa có số nhà chính xác); cần khảo sát vị trí thực tế.",
 		city: "Toàn TP Huế",
 		ward: "Phường, xã",
 		suggested: "Đề xuất theo địa bàn đang chọn: {names}",
@@ -126,6 +135,14 @@ const copy = {
 		radius: "Radius",
 		weights: "Weights",
 		scope: "Candidate-centre scope",
+		candidateMode: "Candidate source",
+		candidateModePoi: "Commercial POIs (default)",
+		candidateModeHex: "Hex grid (unbiased)",
+		candidateModeVerified: "Verified rental premises",
+		biasHex:
+			"Candidates are regular hex-grid centres near the OSM road network (reducing POI clustering bias), not vacant rentals.",
+		biasVerified:
+			"Candidates are verified rental premises anchored to OSM road segment midpoints (no exact house number); inspect the street segment on site.",
 		city: "All of Huế city",
 		ward: "Ward or commune",
 		suggested: "Suggested from the current area: {names}",
@@ -301,6 +318,9 @@ export function TopSitesPanel({
 		validateSiteWeights(weights).valid &&
 		compareSiteRadii.some((r) => r === radiusKm);
 	const [scopeCode, setScopeCode] = useState("");
+	const [candidateMode, setCandidateMode] = useState<SiteCandidateMode>(
+		() => initialRun?.candidateMode ?? "poi",
+	);
 	const [diverse, setDiverse] = useState(true);
 	const [phase, setPhase] = useState<Phase>(() =>
 		initialRun ? { kind: "ready", run: initialRun } : { kind: "idle" },
@@ -317,6 +337,7 @@ export function TopSitesPanel({
 		radiusKm,
 		weights,
 		scopeCode,
+		candidateMode,
 		diverse,
 		walking,
 		excludedIds,
@@ -351,8 +372,18 @@ export function TopSitesPanel({
 			poiSourceDate: osmSnapshot,
 			diverse,
 			excludedIds: excludedIds ?? [],
+			candidateMode,
 		}),
-		[data, industry, radiusKm, weights, scopeCode, diverse, excludedIds],
+		[
+			data,
+			industry,
+			radiusKm,
+			weights,
+			scopeCode,
+			diverse,
+			excludedIds,
+			candidateMode,
+		],
 	);
 	const key = useMemo(() => topRunKey(options), [options]);
 	const stale = phase.kind === "ready" && phase.run.key !== key;
@@ -535,6 +566,22 @@ export function TopSitesPanel({
 									))}
 								</select>
 							</label>
+							<label className="study-compare-inline-field">
+								<span>{text.candidateMode}</span>
+								<select
+									data-testid="top-candidate-mode"
+									value={candidateMode}
+									onChange={(event) =>
+										setCandidateMode(event.target.value as SiteCandidateMode)
+									}
+								>
+									<option value="poi">{text.candidateModePoi}</option>
+									<option value="hex_grid">{text.candidateModeHex}</option>
+									<option value="verified_premises">
+										{text.candidateModeVerified}
+									</option>
+								</select>
+							</label>
 							<label>
 								<input
 									type="checkbox"
@@ -561,7 +608,11 @@ export function TopSitesPanel({
 									"{metres}",
 									String(Math.min(250, radiusKm * 500)),
 								)}{" "}
-							{text.bias}
+							{candidateMode === "hex_grid"
+								? text.biasHex
+								: candidateMode === "verified_premises"
+									? text.biasVerified
+									: text.bias}
 						</p>
 					</fieldset>
 					{walking ? (
@@ -626,8 +677,20 @@ export function TopSitesPanel({
 							)}
 							<p className="hue-hint">
 								{locale === "vi"
-									? `Đã quét ${run_.examined} POI · `
-									: `Scanned ${run_.examined} POIs · `}
+									? `Đã quét ${run_.examined} ${
+											run_.candidateMode === "hex_grid"
+												? "tâm lục giác"
+												: run_.candidateMode === "verified_premises"
+													? "mặt bằng tham chiếu"
+													: "POI"
+										} · `
+									: `Scanned ${run_.examined} ${
+											run_.candidateMode === "hex_grid"
+												? "hex centers"
+												: run_.candidateMode === "verified_premises"
+													? "reference premises"
+													: "POIs"
+										} · `}
 								{fill(text.counts, {
 									valid: String(run_.valid),
 									scored: String(run_.scored),

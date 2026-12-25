@@ -50,6 +50,14 @@ import {
 	visibleAtlasBuckets,
 } from "./atlas-data";
 import "./atlas.css";
+import {
+	HUE_ENTERPRISE_DENOMINATORS,
+	HUE_MACRO_NSO_2025,
+	HUE_TOURISM_SEASONALITY,
+	HUE_UNIVERSITY_CLUSTERS,
+	HUE_UNIVERSITY_ENROLLMENT_CITATIONS,
+	MACRO_CONTEXT_DISCLAIMER,
+} from "../hue-ward-context";
 import { populationProvenance } from "../legal-subset";
 import { boundsCenter, placeDetail } from "./point-readout";
 import { StudyMap } from "./StudyMap";
@@ -771,8 +779,8 @@ export function Atlas({
 					: atlasNumber(sampleBusinesses, 0, locale),
 			detail:
 				locale === "vi"
-					? "Mẫu dữ liệu, chưa xác minh"
-					: "Sample data, unverified",
+					? `${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.samplePointsTotal, 0, locale)} / ~${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesApprox, 0, locale)} DN · ${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.taxManagedUnits, 0, locale)} đơn vị thuế · Lớp 191 chưa cấp phép`
+					: `${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.samplePointsTotal, 0, locale)} / ~${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesApprox, 0, locale)} enterprises · ${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.taxManagedUnits, 0, locale)} tax units · Layer 191 unlicensed`,
 		},
 	];
 	const shortlistRows = shortlist.map((entry) => ({
@@ -1613,6 +1621,256 @@ export function Atlas({
 				) : (
 					<p className="hue-hint">{copy.groupsMissingLayer}</p>
 				)}
+			</section>
+
+			<section className="study-section" aria-labelledby="hue-atlas-context">
+				<h2 id="hue-atlas-context">
+					{locale === "vi"
+						? "Bối cảnh đại học, sức mua vĩ mô và mùa vụ du lịch"
+						: "University clusters, macro purchasing power & tourism seasonality"}
+				</h2>
+				<p className="hue-hint">{MACRO_CONTEXT_DISCLAIMER[locale]}</p>
+
+				<div className="hue-atlas-context-grid">
+					<section aria-labelledby="hue-atlas-context-university">
+						<h3 id="hue-atlas-context-university">
+							{locale === "vi"
+								? "Cụm cơ sở Đại học Huế"
+								: "Hue University campus clusters"}
+						</h3>
+						<ul className="hue-atlas-context-list">
+							{HUE_UNIVERSITY_CLUSTERS.map((cluster) => {
+								const available = byCode.has(cluster.wardCode);
+								return (
+									<li key={cluster.wardCode}>
+										<div>
+											<strong>
+												{cluster.wardName} <code>{cluster.wardCode}</code>
+											</strong>{" "}
+											{available ? (
+												<button
+													type="button"
+													className="hue-atlas-kpi-action"
+													onClick={() => selectWard(cluster.wardCode)}
+												>
+													{locale === "vi" ? "Chọn phường" : "Highlight ward"}
+												</button>
+											) : null}
+										</div>
+										<p className="hue-hint">{cluster.summary[locale]}</p>
+										<p className="hue-hint">
+											{cluster.campuses
+												.map((campus) => campus.name)
+												.join(" · ")}
+										</p>
+									</li>
+								);
+							})}
+						</ul>
+						<div className="hue-atlas-scroll">
+							<table className="hue-atlas-table">
+								<caption>
+									{locale === "vi"
+										? "Quy mô sinh viên trích dẫn (2024–2025, không phân bổ theo phường)"
+										: "Cited enrollment context (2024–2025, not apportioned by ward)"}
+								</caption>
+								<thead>
+									<tr>
+										<th scope="col">{locale === "vi" ? "Đơn vị" : "Unit"}</th>
+										<th scope="col">
+											{locale === "vi" ? "Quy mô" : "Enrollment"}
+										</th>
+										<th scope="col">{locale === "vi" ? "Năm" : "Period"}</th>
+										<th scope="col">{locale === "vi" ? "Nguồn" : "Source"}</th>
+									</tr>
+								</thead>
+								<tbody>
+									{HUE_UNIVERSITY_ENROLLMENT_CITATIONS.map((citation) => (
+										<tr key={citation.unit}>
+											<th scope="row">{citation.label[locale]}</th>
+											<td>{citation.enrollmentText}</td>
+											<td>{citation.yearLabel}</td>
+											<td>
+												<a
+													href={citation.sourceUrl}
+													target="_blank"
+													rel="noreferrer"
+												>
+													{new URL(citation.sourceUrl).hostname}
+												</a>
+											</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					</section>
+
+					<section aria-labelledby="hue-atlas-context-macro">
+						<h3 id="hue-atlas-context-macro">
+							{locale === "vi"
+								? "Sức mua vĩ mô cấp thành phố (NSO 2025)"
+								: "City macro purchasing power (NSO 2025)"}
+						</h3>
+						<dl className="hue-atlas-facts">
+							<div>
+								<dt>
+									{locale === "vi"
+										? "GRDP bình quân đầu người"
+										: "GRDP per capita"}
+								</dt>
+								<dd>
+									{atlasNumber(
+										HUE_MACRO_NSO_2025.grdpPerCapitaMillionVnd,
+										2,
+										locale,
+									)}{" "}
+									{locale === "vi" ? "triệu đồng" : "million VND"} (
+									{HUE_MACRO_NSO_2025.grdpPerCapitaPeriod})
+								</dd>
+							</div>
+							<div>
+								<dt>{locale === "vi" ? "Tăng trưởng GRDP" : "GRDP growth"}</dt>
+								<dd>
+									{atlasNumber(HUE_MACRO_NSO_2025.grdpGrowthPct, 1, locale)}% (
+									{HUE_MACRO_NSO_2025.grdpGrowthPeriod})
+								</dd>
+							</div>
+							<div>
+								<dt>
+									{locale === "vi"
+										? "Tổng mức bán lẻ hàng hóa & dịch vụ"
+										: "Retail sales & consumer services"}
+								</dt>
+								<dd>
+									{atlasNumber(
+										HUE_MACRO_NSO_2025.retailSalesBillionVnd,
+										2,
+										locale,
+									)}{" "}
+									{locale === "vi" ? "tỷ đồng" : "billion VND"} (
+									{HUE_MACRO_NSO_2025.retailSalesPeriod}) · 2024:{" "}
+									{atlasNumber(
+										HUE_MACRO_NSO_2025.retailSales2024BillionVnd,
+										2,
+										locale,
+									)}
+								</dd>
+							</div>
+							<div>
+								<dt>
+									{locale === "vi" ? "Lực lượng lao động" : "Labor force"}
+								</dt>
+								<dd>
+									{atlasNumber(
+										HUE_MACRO_NSO_2025.laborForceThousands,
+										2,
+										locale,
+									)}{" "}
+									{locale === "vi" ? "nghìn người" : "thousand"} (
+									{HUE_MACRO_NSO_2025.laborForcePeriod})
+								</dd>
+							</div>
+							<div>
+								<dt>
+									{locale === "vi"
+										? "Tỷ lệ lao động qua đào tạo"
+										: "Trained labor share"}
+								</dt>
+								<dd>
+									{atlasNumber(HUE_MACRO_NSO_2025.trainedLaborPct, 1, locale)}%
+									({HUE_MACRO_NSO_2025.trainedLaborPeriod})
+								</dd>
+							</div>
+							<div>
+								<dt>
+									{locale === "vi"
+										? "Doanh nghiệp thành lập mới"
+										: "Newly registered enterprises"}
+								</dt>
+								<dd>
+									{atlasNumber(HUE_MACRO_NSO_2025.newEnterprises, 0, locale)} (
+									{HUE_MACRO_NSO_2025.newEnterprisesPeriod})
+								</dd>
+							</div>
+						</dl>
+						<p className="hue-hint">
+							{locale === "vi"
+								? "Nguồn NSO (mã tỉnh "
+								: "NSO sources (province "}
+							<code>{HUE_MACRO_NSO_2025.provinceCode}</code>):{" "}
+							{HUE_MACRO_NSO_2025.sourceFiles.map((file, idx) => (
+								<span key={file}>
+									{idx > 0 ? ", " : ""}
+									<code>{file}</code>
+								</span>
+							))}
+						</p>
+					</section>
+
+					<section aria-labelledby="hue-atlas-context-tourism">
+						<h3 id="hue-atlas-context-tourism">
+							{locale === "vi"
+								? "Mùa vụ du lịch và gián đoạn ngập lụt"
+								: "Tourism seasonality & flood disruption"}
+						</h3>
+						<dl className="hue-atlas-facts">
+							<div>
+								<dt>
+									{locale === "vi" ? "Lượt khách du lịch" : "Visitor arrivals"}
+								</dt>
+								<dd>
+									2024:{" "}
+									{atlasNumber(
+										HUE_TOURISM_SEASONALITY.visitors2024Millions,
+										1,
+										locale,
+									)}
+									M · 2025: {HUE_TOURISM_SEASONALITY.visitors2025Qualifier}
+								</dd>
+							</div>
+							<div>
+								<dt>{locale === "vi" ? "Cao điểm" : "Peak window"}</dt>
+								<dd>{HUE_TOURISM_SEASONALITY.peakWindow[locale]}</dd>
+							</div>
+							<div>
+								<dt>{locale === "vi" ? "Thấp điểm" : "Dip window"}</dt>
+								<dd>{HUE_TOURISM_SEASONALITY.dipWindow[locale]}</dd>
+							</div>
+							<div>
+								<dt>
+									{locale === "vi"
+										? "Đợt ngập lụt 2025"
+										: "2025 flood disruption"}
+								</dt>
+								<dd>
+									{HUE_TOURISM_SEASONALITY.floodEvent2025.window} ·{" "}
+									{atlasNumber(
+										HUE_TOURISM_SEASONALITY.floodEvent2025.floodedWards,
+										0,
+										locale,
+									)}
+									/
+									{atlasNumber(
+										HUE_TOURISM_SEASONALITY.floodEvent2025.totalWards,
+										0,
+										locale,
+									)}{" "}
+									{locale === "vi" ? "phường/xã ngập" : "wards flooded"} ·{" "}
+									{HUE_TOURISM_SEASONALITY.floodEvent2025.durationDays}{" "}
+									{locale === "vi" ? "ngày" : "days"} · ~
+									{atlasNumber(
+										HUE_TOURISM_SEASONALITY.floodEvent2025
+											.estimatedDamageBillionVnd,
+										0,
+										locale,
+									)}{" "}
+									{locale === "vi" ? "tỷ đồng thiệt hại" : "billion VND damage"}
+								</dd>
+							</div>
+						</dl>
+					</section>
+				</div>
 			</section>
 		</div>
 	);

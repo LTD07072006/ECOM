@@ -5,6 +5,7 @@ import "../../app/styles/hue-legal-subset.css";
 import { formatDate, formatNumber, formatPercent } from "../../lib/i18n";
 import type { Locale } from "../../lib/i18n/locale";
 import { useLocale } from "../../lib/i18n/provider";
+import { HUE_ENTERPRISE_DENOMINATORS } from "./hue-ward-context";
 import {
 	type LegalLicence,
 	type LegalSubset as LegalSubsetRows,
@@ -378,6 +379,85 @@ export function LegalSubset({
 					{vi ? "Chưa đủ lớp để đối chiếu." : "Not all layers are available."}
 				</p>
 			)}
+			<section aria-labelledby="hue-legal-denominators-heading">
+				<h3 id="hue-legal-denominators-heading">
+					{vi
+						? "Mẫu số độ phủ doanh nghiệp toàn thành phố"
+						: "Citywide enterprise coverage denominators"}
+				</h3>
+				<div className="hue-legal-scroll">
+					<table className="hue-legal-wards">
+						<caption>
+							{vi
+								? "So sánh lớp mẫu đã công bố với các mẫu số hành chính (không gộp, không suy diễn)."
+								: "Comparison of published sample points against administrative denominators (not merged or extrapolated)."}
+						</caption>
+						<thead>
+							<tr>
+								<th scope="col">
+									{vi ? "Nguồn / mẫu số" : "Source / denominator"}
+								</th>
+								<th scope="col">{vi ? "Quy mô" : "Count"}</th>
+								<th scope="col">{vi ? "Ghi chú" : "Notes"}</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr key="sample-total">
+								<th scope="row">
+									{vi ? "Cơ sở mẫu đang hiển thị" : "Published sample sites"}
+								</th>
+								<td>{number(HUE_ENTERPRISE_DENOMINATORS.samplePointsTotal)}</td>
+								<td>
+									{vi
+										? `${number(HUE_ENTERPRISE_DENOMINATORS.sampleOverture)} Overture + ${number(HUE_ENTERPRISE_DENOMINATORS.sampleOsm)} OSM · loại ${number(HUE_ENTERPRISE_DENOMINATORS.reviewExcluded)} dòng chờ rà soát (tổng thô ${number(HUE_ENTERPRISE_DENOMINATORS.rawFeatureTotal)})`
+										: `${number(HUE_ENTERPRISE_DENOMINATORS.sampleOverture)} Overture + ${number(HUE_ENTERPRISE_DENOMINATORS.sampleOsm)} OSM · ${number(HUE_ENTERPRISE_DENOMINATORS.reviewExcluded)} review excluded (${number(HUE_ENTERPRISE_DENOMINATORS.rawFeatureTotal)} raw)`}
+								</td>
+							</tr>
+							<tr key="active-enterprises">
+								<th scope="row">
+									{vi
+										? "Doanh nghiệp đang hoạt động (ước tính)"
+										: "Active enterprises (approx.)"}
+								</th>
+								<td>
+									~{number(HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesApprox)}
+								</td>
+								<td>
+									{vi
+										? "Mẫu số quy mô doanh nghiệp cấp thành phố"
+										: "Citywide active enterprise denominator"}
+								</td>
+							</tr>
+							<tr key="tax-managed">
+								<th scope="row">
+									{vi ? "Đơn vị thuộc quản lý thuế" : "Tax-managed units"}
+								</th>
+								<td>{number(HUE_ENTERPRISE_DENOMINATORS.taxManagedUnits)}</td>
+								<td>
+									{vi
+										? "Gồm cả hộ kinh doanh cá thể và pháp nhân"
+										: "Includes household businesses and legal entities"}
+								</td>
+							</tr>
+							<tr key="gis-hue-191">
+								<th scope="row">
+									{vi ? "GIS Huế Lớp 191" : "GIS Huế Layer 191"}
+								</th>
+								<td>
+									{number(HUE_ENTERPRISE_DENOMINATORS.gisHueLayer191Rows)}
+								</td>
+								<td>
+									{
+										HUE_ENTERPRISE_DENOMINATORS.gisHueLayer191Status[
+											vi ? "vi" : "en"
+										]
+									}
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
 			<details>
 				<summary>{text.heading}</summary>
 				<div className="hue-legal-head">

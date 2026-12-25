@@ -289,4 +289,38 @@ describe("TC5 reconciliation, 4 verification types, evidence quality & 3-axis se
 		expect(html).toContain("Đối chiếu bản đồ và hiện trường");
 		expect(html).toContain("Đã đóng cửa");
 	});
+
+	test("renders distinct aria-labelledby and heading id values for multiple VerificationPanel instances", () => {
+		const siteA = evaluateCandidate({
+			...base,
+			siteId: "site-a",
+			label: "A",
+			maxOrdersPerDay: 60,
+		});
+		const siteB = evaluateCandidate({
+			...base,
+			siteId: "site-b",
+			label: "B",
+			maxOrdersPerDay: 50,
+		});
+		const html = renderToStaticMarkup(
+			createElement(
+				"div",
+				null,
+				createElement(VerificationPanel, { evaluation: siteA, locale: "vi" }),
+				createElement(VerificationPanel, { evaluation: siteB, locale: "vi" }),
+			),
+		);
+		const labelledByMatches = Array.from(
+			html.matchAll(/aria-labelledby="([^"]+)"/g),
+		).map((m) => m[1]);
+		const headingIdMatches = Array.from(
+			html.matchAll(/<h2 id="([^"]+)">/g),
+		).map((m) => m[1]);
+		expect(labelledByMatches).toHaveLength(2);
+		expect(headingIdMatches).toHaveLength(2);
+		expect(labelledByMatches[0]).not.toBe(labelledByMatches[1]);
+		expect(headingIdMatches).toEqual(labelledByMatches);
+		expect(html).not.toContain('id="rf-verify-title"');
+	});
 });

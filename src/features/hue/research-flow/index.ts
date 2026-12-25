@@ -1,5 +1,7 @@
 export * from "./analysis-extension";
 export * from "./brief";
+export * from "./competitor-matrix";
+export * from "./customer-analytics";
 export { DecisionHistoryPanel } from "./DecisionHistoryPanel";
 export * from "./date-time";
 export * from "./decision-state";
@@ -26,6 +28,14 @@ export * from "./evidence-selector";
 export { MarketDepthPanel } from "./MarketDepthPanel";
 export { PrimarySurveyPanel } from "./PrimarySurveyPanel";
 export { ResearchBriefCard } from "./ResearchBriefCard";
+export {
+	CompetitorPositioningChart,
+	type CompetitorPositioningChartProps,
+	VanWestendorpChart,
+	type VanWestendorpChartProps,
+	WtpDemandCurveChart,
+	type WtpDemandCurveChartProps,
+} from "./ResearchCharts";
 export * from "./report-addon";
 export * from "./surveys";
 export * from "./types";

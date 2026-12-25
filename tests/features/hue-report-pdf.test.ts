@@ -1461,3 +1461,139 @@ describe("B09 research appendix PDF parity", () => {
 		);
 	});
 });
+
+describe("tornado chart and deduplicated finance heading in PDF", () => {
+	const sensitivityRows = [
+		{
+			field: "price",
+			lowerDeltaVnd: -10_500_000,
+			upperDeltaVnd: 10_500_000,
+			impact: 21_000_000,
+		},
+		{
+			field: "orders",
+			lowerDeltaVnd: -8_000_000,
+			upperDeltaVnd: 8_000_000,
+			impact: 16_000_000,
+		},
+		{
+			field: "cost",
+			lowerDeltaVnd: 4_500_000,
+			upperDeltaVnd: -4_500_000,
+			impact: 9_000_000,
+		},
+		{
+			field: "rent",
+			lowerDeltaVnd: 3_600_000,
+			upperDeltaVnd: -3_600_000,
+			impact: 7_200_000,
+		},
+		{
+			field: "openDays",
+			lowerDeltaVnd: -2_000_000,
+			upperDeltaVnd: 2_000_000,
+			impact: 4_000_000,
+		},
+	];
+
+	function addonWithSensitivityAndSummary(
+		locale: "vi" | "en",
+		includeFinance: boolean,
+	): ResearchReportAddon {
+		return {
+			...sampleResearchAddon(locale, includeFinance),
+			financeIncluded: true,
+			siteFinance: [
+				{
+					label: locale === "vi" ? "Mốc A · Chân Cầu" : "Site A · Bridge",
+					priceVnd: 35_000,
+					monthlyRentVnd: 18_000_000,
+					fixedCostVnd: 30_000_000,
+					variableCostPerOrderVnd: 15_000,
+					breakEvenOrdersPerDay: 50,
+					breakEvenOrdersPerMonth: 1500,
+					demand: 1800,
+					tamVnd: 700_000_000,
+					samVnd: 140_000_000,
+					somVnd: 63_000_000,
+					sellableOrdersPerMonth: 1800,
+					surplus: 6_000_000,
+					sensitivity: sensitivityRows,
+					sensitivityShockPct: 20,
+				},
+			],
+		};
+	}
+
+	test("renders tornado chart and single finance heading when includeFinance is true", async () => {
+		const snapshot = fullSnapshot({
+			locale: "vi",
+			includeFinance: true,
+			researchAddon: addonWithSensitivityAndSummary("vi", true),
+		});
+		const bytes = await build(snapshot);
+		expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
+		expect(bytes.byteLength).toBeGreaterThan(20_000);
+		if (!pdftotext) return;
+		withTempFile(bytes, (file) => {
+			const text = normalized(extractText(file));
+			const headingMatches =
+				text.match(/6\. Tóm tắt tài chính \(tùy chọn, người dùng nhập\)/g) ??
+				[];
+			expect(headingMatches).toHaveLength(1);
+			expect(text).toContain("Độ nhạy tài chính — Mốc A · Chân Cầu (±20%)");
+			expect(text).toContain("Giá bán/đơn");
+			expect(text).toContain("Sản lượng đơn/ngày");
+			expect(text).toContain("Chi phí biến đổi/đơn");
+			expect(text).toContain("Tiền thuê/tháng");
+			expect(text).toContain("Số ngày mở cửa/tháng");
+			expect(text).toContain("+10.500.000 ₫");
+			expect(text).toContain("-10.500.000 ₫");
+			expect(text).toContain("0 ₫");
+			expect(text).not.toContain("NaN");
+			expect(text).not.toContain("undefined");
+		});
+	});
+
+	test("renders English tornado chart when locale is en and includeFinance is true", async () => {
+		const snapshot = fullSnapshot({
+			locale: "en",
+			includeFinance: true,
+			researchAddon: addonWithSensitivityAndSummary("en", true),
+		});
+		const bytes = await build(snapshot);
+		expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
+		if (!pdftotext) return;
+		withTempFile(bytes, (file) => {
+			const text = normalized(extractText(file));
+			const headingMatches =
+				text.match(/6\. Optional finance summary \(user-entered\)/g) ?? [];
+			expect(headingMatches).toHaveLength(1);
+			expect(text).toContain("Finance sensitivity — Site A · Bridge (±20%)");
+			expect(text).toContain("Price/order");
+			expect(text).toContain("Orders/day");
+			expect(text).toContain("+10,500,000 ₫");
+			expect(text).toContain("-10,500,000 ₫");
+		});
+	});
+
+	test("omits tornado chart and all finance/₫ text when includeFinance is false", async () => {
+		const snapshot = fullSnapshot({
+			locale: "vi",
+			includeFinance: false,
+			researchAddon: addonWithSensitivityAndSummary("vi", true),
+		});
+		const bytes = await build(snapshot);
+		expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
+		if (!pdftotext) return;
+		withTempFile(bytes, (file) => {
+			const text = normalized(extractText(file));
+			expect(text).not.toContain("Độ nhạy tài chính");
+			expect(text).not.toContain("6. Tóm tắt tài chính");
+			expect(text).not.toContain("Tài chính (₫)");
+			expect(text).not.toContain("₫");
+			expect(text).not.toContain("10.500.000");
+			expect(text).not.toContain("18.000.000");
+		});
+	});
+});

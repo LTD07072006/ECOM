@@ -35,6 +35,24 @@
 	max-inline-size: 30rem;
 }
 
+.hue-chart-svg-tornado {
+	max-inline-size: 30rem;
+}
+
+.hue-chart-tornado-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1rem;
+	color: var(--lane-ink-3);
+	font-size: 0.7188rem;
+}
+
+.hue-chart-tornado-legend > span {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+}
+
 .hue-chart-grid {
 	fill: none;
 	stroke: var(--lane-rule);

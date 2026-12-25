@@ -11,8 +11,10 @@ import type { Data } from "./model";
 import { distanceKm } from "./points";
 import {
 	buildSiteCandidates,
+	type FieldStopCandidateInput,
 	SITE_CANDIDATE_RULES,
 	type SiteCandidate,
+	type SiteCandidateMode,
 } from "./site-candidates";
 import {
 	computeSiteConfidence,
@@ -118,6 +120,8 @@ export type TopRun = {
 	/** Ranking formula version (`hue-top-ranking.v3-smoothed`). */
 	rankingFormulaVersion?: typeof TOP_RANKING_FORMULA_VERSION;
 
+	/** Candidate generation mode (`"poi"` default). */
+	candidateMode: SiteCandidateMode;
 	industry: Industry;
 	radiusKm: number;
 	weights: Pillars;
@@ -146,6 +150,10 @@ export type TopOptions = {
 	wardCode: string;
 	diverse: boolean;
 	excludedIds: string[];
+	/** Candidate generation mode; omitted defaults to `"poi"`. */
+	candidateMode?: SiteCandidateMode;
+	/** Optional fieldwork stops merged when `candidateMode === "verified_premises"`. */
+	fieldworkStops?: readonly FieldStopCandidateInput[];
 };
 
 function stableCompare(a: string, b: string): number {
@@ -187,7 +195,8 @@ export function topMinDistanceM(radiusKm: number, diverse: boolean): number {
  */
 export function topRunKey(options: TopOptions): string {
 	const weights = options.weights;
-	return [
+	const candidateMode: SiteCandidateMode = options.candidateMode ?? "poi";
+	const parts = [
 		`v=${options.data.version ?? "live"}`,
 		`layers=${layerSignature(options.data)}`,
 		`f=${SITE_FORMULA_VERSION}`,
@@ -201,7 +210,9 @@ export function topRunKey(options: TopOptions): string {
 		`roads=${options.data.roads ? 1 : 0}`,
 		`excl=${normalizedExcluded(options.excludedIds).join(",")}`,
 		`diverse=${options.diverse ? 1 : 0}:${topMinDistanceM(options.radiusKm, options.diverse)}`,
-	].join("|");
+	];
+	if (candidateMode !== "poi") parts.push(`cand=${candidateMode}`);
+	return parts.join("|");
 }
 
 function abortError(): Error {
@@ -341,7 +352,12 @@ export async function rankTopSites(
 ): Promise<TopRun> {
 	throwIfAborted(signal);
 	const key = topRunKey(options);
-	const candidateSet = buildSiteCandidates(options.data, options.wardCode);
+	const candidateMode: SiteCandidateMode = options.candidateMode ?? "poi";
+	const candidateSet = buildSiteCandidates(options.data, options.wardCode, {
+		mode: candidateMode,
+		radiusKm: options.radiusKm,
+		fieldworkStops: options.fieldworkStops,
+	});
 	const candidates = candidateSet.candidates;
 	const total = candidates.length;
 	const rejected: Record<string, number> = { ...candidateSet.rejected };
@@ -455,6 +471,7 @@ export async function rankTopSites(
 		poiSourceDate: options.poiSourceDate,
 		formulaVersion: SITE_FORMULA_VERSION,
 		rankingFormulaVersion: TOP_RANKING_FORMULA_VERSION,
+		candidateMode,
 
 		industry: options.industry,
 		radiusKm: options.radiusKm,

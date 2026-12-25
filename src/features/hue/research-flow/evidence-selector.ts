@@ -34,6 +34,7 @@ import {
 } from "./evidence";
 import {
 	type CheckedCompetitorsSummary,
+	type CompetitorProfileRecord,
 	type CustomerSurveyRecord,
 	type CustomerSurveySummary,
 	computeTrafficRatePerHour,
@@ -169,6 +170,7 @@ export type ObservationMetrics = {
 	customerRows: readonly CustomerSurveyRecord[];
 	priceRows: readonly PriceObservationRecord[];
 	trafficRows: readonly TrafficCountRecord[];
+	competitorProfileRows: readonly CompetitorProfileRecord[];
 	priceGroups: readonly PriceGroupSummary[];
 	matchingPriceRows: readonly PriceObservationRecord[];
 	verifiedPriceRows: readonly PriceObservationRecord[];
@@ -537,6 +539,7 @@ function deriveSourceQuality(
 	customerRows: readonly CustomerSurveyRecord[],
 	priceRows: readonly PriceObservationRecord[],
 	trafficRows: readonly TrafficCountRecord[],
+	competitorProfileRows: readonly CompetitorProfileRecord[] = [],
 ): SourceQualityLevel {
 	const hasFieldCustomer = customerRows.some(
 		(row) => row.sourceType === "field" && row.validCount > 0,
@@ -548,7 +551,15 @@ function deriveSourceQuality(
 			row.durationMinutes !== null &&
 			row.durationMinutes > 0,
 	);
-	if (hasFieldCustomer || hasFieldVerifiedPrice || hasFieldTraffic) {
+	const hasFieldCompetitor = competitorProfileRows.some(
+		(row) => row.sourceType === "field",
+	);
+	if (
+		hasFieldCustomer ||
+		hasFieldVerifiedPrice ||
+		hasFieldTraffic ||
+		hasFieldCompetitor
+	) {
 		return "field";
 	}
 
@@ -557,13 +568,15 @@ function deriveSourceQuality(
 			(row) => row.sourceType === "remote_interview" && row.validCount > 0,
 		) ||
 		priceRows.some((row) => row.sourceType === "remote_interview") ||
-		trafficRows.some((row) => row.sourceType === "remote_interview");
+		trafficRows.some((row) => row.sourceType === "remote_interview") ||
+		competitorProfileRows.some((row) => row.sourceType === "remote_interview");
 	if (hasRemote) return "remote";
 
 	const hasSecondary =
 		customerRows.some((row) => row.sourceType === "group_summary") ||
 		priceRows.some((row) => row.sourceType === "public_menu") ||
-		trafficRows.some((row) => row.sourceType === "public_menu");
+		trafficRows.some((row) => row.sourceType === "public_menu") ||
+		competitorProfileRows.some((row) => row.sourceType === "public_menu");
 	if (hasSecondary) return "secondary";
 
 	return "unknown";
@@ -573,16 +586,33 @@ function buildReconciliationObservationsFromRecords(
 	priceRows: readonly PriceObservationRecord[],
 	trafficRows: readonly TrafficCountRecord[],
 	userConflicts: readonly ReconciliationObservationInput[] = [],
+	competitorProfileRows: readonly CompetitorProfileRecord[] = [],
 ): ReconciliationObservationInput[] {
 	const items: ReconciliationObservationInput[] = [];
 
 	for (const row of priceRows) {
-		const isVerified = isFieldVerifiedPriceObservation(row);
 		const mapBasis = row.outsideMapList
 			? "Không có trong danh sách bản đồ"
 			: row.matchedPoiId
 				? `POI bản đồ: ${row.matchedPoiId}`
 				: "Chưa ghép POI bản đồ";
+		if (row.closedShop === true) {
+			items.push({
+				id: `recon-price-${row.id}`,
+				claim: `Hiện diện ${row.shopName.trim()}`,
+				mapBasis,
+				fieldObservation: row.sourceNote.trim()
+					? `Quán đã đóng cửa / ngừng hoạt động (${row.sourceNote.trim()})`
+					: "Quán đã đóng cửa / ngừng hoạt động",
+				observedAt: toVnDateOnly(row.observedAt),
+				status: "conflict",
+				closedShop: true,
+				nextAction:
+					"Cập nhật danh sách đối thủ trên bản đồ (loại bỏ hoặc gắn nhãn ngừng hoạt động).",
+			});
+			continue;
+		}
+		const isVerified = isFieldVerifiedPriceObservation(row);
 		const channelLabel = row.channel === "app" ? "app" : "tại quán";
 		const priceLabel = `${new Intl.NumberFormat("vi-VN").format(row.regularPriceVnd)} đ (${row.servingSize}, ${channelLabel})`;
 		items.push({
@@ -624,6 +654,26 @@ function buildReconciliationObservationsFromRecords(
 		});
 	}
 
+	for (const row of competitorProfileRows) {
+		const isMapMatched =
+			typeof row.matchedPoiId === "string" &&
+			row.matchedPoiId.trim().length > 0 &&
+			row.outsideMapList !== true;
+		if (row.operatingStatus === "permanently_closed" && isMapMatched) {
+			items.push({
+				id: `recon-comp-${row.id}`,
+				claim: `Hiện diện ${row.shopName.trim()}`,
+				mapBasis: `POI bản đồ: ${row.matchedPoiId}`,
+				fieldObservation: "Hồ sơ đối thủ ghi nhận đã đóng cửa vĩnh viễn",
+				observedAt: toVnDateOnly(row.observedAt),
+				status: "conflict",
+				closedShop: true,
+				nextAction:
+					"Cập nhật danh sách đối thủ trên bản đồ (loại bỏ hoặc gắn nhãn ngừng hoạt động).",
+			});
+		}
+	}
+
 	for (const conflict of userConflicts) {
 		items.push({ ...conflict });
 	}
@@ -655,6 +705,9 @@ export function selectObservationMetrics(
 	const trafficRows = validObservations.filter(
 		(row): row is TrafficCountRecord => row.kind === "traffic",
 	);
+	const competitorProfileRows = validObservations.filter(
+		(row): row is CompetitorProfileRecord => row.kind === "competitor_profile",
+	);
 
 	const customerSummary = summarizeCustomerSurvey(
 		validObservations,
@@ -678,9 +731,12 @@ export function selectObservationMetrics(
 		? checkedCompetitors.checkedMapShopCount
 		: null;
 
+	const openPriceRows = priceRows.filter((row) => row.closedShop !== true);
 	const matchingPriceRows = options.productSpec
-		? priceRows.filter((row) => matchesProductSpec(row, options.productSpec!))
-		: priceRows;
+		? openPriceRows.filter((row) =>
+				matchesProductSpec(row, options.productSpec!),
+			)
+		: openPriceRows;
 	const latestQuotes = latestShopQuotes(matchingPriceRows);
 	const comparable = new Set(latestQuotes.map(priceGroupKey)).size <= 1;
 	const verifiedPriceRows = (comparable ? latestQuotes : []).filter(
@@ -731,6 +787,7 @@ export function selectObservationMetrics(
 		...customerRows.map((r) => toVnDateOnly(r.observedAt)),
 		...priceRows.map((r) => toVnDateOnly(r.observedAt)),
 		...trafficRows.map((r) => toVnDateOnly(r.observedAt)),
+		...competitorProfileRows.map((r) => toVnDateOnly(r.observedAt)),
 	]
 		.filter((d): d is string => d !== null)
 		.sort();
@@ -761,11 +818,13 @@ export function selectObservationMetrics(
 		customerRows,
 		priceRows,
 		trafficRows,
+		competitorProfileRows,
 	);
 	const reconciliationObservations = buildReconciliationObservationsFromRecords(
 		priceRows,
 		trafficRows,
 		options.userConflicts,
+		competitorProfileRows,
 	);
 
 	return {
@@ -778,6 +837,7 @@ export function selectObservationMetrics(
 		customerRows,
 		priceRows,
 		trafficRows,
+		competitorProfileRows,
 		priceGroups,
 		matchingPriceRows,
 		verifiedPriceRows,
