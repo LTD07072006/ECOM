@@ -362,6 +362,8 @@ def apply_company_curation(companies: list[dict[str, Any]]) -> dict[str, int]:
                 props["ward"] = v["ward"]
             props["sample"] = True
             props["verification"] = "unverified"
+            props.pop("reviewReason", None)
+            props.pop("reviewNote", None)
             props["verifiedBusiness"] = True
             props["enterpriseCode"] = v["enterpriseCode"]
             props["legalName"] = v["legalName"]

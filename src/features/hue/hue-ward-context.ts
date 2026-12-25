@@ -269,7 +269,7 @@ export const HUE_ENTERPRISE_DENOMINATORS = {
 	sampleOsm: 10,
 	reviewExcluded: 179,
 	rawFeatureTotal: 951,
-	verifiedBusinessCount: 37,
+	verifiedBusinessCount: 38,
 	activeEnterprisesApprox: 7300,
 	activeEnterprisesYear: 2026,
 	activeEnterprises2025Range: "6,700–6,947",

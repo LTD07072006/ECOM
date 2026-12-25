@@ -451,13 +451,10 @@ export const VERIFIED_CAFE_COMPETITORS: readonly VerifiedCafeCompetitor[] = [
 		osmId: "node/12632081307",
 		coords: { lon: 107.5982113, lat: 16.4695401 },
 		osmNote: {
-			vi: "Có OSM (thiếu openingHours); 318/318 quán trên OSM Live vẫn gắn amenity=cafe nên không tự phát hiện quán đóng cửa",
-			en: "In OSM (missing openingHours); all 318 cafes on live OSM still keep amenity=cafe, so OSM diffs alone miss closures",
+			vi: "Có OSM (thiếu openingHours)",
+			en: "In OSM (missing openingHours)",
 		},
-		operatingStatus: {
-			vi: "Đóng cửa vĩnh viễn trên Google Maps (kiểm tra 25/12/2026; thông báo chủ quán 06/07/2026; quán Cheo thay thế; giữ làm mốc lịch sử OSM 03/12/2026)",
-			en: "Permanently closed on Google Maps (checked 2026-12-25; owner notice 2026-07-06; replaced by Cheo; kept as historical 2026-12-03 OSM benchmark)",
-		},
+		operatingStatus: { vi: "Đang mở", en: "Open" },
 		openingHours: "07:00–22:00",
 		segmentKey: "study_local",
 		segmentLabel: {
@@ -593,13 +590,10 @@ export const VERIFIED_CAFE_COMPETITORS: readonly VerifiedCafeCompetitor[] = [
 		osmId: "node/6200116217",
 		coords: { lon: 107.5947805, lat: 16.468863 },
 		osmNote: {
-			vi: "Có OSM (thiếu openingHours); 318/318 quán trên OSM Live vẫn gắn amenity=cafe nên không tự phát hiện quán đóng cửa",
-			en: "In OSM (missing openingHours); all 318 cafes on live OSM still keep amenity=cafe, so OSM diffs alone miss closures",
+			vi: "Có OSM (thiếu openingHours)",
+			en: "In OSM (missing openingHours)",
 		},
-		operatingStatus: {
-			vi: "Đóng cửa vĩnh viễn trên Google Maps (kiểm tra 25/12/2026; thông báo chủ quán 06/07/2026; quán Cheo thay thế; giữ làm mốc lịch sử OSM 03/12/2026)",
-			en: "Permanently closed on Google Maps (checked 2026-12-25; owner notice 2026-07-06; replaced by Cheo; kept as historical 2026-12-03 OSM benchmark)",
-		},
+		operatingStatus: { vi: "Đang mở", en: "Open" },
 		openingHours: "06:30/07:00–22:00",
 		segmentKey: "specialty_bakery",
 		segmentLabel: {
@@ -632,13 +626,10 @@ export const VERIFIED_CAFE_COMPETITORS: readonly VerifiedCafeCompetitor[] = [
 		osmId: "node/12386701765",
 		coords: { lon: 107.5950694, lat: 16.4716702 },
 		osmNote: {
-			vi: "Có OSM (thiếu openingHours); 318/318 quán trên OSM Live vẫn gắn amenity=cafe nên không tự phát hiện quán đóng cửa",
-			en: "In OSM (missing openingHours); all 318 cafes on live OSM still keep amenity=cafe, so OSM diffs alone miss closures",
+			vi: "Có OSM (thiếu openingHours)",
+			en: "In OSM (missing openingHours)",
 		},
-		operatingStatus: {
-			vi: "Đóng cửa vĩnh viễn trên Google Maps (kiểm tra 25/12/2026; thông báo chủ quán 06/07/2026; quán Cheo thay thế; giữ làm mốc lịch sử OSM 03/12/2026)",
-			en: "Permanently closed on Google Maps (checked 2026-12-25; owner notice 2026-07-06; replaced by Cheo; kept as historical 2026-12-03 OSM benchmark)",
-		},
+		operatingStatus: { vi: "Đang mở", en: "Open" },
 		openingHours: "07:00–22:00 / 23:00",
 		segmentKey: "domestic_chain",
 		segmentLabel: {

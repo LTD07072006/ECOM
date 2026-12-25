@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "requirement": "HUE-25",
-  "generatedAt": "2026-12-25T10:37:39Z",
-  "auditSha": "b4a84f5b83c15c76f3ac91912faa4796210e899d",
+  "generatedAt": "2026-12-25T13:29:48Z",
+  "auditSha": "20a20faf78d14162002f6ecfb570bdb63a99acb2",
   "command": "uv run --with shapely --with pyproj --with numpy scripts/hue/quality.py",
   "scope": {
     "data": "public/hue",
@@ -82,7 +82,7 @@
       "companies": {
         "input": "34 node OSM + 992 Overture Places",
         "excluded": "0",
-        "otherType": "15 nghi trùng OSM + 44 xung đột loại hình + 1 trùng tên gần ≤ 150 m; rà soát VietQR/OSM 25/12/2026: 179 cần duyệt, 772 mẫu (37 DN xác minh VietQR/GDT)",
+        "otherType": "15 nghi trùng OSM + 44 xung đột loại hình + 1 trùng tên gần ≤ 150 m; rà soát VietQR/OSM 25/12/2026: 179 cần duyệt, 772 mẫu (38 DN xác minh VietQR/GDT)",
         "kept": 951
       }
     }
@@ -320,8 +320,8 @@
     },
     "companies": {
       "file": "public/hue/companies.geojson",
-      "sha256": "76662c6f96e66dc4bba7070c7494b9340f1d9b37a9cef4374209621f259855cb",
-      "bytes": 480259,
+      "sha256": "b2cbbc73fc7d471af2a8ea9ed7992d8904aaefbc85c0e897c3f4d93f7583fbaa",
+      "bytes": 480610,
       "features": 951,
       "geometryTypes": [
         "Point"
@@ -419,7 +419,7 @@
       "pois": 488,
       "poiState": "measured",
       "companiesSample": 121,
-      "companiesReview": 29,
+      "companiesReview": 28,
       "companyState": "measured"
     },
     {
@@ -463,7 +463,7 @@
       "roadState": "measured",
       "pois": 977,
       "poiState": "measured",
-      "companiesSample": 188,
+      "companiesSample": 189,
       "companiesReview": 42,
       "companyState": "measured"
     },
@@ -733,8 +733,8 @@
       "roadState": "measured",
       "pois": 52,
       "poiState": "measured",
-      "companiesSample": 32,
-      "companiesReview": 15,
+      "companiesSample": 31,
+      "companiesReview": 16,
       "companyState": "measured"
     },
     {
@@ -1243,7 +1243,7 @@
           "companies": {
             "input": "34 node OSM + 992 Overture Places",
             "excluded": "0",
-            "otherType": "15 nghi trùng OSM + 44 xung đột loại hình + 1 trùng tên gần ≤ 150 m; rà soát VietQR/OSM 25/12/2026: 179 cần duyệt, 772 mẫu (37 DN xác minh VietQR/GDT)",
+            "otherType": "15 nghi trùng OSM + 44 xung đột loại hình + 1 trùng tên gần ≤ 150 m; rà soát VietQR/OSM 25/12/2026: 179 cần duyệt, 772 mẫu (38 DN xác minh VietQR/GDT)",
             "kept": 951
           }
         },
@@ -1275,8 +1275,8 @@
   "status": "pass",
   "changes": {
     "previous": {
-      "generatedAt": "2026-12-24T07:20:45Z",
-      "auditSha": "5ee62577fbab8ce5343140b46df7d479e4febf7d",
+      "generatedAt": "2026-12-25T10:37:39Z",
+      "auditSha": "b4a84f5b83c15c76f3ac91912faa4796210e899d",
       "status": "pass"
     },
     "datasets": {
@@ -1302,7 +1302,7 @@
         "featuresBefore": 2935,
         "featuresAfter": 2935,
         "delta": 0,
-        "sha256Changed": true
+        "sha256Changed": false
       },
       "companies": {
         "featuresBefore": 951,

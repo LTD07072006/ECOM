@@ -374,7 +374,7 @@ describe("the four matrix metrics", () => {
 		expect(sharedDefinitions.en.legalEntity).toContain("legal entity");
 	});
 
-	test("Thuận Hóa: 977 POI rows, 638 named, 188 sample sites", () => {
+	test("Thuận Hóa: 977 POI rows, 638 named, 189 sample sites", () => {
 		const rows = inWard(published, "19789");
 		expect(rows).toHaveLength(977);
 		expect(
@@ -386,7 +386,7 @@ describe("the four matrix metrics", () => {
 					pointProperties(feature).ward === "19789" &&
 					pointProperties(feature).sample !== false,
 			),
-		).toHaveLength(188);
+		).toHaveLength(189);
 	});
 });
 

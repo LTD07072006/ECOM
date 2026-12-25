@@ -291,6 +291,13 @@
       "address": "357 Phạm Văn Đồng, Phường Mỹ Thượng, TP Huế",
       "verifiedBusiness": true,
       "evidence": "VietQR Business API (GDT, MST 3301368561, NNT đang hoạt động, khớp Phường Mỹ Thượng, kiểm tra 2026-12-25)"
+    },
+    "overture/561cdb6f-9d12-4157-b411-485d072150dd": {
+      "enterpriseCode": "3300359571",
+      "legalName": "CÔNG TY LUẬT HỢP DANH THIÊN HÀ",
+      "address": "5/56 Hai Bà Trưng, Phường Thuận Hóa, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3300359571, NNT đang hoạt động, khớp Phường Thuận Hóa, kiểm tra 2026-12-25; tọa độ neo theo đoạn đường OSM way/1571742318 Hai Bà Trưng gần Kiệt 56–57)"
     }
   },
   "updates": {
@@ -309,7 +316,12 @@
       "evidence": "Phòng giao dịch Đông Ba (P. Phú Xuân) trực thuộc VPBank CN Huế (MST 0100233583-006, 35 Lý Thường Kiệt, P. Thuận Hóa; VietQR/GDT 2026-12-25)"
     },
     "overture/561cdb6f-9d12-4157-b411-485d072150dd": {
-      "kind": "attorney_or_law_firm"
+      "kind": "attorney_or_law_firm",
+      "coordinates": [
+        107.5890644,
+        16.4571834
+      ],
+      "ward": "19789"
     },
     "node/14305346305": {
       "name": "Công Ty TNHH MTV TM Tôn Sắt Thép Vạn Xuân"
@@ -371,10 +383,6 @@
     "overture/0b01080a-69e1-41a5-91b4-9e05d40179d4": {
       "reviewReason": "wrong_ward_unverified",
       "reviewNote": "Pin Overture ở P. An Cựu nhưng địa chỉ thuế MST 3301677175 tại 24/6 Tam Thái, P. Thủy Xuân"
-    },
-    "overture/561cdb6f-9d12-4157-b411-485d072150dd": {
-      "reviewReason": "wrong_ward_unverified",
-      "reviewNote": "Pin Overture ở P. Phú Xuân nhưng địa chỉ thuế MST 3300359571 tại 5/56 Hai Bà Trưng, P. Thuận Hóa"
     },
     "node/14305328585": {
       "reviewReason": "wrong_ward_unverified",
@@ -983,6 +991,10 @@
     "overture/a1acf090-7ae0-45ce-aa22-c8d189560f37": {
       "reviewReason": "classified_ad_or_generic_listing",
       "reviewNote": "Tin dịch vụ vỉa hè/phục hồi biển số xe"
+    },
+    "overture/262c8698-3213-4e7b-ae7c-a681dbc252e8": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio cưới (Homewedding) gắn sai nhãn professional_service"
     }
   }
 }

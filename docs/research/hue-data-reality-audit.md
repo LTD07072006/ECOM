@@ -27,7 +27,7 @@
 
 | Mẫu số thực tế TP. Huế | Số liệu chính thức | Tỷ lệ phủ của `968` điểm mẫu | Nhận xét |
 |---|---:|---:|---|
-| Doanh nghiệp đang hoạt động (2026, `hue.gov.vn`) | **~7.300** *(2025: ~6.700–6.947; 2024: ~6.100)* | **13,26%** trước làm sạch → **10,58%** (`772` mẫu, **37 DN xác minh VietQR/GDT**) | Overture thiên B2C; đã loại nhiễu & gắn `verifiedBusiness` |
+| Doanh nghiệp đang hoạt động (2026, `hue.gov.vn`) | **~7.300** *(2025: ~6.700–6.947; 2024: ~6.100)* | **13,26%** trước làm sạch → **10,58%** (`772` mẫu, **38 DN xác minh VietQR/GDT**) | Overture thiên B2C; đã loại nhiễu & gắn `verifiedBusiness` |
 | Cơ sở SXKD cá thể phi NLTS (TĐTKT 2021, `nso.gov.vn`) | **53.751** *(khác khái niệm HKD thuế trực tiếp: **>20.300 HKD**, `nhandan.vn`)* | **1,80%** trước làm sạch → **1,44%** (`772` mẫu) | Trước đây ghi nhầm là "hộ thuế quản lý"; nay tách rõ 2 mẫu số |
 | Doanh nghiệp + Cơ sở SXKD cá thể (Tổng điều tra KT 2026) | **~87.459** *(7.300 DN + 80.159 cơ sở)* | **1,11%** | Độ phủ toàn thị trường rất thấp |
 

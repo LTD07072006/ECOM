@@ -6,7 +6,7 @@ Ba tệp trong thư mục này: `roads.geojson`, `pois.geojson`, `companies.geoj
 
 ## Cơ sở kinh doanh bổ sung · 18/11/2026 (rá soát 25/12/2026)
 
-Lớp công ty nay có **932 cơ sở** Overture Maps Foundation (762 mẫu, trong đó **28 DN** xác minh pháp nhân qua VietQR/GDT, cộng 170 bản cần duyệt) cùng **19 điểm công ty OSM** (10 mẫu, trong đó **9 DN** xác minh VietQR/GDT, cộng 9 bản cần duyệt); tổng cộng **951 bản ghi** (772 mẫu với **37 pháp nhân đã xác minh**, 179 cần duyệt). Không cộng với POI để đếm pháp nhân. Phần mô tả “Công ty” bên dưới giải thích quy trình tách 19 điểm OSM từ 34 node gốc.
+Lớp công ty nay có **932 cơ sở** Overture Maps Foundation (762 mẫu, trong đó **29 DN** xác minh pháp nhân qua VietQR/GDT, cộng 170 bản cần duyệt) cùng **19 điểm công ty OSM** (10 mẫu, trong đó **9 DN** xác minh VietQR/GDT, cộng 9 bản cần duyệt); tổng cộng **951 bản ghi** (772 mẫu với **38 pháp nhân đã xác minh**, 179 cần duyệt). Không cộng với POI để đếm pháp nhân. Phần mô tả “Công ty” bên dưới giải thích quy trình tách 19 điểm OSM từ 34 node gốc.
 
 [Tệp nguồn Places](https://stac.overturemaps.org/2026-11-18.0/places/place/00013/00013.json) · [hướng dẫn](https://docs.overturemaps.org/guides/places/) · [CDLA-Permissive-2.0](CDLA-Permissive-2.0.txt). Phát hành cơ sở dữ liệu kết hợp theo ODbL 1.0, kèm nguyên văn CDLA cho phần Places. Bản trích độc lập [places.json](../../data/hue/places.json) theo CDLA: ID, kinh độ, vĩ độ, tên, nhóm, mã địa bàn OCHA, confidence. Tải tệp Parquet ở assets.aws.href rồi chạy `uv run --with duckdb==2.0.1 --with shapely==2.2.0 python scripts/hue/businesses.py /tmp/places.parquet > /tmp/places.json`; đối chiếu trước khi thay bản trích. Mã kiểm SHA-256 cố định, chỉ giữ nguồn meta + Overture cùng CDLA, confidence ≥ 0,75, điểm trong đa giác và loại hình chọn trong mã; bỏ tên chứa thông tin liên hệ, một số tin rao, điểm trùng tọa độ và bản ghi cùng tên trong bán kính ≤ 150 m (ưu tiên confidence cao hơn rồi ID). Ở bước dựng `companies.geojson` (`scripts/hue/osm.py`), bản ghi cùng tên cách 150–500 m hoặc gắn số nhà cụ thể/nhãn chi nhánh đơn lẻ (`chi nhánh`, `cn …`) được giữ với `sample=false`, `verification="review"`; chuỗi cách > 500 m không gắn số nhà cụ thể (ví dụ Điện máy XANH, Viettel Store, FPT Shop) được giữ nguyên là điểm mẫu hợp lệ. Một thương hiệu vẫn có thể xuất hiện ở nhiều nơi; không xác nhận cơ sở độc lập. Không lấy số điện thoại, email, địa chỉ riêng, liên kết mạng xã hội hay trường nhạy cảm.
 
@@ -59,7 +59,7 @@ Mặc định đọc tệp đệm trong thư mục tạm (`HUE46_CACHE`, `HUE46_
 | --- | --- | --- | --- | --- |
 | Đường | 31.046 | 548 | 54 (hình vùng) | 30.444 (3.053 có tên, 259 kiệt/ngõ/ngách/hẻm) |
 | Địa điểm | 3.033 | 20 | 43 (hình tuyến), 34 (công ty), 1 (chỉ dẫn xâm nhập trái phép, loại `node/12622178803` tại nguồn) | 2.935 (542 từ hình vùng, 1.181 không tên, 456 cơ sở thương mại) |
-| Công ty | 34 node OSM + 992 Overture Places | 0 | 15 nghi trùng OSM + 44 xung đột loại hình + 1 trùng tên gần ≤ 150 m; rà soát VietQR/OSM 25/12/2026: 179 cần duyệt, 772 mẫu (37 DN xác minh VietQR/GDT) | 951 (772 mẫu + 179 cần duyệt) |
+| Công ty | 34 node OSM + 992 Overture Places | 0 | 15 nghi trùng OSM + 44 xung đột loại hình + 1 trùng tên gần ≤ 150 m; rà soát VietQR/OSM 25/12/2026: 179 cần duyệt, 772 mẫu (38 DN xác minh VietQR/GDT) | 951 (772 mẫu + 179 cần duyệt) |
 
 ## Trùng tọa độ và cần duyệt
 
@@ -104,7 +104,7 @@ Sau khi cắt theo thành phố, `scripts/hue/roads.py` giao từng đoạn vớ
 
 `tests/features/hue-osm.test.ts` kiểm tra cấu trúc, kiểu thuộc tính, `id` duy nhất trong từng tệp, quan hệ giữa `alley` và tên, việc giữ đủ 34 node công ty qua `sourceIds`, việc không gộp điểm trùng tọa độ, mức `verification`, và khoảng tọa độ của Huế. `scripts/hue/osm-import.test.ts` chạy lại `scripts/hue/osm.py` khi có tệp đệm và `uv`, rồi so `pois.geojson` và `companies.geojson` với tệp đã phát hành từng byte.
 
-Các con số 30.444 / 259 / 2.935 / 1.181 / 19 / 10 / 34 / 456 (cùng 37 DN `verifiedBusiness=true`) trong bộ kiểm thử gắn với ảnh chụp 03/12/2026 và đợt rà soát 25/12/2026; ảnh chụp mới cập nhật khối `SNAPSHOT` đó. Quy tắc luôn đúng (giữ mọi `id` nguồn, không gộp theo tên, không suy ra pháp nhân khi thiếu xác nhận) được kiểm riêng, không phụ thuộc số lượng.
+Các con số 30.444 / 259 / 2.935 / 1.181 / 19 / 10 / 34 / 456 (cùng 38 DN `verifiedBusiness=true`) trong bộ kiểm thử gắn với ảnh chụp 03/12/2026 và đợt rà soát 25/12/2026; ảnh chụp mới cập nhật khối `SNAPSHOT` đó. Quy tắc luôn đúng (giữ mọi `id` nguồn, không gộp theo tên, không suy ra pháp nhân khi thiếu xác nhận) được kiểm riêng, không phụ thuộc số lượng.
 
 Chạy `bun test tests/features/hue-osm.test.ts scripts/hue/osm-import.test.ts`.
 
@@ -112,6 +112,6 @@ Chạy `bun test tests/features/hue-osm.test.ts scripts/hue/osm-import.test.ts`.
 
 - Đếm theo ảnh chụp; thiếu đối tượng nghĩa là thiếu dữ liệu OSM, không chứng minh thiếu dịch vụ.
 - Điểm đại diện của đối tượng vùng nằm trong vùng nhưng không phải vị trí cửa hay lối vào.
-- `establishment` và `companies` là hai cách nhìn khác nhau: một bên là điểm thương mại có tên đường trong OSM, một bên là mẫu 772 điểm công ty (10 OSM + 762 Overture, trong đó 37 pháp nhân đã xác minh MST/trạng thái/phường qua VietQR API ngày 25/12/2026; tách riêng 179 điểm cần duyệt). Các điểm chưa gắn `verifiedBusiness=true` vẫn chưa xác nhận tư cách pháp nhân hay tình trạng hoạt động.
+- `establishment` và `companies` là hai cách nhìn khác nhau: một bên là điểm thương mại có tên đường trong OSM, một bên là mẫu 772 điểm công ty (10 OSM + 762 Overture, trong đó 38 pháp nhân đã xác minh MST/trạng thái/phường qua VietQR API ngày 25/12/2026; tách riêng 179 điểm cần duyệt). Các điểm chưa gắn `verifiedBusiness=true` vẫn chưa xác nhận tư cách pháp nhân hay tình trạng hoạt động.
 - 40 phường theo OCHA và mã danh mục 2025 là hai nguồn khác nhau; sai khác địa giới đã ghi trong [khảo sát thị trường](../../docs/research/hue-market-research.md).
 - Không công bố bản ghi GIS Huế lớp 191; số đếm tổng hợp không phải số doanh nghiệp.

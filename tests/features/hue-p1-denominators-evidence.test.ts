@@ -250,14 +250,14 @@ describe("P1.2 POI denominators (named / total)", () => {
 });
 
 describe("P1.2 company evidence filter and per-row verification", () => {
-	test("companyEvidenceTier keeps unverified rows separate from the 37 VietQR-verified rows", () => {
+	test("companyEvidenceTier keeps unverified rows separate from the 38 VietQR-verified rows", () => {
 		const counts = { "verified-business": 0, reference: 0, review: 0 };
 		for (const feature of companies.features) {
 			counts[companyEvidenceTier(feature)] += 1;
 		}
 		expect(counts).toEqual({
-			"verified-business": 37,
-			reference: 735,
+			"verified-business": 38,
+			reference: 734,
 			review: 179,
 		});
 
@@ -295,7 +295,7 @@ describe("P1.2 company evidence filter and per-row verification", () => {
 			...initialPoints,
 			evidenceTiers: ["verified-business"],
 		});
-		expect(onlyVerified.companies?.features).toHaveLength(37);
+		expect(onlyVerified.companies?.features).toHaveLength(38);
 
 		const state = defaultShareState();
 		state.points.evidenceTiers = ["verified-business"];
@@ -305,7 +305,7 @@ describe("P1.2 company evidence filter and per-row verification", () => {
 		expect(decoded.state.points.evidenceTiers).toEqual(["verified-business"]);
 	});
 
-	test("PointControls separates verified evidence (37) from reference establishments (735)", () => {
+	test("PointControls separates verified evidence (38) from reference establishments (734)", () => {
 		const vi = renderToStaticMarkup(
 			createElement(
 				Provider,
@@ -324,8 +324,8 @@ describe("P1.2 company evidence filter and per-row verification", () => {
 		);
 		expect(vi).toContain("Có bằng chứng doanh nghiệp");
 		expect(vi).toContain("Cơ sở kinh doanh tham khảo");
-		expect(vi).toContain("(37)");
-		expect(vi).toContain("(735)");
+		expect(vi).toContain("(38)");
+		expect(vi).toContain("(734)");
 		expect(vi).toContain("(179)");
 
 		const emptyVi = renderToStaticMarkup(
