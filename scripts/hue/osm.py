@@ -324,6 +324,100 @@ def read_pois(path: Path) -> list[tuple]:
     return rows
 
 
+COMPANY_CURATION_PATH = ROOT / "data/hue/company-curation.json"
+POI_CURATION_PATH = ROOT / "data/hue/poi-curation.json"
+
+
+def apply_company_curation(companies: list[dict[str, Any]]) -> dict[str, int]:
+    """Apply declarative legal-verification and curation overrides to companies."""
+    if not COMPANY_CURATION_PATH.exists():
+        return {"verified": 0, "updated": 0, "review": 0}
+    manifest = read_json(COMPANY_CURATION_PATH)
+    verified_map: dict[str, dict[str, Any]] = manifest.get("verified") or {}
+    updates_map: dict[str, dict[str, Any]] = manifest.get("updates") or {}
+    review_map: dict[str, dict[str, Any]] = manifest.get("review") or {}
+    counts = {"verified": 0, "updated": 0, "review": 0}
+    for item in companies:
+        props = item["properties"]
+        fid = str(props.get("id") or "")
+        if fid in updates_map:
+            patch = updates_map[fid]
+            if "coordinates" in patch:
+                item["geometry"]["coordinates"] = [
+                    round(float(patch["coordinates"][0]), 7),
+                    round(float(patch["coordinates"][1]), 7),
+                ]
+            for key in ("ward", "kind", "name", "evidence", "address"):
+                if key in patch:
+                    props[key] = patch[key]
+            counts["updated"] += 1
+        if fid in verified_map:
+            v = verified_map[fid]
+            if "coordinates" in v:
+                item["geometry"]["coordinates"] = [
+                    round(float(v["coordinates"][0]), 7),
+                    round(float(v["coordinates"][1]), 7),
+                ]
+            if "ward" in v:
+                props["ward"] = v["ward"]
+            props["sample"] = True
+            props["verification"] = "unverified"
+            props["verifiedBusiness"] = True
+            props["enterpriseCode"] = v["enterpriseCode"]
+            props["legalName"] = v["legalName"]
+            props["address"] = v["address"]
+            props["evidence"] = v["evidence"]
+            counts["verified"] += 1
+        elif fid in review_map:
+            r = review_map[fid]
+            props["sample"] = False
+            props["verification"] = "review"
+            props["reviewReason"] = r["reviewReason"]
+            if r.get("reviewNote"):
+                props["reviewNote"] = r["reviewNote"]
+            counts["review"] += 1
+    return counts
+
+
+def apply_poi_curation(pois: list[dict[str, Any]]) -> dict[str, int]:
+    """Apply declarative OSM Live name, deleted-node, near-dup, and Wikidata guards."""
+    if not POI_CURATION_PATH.exists():
+        return {"renamed": 0, "deleted": 0, "nearDup": 0, "blockedWikidata": 0}
+    manifest = read_json(POI_CURATION_PATH)
+    rename_map: dict[str, str] = manifest.get("rename") or {}
+    deleted_map: dict[str, dict[str, Any]] = manifest.get("deletedUpstream") or {}
+    near_dup_map: dict[str, dict[str, Any]] = manifest.get("nearDuplicates") or {}
+    blocked_wd: dict[str, dict[str, Any]] = manifest.get("blockedWikidata") or {}
+    counts = {"renamed": 0, "deleted": 0, "nearDup": 0, "blockedWikidata": 0}
+    for item in pois:
+        props = item["properties"]
+        fid = str(props.get("id") or "")
+        if fid in rename_map:
+            props["name"] = rename_map[fid]
+            counts["renamed"] += 1
+        if fid in deleted_map:
+            d = deleted_map[fid]
+            props["osmStatus"] = d["osmStatus"]
+            props["reviewReason"] = d["reviewReason"]
+            props["verification"] = "review"
+            counts["deleted"] += 1
+        if fid in near_dup_map:
+            nd = near_dup_map[fid]
+            props["duplicateOf"] = nd["duplicateOf"]
+            props["duplicateDistanceMeters"] = nd["distanceMeters"]
+            if not props.get("reviewReason"):
+                props["reviewReason"] = nd["reviewReason"]
+            props["verification"] = "review"
+            counts["nearDup"] += 1
+        if fid in blocked_wd:
+            bw = blocked_wd[fid]
+            props.pop("wikidata", None)
+            props["wikidataBlocked"] = bw["blockedTag"]
+            props["wikidataBlockedReason"] = bw["reason"]
+            counts["blockedWikidata"] += 1
+    return counts
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     scratch = Path(tempfile.gettempdir())
@@ -337,7 +431,34 @@ def main() -> int:
         type=Path,
     )
     parser.add_argument("--out", default=str(ROOT / "public/hue"))
+    parser.add_argument(
+        "--apply-curation-only",
+        action="store_true",
+        help="Apply data/hue/{company,poi}-curation.json in place to existing GeoJSON files in --out.",
+    )
     args = parser.parse_args()
+
+    out = Path(args.out)
+    if args.apply_curation_only:
+        pois_path = out / "pois.geojson"
+        companies_path = out / "companies.geojson"
+        pois_doc = read_json(pois_path)
+        companies_doc = read_json(companies_path)
+        poi_stats = apply_poi_curation(pois_doc["features"])
+        comp_stats = apply_company_curation(companies_doc["features"])
+        for path, doc in ((pois_path, pois_doc), (companies_path, companies_doc)):
+            path.write_text(
+                json.dumps(doc, ensure_ascii=False, separators=(",", ":")),
+                encoding="utf-8",
+            )
+        sample = sum(1 for item in companies_doc["features"] if item["properties"].get("sample"))
+        verified_n = sum(1 for item in companies_doc["features"] if item["properties"].get("verifiedBusiness") is True)
+        print(
+            f"Curation applied | pois {poi_stats} | companies {comp_stats} "
+            f"(total {len(companies_doc['features'])}, sample {sample}, "
+            f"review {len(companies_doc['features']) - sample}, verified {verified_n})"
+        )
+        return 0
 
     administration = read_json(ROOT / "data/sprint1/administration.json")
     units = {row["code"]: row for row in administration if row.get("parent") == "46"}
@@ -573,6 +694,8 @@ def main() -> int:
             "establishment": True,
         }))
 
+    apply_poi_curation(pois)
+    apply_company_curation(companies)
     print(
         f"Places: {len(places)} candidates, {overlap} possible duplicates, "
         f"{conflicts} category conflicts, {duplicates} near same-name duplicates (<= {int(DEDUP_AUTO_DROP_M)} m), "

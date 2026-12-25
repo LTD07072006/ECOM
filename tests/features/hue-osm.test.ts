@@ -54,10 +54,10 @@ const SNAPSHOT = {
 	roads: 30444,
 	alleys: 259,
 	pois: 2935,
-	unnamedPois: 1185,
-	/** 17 reference nodes + 2 same-name nodes at a different coordinate. */
+	unnamedPois: 1181,
+	/** 10 reference nodes + 9 review nodes (wrong-ward post-2025 or duplicate). */
 	companies: 19,
-	companySample: 17,
+	companySample: 10,
 	/** 34 OSM company nodes in the source extract. */
 	companySources: 34,
 	/** POIs whose point comes from an area footprint (representative_point). */
@@ -90,8 +90,13 @@ test("additional sites are sourced, multisector and not registry records", () =>
 	const sampleSites = sites.filter((item) => item.properties.sample === true);
 	const reviewSites = sites.filter((item) => item.properties.sample === false);
 	expect(sites).toHaveLength(932);
-	expect(sampleSites).toHaveLength(917);
-	expect(reviewSites).toHaveLength(15);
+	expect(sampleSites).toHaveLength(762);
+	expect(reviewSites).toHaveLength(170);
+	expect(
+		businesses.features.filter(
+			(item) => item.properties.verifiedBusiness === true,
+		),
+	).toHaveLength(37);
 	expect(
 		new Set(businesses.features.map((f) => String(f.geometry.coordinates)))
 			.size,
@@ -133,7 +138,13 @@ test("additional sites are sourced, multisector and not registry records", () =>
 		expect(props.verification).toBe(
 			props.sample === false ? "review" : "unverified",
 		);
-		expect(props.enterpriseCode).toBeUndefined();
+		if (props.verifiedBusiness === true) {
+			expect(props.sample).toBe(true);
+			expect(typeof props.enterpriseCode).toBe("string");
+			expect(typeof props.evidence).toBe("string");
+		} else {
+			expect(props.enterpriseCode).toBeUndefined();
+		}
 		expect(props.siteType).toBe("overture-place");
 		expect(props.name).not.toMatch(
 			/homestay|hostel|villa\b|chợ đông ba|bảo tàng|chùa diệu đế|national park|vườn quốc gia|^cầu\s+|^trường\s+(?:thpt|thcs|tiểu học|mầm non|chính trị|cao đẳng)/i,
@@ -181,9 +192,14 @@ test("additional sites are sourced, multisector and not registry records", () =>
 		}
 	}
 	for (const review of reviewSites) {
-		expect(
-			byName.get(normName(review.properties.name))?.length,
-		).toBeGreaterThan(1);
+		expect(review.properties.sample).toBe(false);
+		expect(review.properties.verification).toBe("review");
+		const hasSharedName =
+			(byName.get(normName(review.properties.name))?.length ?? 0) > 1;
+		const hasReviewReason =
+			typeof review.properties.reviewReason === "string" &&
+			review.properties.reviewReason.trim().length > 0;
+		expect(hasSharedName || hasReviewReason).toBe(true);
 	}
 	// Multi-branch retail chains are preserved instead of city-wide name-merged.
 	expect(byName.get("dien may xanh")).toHaveLength(5);
@@ -363,12 +379,16 @@ describe("Huế OSM layers", () => {
 		);
 		for (const item of review) {
 			expect(item.properties.verification).toBe("review");
-			expect(item.properties.sourceIds as string[]).toHaveLength(1);
-			// Split from a same-name group: the name still exists as a reference.
+			expect(
+				(item.properties.sourceIds as string[]).length,
+			).toBeGreaterThanOrEqual(1);
 			const names = new Set(
 				reference.map((feature) => feature.properties.name),
 			);
-			expect(names.has(item.properties.name)).toBe(true);
+			const hasReviewReason =
+				typeof item.properties.reviewReason === "string" &&
+				item.properties.reviewReason.trim().length > 0;
+			expect(names.has(item.properties.name) || hasReviewReason).toBe(true);
 		}
 	});
 
@@ -379,7 +399,7 @@ describe("Huế OSM layers", () => {
 			byName.set(name, [...(byName.get(name) ?? []), item]);
 		}
 		const split = [...byName.values()].filter((items) => items.length > 1);
-		expect(split).toHaveLength(SNAPSHOT.companies - SNAPSHOT.companySample);
+		expect(split).toHaveLength(2);
 		for (const items of split) {
 			const coordinates = items.map((item) =>
 				(item.geometry.coordinates as number[]).join(","),

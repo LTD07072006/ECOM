@@ -353,11 +353,11 @@ describe("P1.3 · independent demand normalization & small-margin guidance", () 
 
 		const [rowA, rowB] = comparison.rows;
 		expect(rowA.v2ScoreRaw).toBeCloseTo(70.07, 1);
-		expect(Number(rowA.normScoreRaw?.toFixed(1))).toBe(66.1);
+		expect(Number(rowA.normScoreRaw?.toFixed(1))).toBe(66.6);
 		expect(rowB.v2ScoreRaw).toBeCloseTo(59.87, 1);
 		expect(Number(rowB.normScoreRaw?.toFixed(1))).toBe(60.4);
 		expect(rowA.pPop).toBeCloseTo(94.74, 1);
-		expect(rowA.pSites).toBeCloseTo(75, 1);
+		expect(rowA.pSites).toBeCloseTo(77.63, 1);
 		expect(rowB.pPop).toBeCloseTo(94.74, 1);
 		expect(rowB.pSites).toBeCloseTo(97.37, 1);
 
@@ -390,8 +390,8 @@ describe("P1.3 · independent demand normalization & small-margin guidance", () 
 				else if (cmp.normLeader === "B") normWinsB++;
 			}
 		}
-		expect(normWinsA).toBe(15);
-		expect(normWinsB).toBe(5);
+		expect(normWinsA).toBe(17);
+		expect(normWinsB).toBe(3);
 	});
 
 	test("reproduces Restaurant 1 km 25/25/50 50/50 (B leads +2.6 vs v2 +0.7)", () => {
@@ -418,7 +418,7 @@ describe("P1.3 · independent demand normalization & small-margin guidance", () 
 		expect(comparison.v2SmallMargin).toBe(true);
 		expect(comparison.normSmallMargin).toBe(false);
 		expect(Number(comparison.v2MarginRaw?.toFixed(1))).toBe(0.7);
-		expect(Number(comparison.normMarginRaw?.toFixed(1))).toBe(2.6);
+		expect(Number(comparison.normMarginRaw?.toFixed(1))).toBe(2.3);
 	});
 
 	test("rejects invalid demand sub-weights without silent renormalization", () => {

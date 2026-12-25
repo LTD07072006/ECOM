@@ -323,7 +323,7 @@ describe("AT-06 spatial indices & parity", () => {
 	test("buildSiteCandidates cache returns mutation-proof clones and isolates fresh collections", () => {
 		const data = realData();
 		const first = buildSiteCandidates(data, "");
-		expect(first.candidates).toHaveLength(1064);
+		expect(first.candidates).toHaveLength(1065);
 
 		// Mutate the returned object aggressively.
 		const originalFirstName = first.candidates[0].name;
@@ -333,7 +333,7 @@ describe("AT-06 spatial indices & parity", () => {
 
 		// Subsequent cache hit must remain pristine.
 		const second = buildSiteCandidates(data, "");
-		expect(second.candidates).toHaveLength(1064);
+		expect(second.candidates).toHaveLength(1065);
 		expect(second.candidates[0].name).toBe(originalFirstName);
 		expect(second.rejected["fake:mutation"]).toBeUndefined();
 
@@ -384,12 +384,12 @@ describe("AT-06 spatial indices & parity", () => {
 			(done, total) => coldProgress.push([done, total]),
 		);
 
-		expect(cold.valid).toBe(1064);
-		expect(cold.scored).toBe(1064);
+		expect(cold.valid).toBe(1065);
+		expect(cold.scored).toBe(1065);
 		expect(cold.sites).toHaveLength(5);
-		expect(coldProgress[0]).toEqual([0, 1064]);
-		expect(coldProgress[1]).toEqual([32, 1064]);
-		expect(coldProgress.at(-1)).toEqual([1064, 1064]);
+		expect(coldProgress[0]).toEqual([0, 1065]);
+		expect(coldProgress[1]).toEqual([32, 1065]);
+		expect(coldProgress.at(-1)).toEqual([1065, 1065]);
 		for (const site of cold.sites) {
 			expect(site.stability).toBeDefined();
 			expect(site.stability?.ranks.length).toBeGreaterThan(0);
@@ -439,8 +439,8 @@ describe("AT-06 spatial indices & parity", () => {
 			}),
 		).rejects.toMatchObject({ name: "AbortError" });
 		expect(abortProgress).toEqual([
-			[0, 1064],
-			[32, 1064],
+			[0, 1065],
+			[32, 1065],
 		]);
 	}, 30_000);
 });

@@ -732,10 +732,9 @@ export function selectObservationMetrics(
 		: null;
 
 	const openPriceRows = priceRows.filter((row) => row.closedShop !== true);
-	const matchingPriceRows = options.productSpec
-		? openPriceRows.filter((row) =>
-				matchesProductSpec(row, options.productSpec!),
-			)
+	const productSpec = options.productSpec;
+	const matchingPriceRows = productSpec
+		? openPriceRows.filter((row) => matchesProductSpec(row, productSpec))
 		: openPriceRows;
 	const latestQuotes = latestShopQuotes(matchingPriceRows);
 	const comparable = new Set(latestQuotes.map(priceGroupKey)).size <= 1;

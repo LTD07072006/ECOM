@@ -82,10 +82,6 @@ body:has(.heritage-map-shell) {
 .site-header--public .site-ai-trigger:hover:not(:disabled) {
 	color: var(--jade);
 }
-.site-header--public .site-nav--bar .site-nav-link[aria-current="page"] {
-	color: var(--jade);
-	border-radius: var(--r-ctl);
-}
 .site-source-indicator {
 	order: 1;
 }
@@ -511,6 +507,10 @@ body:has(main [data-map-engine="openlayers"])
 
 .site-nav--sheet .site-nav-link[aria-current="page"] .site-nav-link-state {
 	color: var(--accent-teal-deep);
+}
+.site-header--public .site-nav--bar .site-nav-link[aria-current="page"] {
+	color: var(--jade);
+	border-radius: var(--r-ctl);
 }
 
 .site-error-page {

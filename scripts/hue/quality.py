@@ -182,7 +182,7 @@ def provenance(data_dir: Path) -> dict[str, Any]:
     found["dates"] = sorted(set(dates), key=dates.index)
     hashes = re.findall(r"`([\w.]+)`\s*`([0-9a-f]{64})`", text)
     found["hashes"] = dict(hashes)
-    found["sources"] = sorted(set(re.findall(r"https://[^\s)\]]+", text)))
+    found["sources"] = sorted(set(re.findall(r"https://[^\s)\]'\"`]+", text)))
     documented: dict[str, int] = {}
     rows: dict[str, dict[str, Any]] = {}
     for line in text.splitlines():

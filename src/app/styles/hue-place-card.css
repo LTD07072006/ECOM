@@ -188,6 +188,27 @@
 	border-radius: 8px;
 }
 
+/* §3.3: the method and warning prose, folded behind one ⓘ line. Nothing is
+   removed — the same sentences are one click away. */
+.hue-about {
+	margin-block-start: 0.5rem;
+}
+
+.hue-about > summary {
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	line-height: 1.5;
+	cursor: pointer;
+}
+
+.hue-about[open] > summary {
+	margin-block-end: 0.25rem;
+}
+
+.hue-about .hue-hint:first-of-type {
+	margin-block-start: 0;
+}
+
 .hue-detail :is(.hue-place-more, .hue-coord-formats) > summary {
 	cursor: pointer;
 	color: var(--accent-primary);
@@ -232,27 +253,6 @@
 	border: 1px solid var(--lane-rule-strong);
 	border-radius: 999px;
 	cursor: pointer;
-}
-
-/* §3.3: the method and warning prose, folded behind one ⓘ line. Nothing is
-   removed — the same sentences are one click away. */
-.hue-about {
-	margin-block-start: 0.5rem;
-}
-
-.hue-about > summary {
-	color: var(--lane-ink-3);
-	font-size: 0.75rem;
-	line-height: 1.5;
-	cursor: pointer;
-}
-
-.hue-about[open] > summary {
-	margin-block-end: 0.25rem;
-}
-
-.hue-about .hue-hint:first-of-type {
-	margin-block-start: 0;
 }
 
 /* A thumb, not a mouse: the phone lifts the card's route and lookup actions to

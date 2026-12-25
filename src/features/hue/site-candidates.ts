@@ -14,10 +14,14 @@
 
 import { normalizeSearch } from "../geography/domain";
 import { VERIFIED_RENTAL_PREMISES } from "./case-study-data";
-import { geometryContains, insideTerritory } from "./competition";
+import {
+	geometryContains,
+	insideTerritory,
+	majorRoadKindSet,
+} from "./competition";
 import type { Data } from "./model";
 import { type Coordinates, coordinatesOf, pointProperties } from "./points";
-import { EQUATOR_M, MERIDIAN_M, roadProperties } from "./roads";
+import { EQUATOR_M, flatLineParts, MERIDIAN_M, roadProperties } from "./roads";
 import { nearestRoadWithin } from "./site-score";
 import { featureProperties } from "./workspace-data";
 
@@ -44,7 +48,23 @@ export type BuildSiteCandidatesOptions = {
 const HEX_DEFAULT_WARD_SPACING_M = 250;
 const HEX_DEFAULT_CITY_SPACING_M = 500;
 const HEX_ROAD_ACCESS_M = 250;
+const HEX_PACK_OFFSET = 33_554_432;
+const HEX_PACK_STRIDE = 67_108_864;
 const VERIFIED_PREMISE_STREET_LABEL = "tâm đoạn đường OSM — chưa có số nhà";
+
+type HexKey = number | string;
+
+function hexCellKey(q: number, r: number): HexKey {
+	if (
+		q >= -HEX_PACK_OFFSET &&
+		q < HEX_PACK_OFFSET &&
+		r >= -HEX_PACK_OFFSET &&
+		r < HEX_PACK_OFFSET
+	) {
+		return (q + HEX_PACK_OFFSET) * HEX_PACK_STRIDE + (r + HEX_PACK_OFFSET);
+	}
+	return `${q},${r}`;
+}
 
 /**
  * POI kinds excluded from Top 5 candidate generation because they represent
@@ -275,6 +295,103 @@ const candidateCache = new WeakMap<
 		WeakMap<GeoJSON.FeatureCollection, Map<string, SiteCandidateSet>>
 	>
 >();
+
+const derivedCandidateCache = new WeakMap<
+	GeoJSON.FeatureCollection,
+	WeakMap<
+		GeoJSON.FeatureCollection,
+		WeakMap<GeoJSON.FeatureCollection, Map<string, SiteCandidateSet>>
+	>
+>();
+
+type HexRoadRecord = {
+	parts: Float64Array[];
+	box: Bbox;
+};
+
+const hexRoadCache = new WeakMap<GeoJSON.FeatureCollection, HexRoadRecord[]>();
+
+function scorableHexRoads(roads: GeoJSON.FeatureCollection): HexRoadRecord[] {
+	const cached = hexRoadCache.get(roads);
+	if (cached) return cached;
+	const records: HexRoadRecord[] = [];
+	for (const feature of roads.features) {
+		const props = roadProperties(feature);
+		if (
+			!majorRoadKindSet.has(props.kind) &&
+			!props.alley &&
+			props.kind !== "residential"
+		) {
+			continue;
+		}
+		const parts = flatLineParts(feature.geometry);
+		let hasSegment = false;
+		let box: Bbox | null = null;
+		for (const part of parts) {
+			if (part.length < 4) continue;
+			hasSegment = true;
+			for (let idx = 0; idx < part.length; idx += 2) {
+				box = extendBbox(box, part[idx], part[idx + 1]);
+			}
+		}
+		if (!hasSegment || !box || !Number.isFinite(box[0])) continue;
+		records.push({ parts, box });
+	}
+	hexRoadCache.set(roads, records);
+	return records;
+}
+
+function fieldworkStopsSignature(
+	stops: readonly FieldStopCandidateInput[] | undefined,
+): string {
+	if (!stops?.length) return "";
+	return stops
+		.map(
+			(s) =>
+				`${s.id}\0${s.name}\0${s.lon}\0${s.lat}\0${s.wardCode ?? ""}\0${s.rentNote ?? ""}`,
+		)
+		.join("\x01");
+}
+
+function readDerivedCache(
+	roadsKey: GeoJSON.FeatureCollection,
+	wardsKey: GeoJSON.FeatureCollection,
+	cityKey: GeoJSON.FeatureCollection,
+	cacheKey: string,
+): SiteCandidateSet | null {
+	const cached = derivedCandidateCache
+		.get(roadsKey)
+		?.get(wardsKey)
+		?.get(cityKey)
+		?.get(cacheKey);
+	return cached ? cloneCandidateSet(cached) : null;
+}
+
+function writeDerivedCache(
+	roadsKey: GeoJSON.FeatureCollection,
+	wardsKey: GeoJSON.FeatureCollection,
+	cityKey: GeoJSON.FeatureCollection,
+	cacheKey: string,
+	result: SiteCandidateSet,
+): SiteCandidateSet {
+	let byWards = derivedCandidateCache.get(roadsKey);
+	if (!byWards) {
+		byWards = new WeakMap();
+		derivedCandidateCache.set(roadsKey, byWards);
+	}
+	let byCity = byWards.get(wardsKey);
+	if (!byCity) {
+		byCity = new WeakMap();
+		byWards.set(wardsKey, byCity);
+	}
+	let byScope = byCity.get(cityKey);
+	if (!byScope) {
+		byScope = new Map();
+		byCity.set(cityKey, byScope);
+	}
+	byScope.set(cacheKey, result);
+	return cloneCandidateSet(result);
+}
 
 function cloneCandidateSet(set: SiteCandidateSet): SiteCandidateSet {
 	return {
@@ -507,6 +624,11 @@ function buildHexGridCandidates(
 		overallBox = extendBbox(overallBox, box[0], box[1]);
 		overallBox = extendBbox(overallBox, box[2], box[3]);
 	}
+	wardsWithBox.sort(
+		(a, b) =>
+			(a.box[2] - a.box[0]) * (a.box[3] - a.box[1]) -
+			(b.box[2] - b.box[0]) * (b.box[3] - b.box[1]),
+	);
 	const scopeBox = scopeWard?.geometry
 		? geometryBbox(scopeWard.geometry)
 		: null;
@@ -529,23 +651,31 @@ function buildHexGridCandidates(
 			]
 		: null;
 
-	// Seed axial hex coordinates directly from road segments so mountain/forest
-	// areas and diagonal-bbox empty corners are skipped without calling nearestRoadWithin
-	// for every empty cell.
+	// Seed axial hex coordinates directly from scorable road segments so mountain/forest
+	// areas, unbuilt ways and empty bbox corners are skipped without unnecessary PIP/road calls.
 	const limitSq = HEX_ROAD_ACCESS_M * HEX_ROAD_ACCESS_M;
-	const exactBoundarySq = (HEX_ROAD_ACCESS_M - 2) * (HEX_ROAD_ACCESS_M - 2);
-	const verified = new Map<number, [number, number]>();
-	const packKey = (q: number, r: number): number =>
-		(q + 32768) * 65536 + (r + 32768);
-	const candidateKeys = new Set<number>();
+	const exactBoundarySq = (HEX_ROAD_ACCESS_M - 3) * (HEX_ROAD_ACCESS_M - 3);
+	const verified = new Map<HexKey, [number, number, number]>();
+	const candidateKeys = new Set<HexKey>();
+	const records = scorableHexRoads(data.roads);
 
-	for (const feature of data.roads.features) {
-		const parts = linePartsOf(feature.geometry);
-		if (!parts.length) continue;
-		for (const part of parts) {
-			for (let i = 1; i < part.length; i += 1) {
-				const [lon1, lat1] = part[i - 1];
-				const [lon2, lat2] = part[i];
+	for (const record of records) {
+		const rBox = record.box;
+		if (
+			expandedScopeBox &&
+			(rBox[2] < expandedScopeBox[0] ||
+				rBox[0] > expandedScopeBox[2] ||
+				rBox[3] < expandedScopeBox[1] ||
+				rBox[1] > expandedScopeBox[3])
+		) {
+			continue;
+		}
+		for (const part of record.parts) {
+			for (let idx = 2; idx < part.length; idx += 2) {
+				const lon1 = part[idx - 2];
+				const lat1 = part[idx - 1];
+				const lon2 = part[idx];
+				const lat2 = part[idx + 1];
 				const segMinLon = lon1 < lon2 ? lon1 : lon2;
 				const segMaxLon = lon1 > lon2 ? lon1 : lon2;
 				const segMinLat = lat1 < lat2 ? lat1 : lat2;
@@ -579,8 +709,9 @@ function buildHexGridCandidates(
 					const qMin = Math.floor(minX / spacingM - offset);
 					const qMax = Math.ceil(maxX / spacingM - offset);
 					for (let q = qMin; q <= qMax; q += 1) {
-						const key = packKey(q, r);
-						if (verified.has(key)) continue;
+						const key = hexCellKey(q, r);
+						const existing = verified.get(key);
+						if (existing && existing[2] <= exactBoundarySq) continue;
 						candidateKeys.add(key);
 						const cx = (q + offset) * spacingM;
 						let t = 0;
@@ -593,8 +724,13 @@ function buildHexGridCandidates(
 						const py = y1 + t * sy;
 						const dx = cx - px;
 						const dy = cy - py;
-						if (dx * dx + dy * dy <= limitSq) {
-							verified.set(key, [q, r]);
+						const dSq = dx * dx + dy * dy;
+						if (dSq <= limitSq) {
+							if (existing) {
+								if (dSq < existing[2]) existing[2] = dSq;
+							} else {
+								verified.set(key, [q, r, dSq]);
+							}
 						}
 					}
 				}
@@ -605,8 +741,7 @@ function buildHexGridCandidates(
 	const examined = candidateKeys.size;
 	const candidates: SiteCandidate[] = [];
 	const seenIds = new Set<string>();
-	for (const [key, [q, r]] of verified.entries()) {
-		void key;
+	for (const [q, r, minDSq] of verified.values()) {
 		const y = r * rowStepY;
 		const x = (q + 0.5 * r) * spacingM;
 		const coords: Coordinates = {
@@ -630,13 +765,11 @@ function buildHexGridCandidates(
 			resolvedWardCode = matched.code;
 			resolvedWardName = matched.name;
 		}
-		if (insideTerritory(data, coords) === false) {
+		if (!wardsWithBox.length && insideTerritory(data, coords) === false) {
 			bump(rejected, "hex:outside-territory");
 			continue;
 		}
-		// Only double-check with nearestRoadWithin if a point is close to the 250 m edge
-		// (we trust the segment projection when safely inside exactBoundarySq).
-		if (exactBoundarySq < limitSq && scopeCode) {
+		if (minDSq > exactBoundarySq) {
 			if (!nearestRoadWithin(data, coords, HEX_ROAD_ACCESS_M)) {
 				bump(rejected, "hex:far-from-road");
 				continue;
@@ -876,15 +1009,49 @@ export function buildSiteCandidates(
 ): SiteCandidateSet {
 	const scopeCode = wardCode.trim();
 	const mode: SiteCandidateMode = options?.mode ?? "poi";
-	if (mode === "hex_grid") {
-		return buildHexGridCandidates(data, scopeCode, options);
-	}
-	if (mode === "verified_premises") {
-		return buildVerifiedPremisesCandidates(data, scopeCode, options);
-	}
-	const poisKey = data.pois ?? MISSING_COLLECTION;
 	const wardsKey = data.wards ?? MISSING_COLLECTION;
 	const cityKey = data.city ?? MISSING_COLLECTION;
+	if (mode === "hex_grid") {
+		const roadsKey = data.roads ?? MISSING_COLLECTION;
+		const spacing =
+			typeof options?.hexSpacingM === "number" &&
+			Number.isFinite(options.hexSpacingM) &&
+			options.hexSpacingM > 0
+				? options.hexSpacingM
+				: scopeCode
+					? HEX_DEFAULT_WARD_SPACING_M
+					: HEX_DEFAULT_CITY_SPACING_M;
+		const hexCacheKey = `hex_grid|${scopeCode}|s=${spacing}|${data.roads?.features.length ?? -1}:${data.wards?.features.length ?? -1}:${data.city?.features.length ?? -1}`;
+		const cached = readDerivedCache(roadsKey, wardsKey, cityKey, hexCacheKey);
+		if (cached) return cached;
+		return writeDerivedCache(
+			roadsKey,
+			wardsKey,
+			cityKey,
+			hexCacheKey,
+			buildHexGridCandidates(data, scopeCode, options),
+		);
+	}
+	if (mode === "verified_premises") {
+		const roadsKey = data.roads ?? MISSING_COLLECTION;
+		const stopsSig = fieldworkStopsSignature(options?.fieldworkStops);
+		const premisesCacheKey = `verified_premises|${scopeCode}|stops=${stopsSig}|${data.roads?.features.length ?? -1}:${data.wards?.features.length ?? -1}:${data.city?.features.length ?? -1}`;
+		const cached = readDerivedCache(
+			roadsKey,
+			wardsKey,
+			cityKey,
+			premisesCacheKey,
+		);
+		if (cached) return cached;
+		return writeDerivedCache(
+			roadsKey,
+			wardsKey,
+			cityKey,
+			premisesCacheKey,
+			buildVerifiedPremisesCandidates(data, scopeCode, options),
+		);
+	}
+	const poisKey = data.pois ?? MISSING_COLLECTION;
 	const cacheKey = `${scopeCode}|${data.pois?.features.length ?? -1}:${data.wards?.features.length ?? -1}:${data.city?.features.length ?? -1}`;
 
 	let byWards = candidateCache.get(poisKey);

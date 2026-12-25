@@ -600,14 +600,14 @@ function circleTotal(center: { lon: number; lat: number }) {
 test("MAP-01 · the two 1 km centres keep their own totals", () => {
 	expect(circleTotal(morin)).toEqual({
 		pois: 784,
-		companies: 126,
-		total: 910,
+		companies: 105,
+		total: 889,
 		roadKm: 75.56,
 	});
 	expect(circleTotal(dongBa)).toEqual({
 		pois: 699,
-		companies: 103,
-		total: 802,
+		companies: 84,
+		total: 783,
 		roadKm: 68.45,
 	});
 });
@@ -635,6 +635,6 @@ test("MAP-01 · sharing the analysis area replays 915 or 805 by its explicit cen
 		).toBeNull();
 		return decoded;
 	};
-	expect(circleTotal(link(morin).surveyCenters[0]).total).toBe(910);
-	expect(circleTotal(link(dongBa).surveyCenters[0]).total).toBe(802);
+	expect(circleTotal(link(morin).surveyCenters[0]).total).toBe(889);
+	expect(circleTotal(link(dongBa).surveyCenters[0]).total).toBe(783);
 });

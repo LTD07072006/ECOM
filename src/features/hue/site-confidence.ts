@@ -21,7 +21,7 @@ export const DEFAULT_COMPETITION_PRIOR = 20;
 export const CONFIDENCE_MEDIUM_MIN_MATCHED = 5;
 export const CONFIDENCE_HIGH_MIN_MATCHED = 10;
 export const CONFIDENCE_MEDIUM_MIN_SAMPLE = 10;
-export const CONFIDENCE_HIGH_MIN_SAMPLE = 10;
+export const CONFIDENCE_HIGH_MIN_SAMPLE = 15;
 
 const MATCHED_SATURATION = 15;
 const SAMPLE_SATURATION = 30;
@@ -90,8 +90,8 @@ const REASON_LABELS: Record<string, Record<Locale, string>> = {
 		en: "Fewer than 10 reference POIs in circle",
 	},
 	"small-poi-reference": {
-		vi: "Ít hơn 10 POI tham chiếu trong vòng",
-		en: "Fewer than 10 reference POIs in circle",
+		vi: "10–14 POI tham chiếu trong vòng (mẫu tham chiếu trung bình; mốc cao ≥ 15)",
+		en: "10–14 reference POIs in circle (medium reference; high ≥ 15)",
 	},
 	"missing-road-evidence": {
 		vi: "Không có dữ liệu đường giao thông trong vòng",
@@ -130,8 +130,8 @@ function nonNegativeInt(value: number | null | undefined): number {
  * Rules:
  * - `low`: `matchedPoiCount === 0`, `matchedPoiCount < 5`, or `sampleSize < 10`
  *   (separated from main Top 5 to avoid OSM blind-spot distortion).
- * - `high`: `matchedPoiCount >= 10` and `sampleSize >= 10`.
- * - `medium`: otherwise (i.e. `5 <= matchedPoiCount < 10` with `sampleSize >= 10`).
+ * - `high`: `matchedPoiCount >= 10` and `sampleSize >= 15`.
+ * - `medium`: otherwise (i.e. `5 <= matchedPoiCount < 10` or `10 <= sampleSize < 15`).
  */
 export function computeSiteConfidence(
 	result: EnrichedSiteResult,

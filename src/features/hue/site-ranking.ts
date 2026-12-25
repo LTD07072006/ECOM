@@ -152,6 +152,8 @@ export type TopOptions = {
 	excludedIds: string[];
 	/** Candidate generation mode; omitted defaults to `"poi"`. */
 	candidateMode?: SiteCandidateMode;
+	/** Optional hex cell spacing (metres) when `candidateMode === "hex_grid"`. */
+	hexSpacingM?: number;
 	/** Optional fieldwork stops merged when `candidateMode === "verified_premises"`. */
 	fieldworkStops?: readonly FieldStopCandidateInput[];
 };
@@ -211,6 +213,20 @@ export function topRunKey(options: TopOptions): string {
 		`excl=${normalizedExcluded(options.excludedIds).join(",")}`,
 		`diverse=${options.diverse ? 1 : 0}:${topMinDistanceM(options.radiusKm, options.diverse)}`,
 	];
+	if (
+		candidateMode === "hex_grid" &&
+		typeof options.hexSpacingM === "number" &&
+		Number.isFinite(options.hexSpacingM) &&
+		options.hexSpacingM > 0
+	) {
+		parts.push(`hex=${options.hexSpacingM}`);
+	}
+	if (candidateMode === "verified_premises" && options.fieldworkStops?.length) {
+		const stopTokens = options.fieldworkStops.map(
+			(s) => `${s.id.trim()}@${s.lon},${s.lat}`,
+		);
+		parts.push(`stops=${stopTokens.join(";")}`);
+	}
 	if (candidateMode !== "poi") parts.push(`cand=${candidateMode}`);
 	return parts.join("|");
 }
@@ -242,7 +258,7 @@ type Scored = {
  * Compare-threshold tie band by stable source id and assigns Compare-style
  * competition ranks.
  */
-function rankEligible(
+export function rankEligible(
 	entries: readonly Scored[],
 ): (Scored & { rank: number })[] {
 	const sorted = [...entries].sort(
@@ -253,7 +269,7 @@ function rankEligible(
 	const ranked: (Scored & { rank: number })[] = [];
 	let group: Scored[] = [];
 	let groupRank = 1;
-	let previousScore: number | null = null;
+	let groupHeadScore: number | null = null;
 	const flush = () => {
 		if (!group.length) return;
 		const ordered = [...group].sort((a, b) =>
@@ -265,14 +281,16 @@ function rankEligible(
 	for (let index = 0; index < sorted.length; index += 1) {
 		const item = sorted[index];
 		if (
-			previousScore !== null &&
-			Math.abs(item.smoothedScore - previousScore) > TOP_TIE_EPSILON
+			groupHeadScore === null ||
+			Math.abs(item.smoothedScore - groupHeadScore) > TOP_TIE_EPSILON
 		) {
-			flush();
-			groupRank = index + 1;
+			if (groupHeadScore !== null) {
+				flush();
+				groupRank = index + 1;
+			}
+			groupHeadScore = item.smoothedScore;
 		}
 		group.push(item);
-		previousScore = item.smoothedScore;
 	}
 	flush();
 	return ranked;
@@ -308,19 +326,20 @@ function selectWithSpacing(
 
 function toTopSites(selected: readonly Scored[]): TopSite[] {
 	const sites: TopSite[] = [];
-	let previousScore: number | null = null;
+	let groupHeadScore: number | null = null;
 	let previousTier: SiteConfidence["tier"] | null = null;
 	let previousRank = 0;
 	selected.forEach((entry, index) => {
-		const rank =
-			previousScore !== null &&
+		const tied =
+			groupHeadScore !== null &&
 			previousTier === entry.confidence.tier &&
-			Math.abs(entry.smoothedScore - previousScore) <= TOP_TIE_EPSILON
-				? previousRank
-				: index + 1;
-		previousScore = entry.smoothedScore;
-		previousTier = entry.confidence.tier;
-		previousRank = rank;
+			Math.abs(entry.smoothedScore - groupHeadScore) <= TOP_TIE_EPSILON;
+		const rank = tied ? previousRank : index + 1;
+		if (!tied) {
+			groupHeadScore = entry.smoothedScore;
+			previousTier = entry.confidence.tier;
+			previousRank = rank;
+		}
 		sites.push({
 			id: entry.candidate.id,
 			source: entry.candidate.source,
@@ -356,6 +375,7 @@ export async function rankTopSites(
 	const candidateSet = buildSiteCandidates(options.data, options.wardCode, {
 		mode: candidateMode,
 		radiusKm: options.radiusKm,
+		hexSpacingM: options.hexSpacingM,
 		fieldworkStops: options.fieldworkStops,
 	});
 	const candidates = candidateSet.candidates;

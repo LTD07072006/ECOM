@@ -129,6 +129,7 @@ export type RentSegmentBenchmark = {
 	readonly unitPriceThousand: string;
 	readonly evidenceBasis: string;
 	readonly p11InputHint: BilingualText;
+	readonly sources?: readonly EvidenceSourceLink[];
 };
 
 export type FloodEventNote = {
@@ -288,8 +289,8 @@ export const CASE_STUDY_CANDIDATES: readonly CaseStudyCandidate[] = [
 		formerWard: "Phú Hội cũ",
 		coords: { lon: 107.5983449, lat: 16.4695754 },
 		role: {
-			vi: "Kiệt cà phê yên tĩnh sát Phố Tây (Mốc B trong demoCenters)",
-			en: "Quiet café alley near the Western Quarter (anchor B in demoCenters)",
+			vi: "Kiệt cà phê yên tĩnh sát Phố Tây (Mốc B trong demoCenters · Mốc lịch sử OSM 03/12/2026; Google Maps ghi nhận đóng cửa vĩnh viễn từ thông báo 06/07/2026)",
+			en: "Quiet café alley near the Western Quarter (anchor B in demoCenters · Historical OSM 2026-12-03 benchmark; Google Maps verified Permanently closed per 2026-07-06 owner notice)",
 		},
 		snapshots: [
 			{
@@ -420,10 +421,13 @@ export const VERIFIED_CAFE_COMPETITORS: readonly VerifiedCafeCompetitor[] = [
 		osmId: "node/9852477504",
 		coords: { lon: 107.5983449, lat: 16.4695754 },
 		osmNote: {
-			vi: "Có OSM (thiếu openingHours)",
-			en: "In OSM (missing openingHours)",
+			vi: "Có OSM (thiếu openingHours); 318/318 quán trên OSM Live vẫn gắn amenity=cafe nên không tự phát hiện quán đóng cửa",
+			en: "In OSM (missing openingHours); all 318 cafes on live OSM still keep amenity=cafe, so OSM diffs alone miss closures",
 		},
-		operatingStatus: { vi: "Đang mở", en: "Open" },
+		operatingStatus: {
+			vi: "Đóng cửa vĩnh viễn trên Google Maps (kiểm tra 25/12/2026; thông báo chủ quán 06/07/2026; quán Cheo thay thế; giữ làm mốc lịch sử OSM 03/12/2026)",
+			en: "Permanently closed on Google Maps (checked 2026-12-25; owner notice 2026-07-06; replaced by Cheo; kept as historical 2026-12-03 OSM benchmark)",
+		},
 		openingHours: "07:00–22:00",
 		segmentKey: "study_local",
 		segmentLabel: {
@@ -447,10 +451,13 @@ export const VERIFIED_CAFE_COMPETITORS: readonly VerifiedCafeCompetitor[] = [
 		osmId: "node/12632081307",
 		coords: { lon: 107.5982113, lat: 16.4695401 },
 		osmNote: {
-			vi: "Có OSM (thiếu openingHours)",
-			en: "In OSM (missing openingHours)",
+			vi: "Có OSM (thiếu openingHours); 318/318 quán trên OSM Live vẫn gắn amenity=cafe nên không tự phát hiện quán đóng cửa",
+			en: "In OSM (missing openingHours); all 318 cafes on live OSM still keep amenity=cafe, so OSM diffs alone miss closures",
 		},
-		operatingStatus: { vi: "Đang mở", en: "Open" },
+		operatingStatus: {
+			vi: "Đóng cửa vĩnh viễn trên Google Maps (kiểm tra 25/12/2026; thông báo chủ quán 06/07/2026; quán Cheo thay thế; giữ làm mốc lịch sử OSM 03/12/2026)",
+			en: "Permanently closed on Google Maps (checked 2026-12-25; owner notice 2026-07-06; replaced by Cheo; kept as historical 2026-12-03 OSM benchmark)",
+		},
 		openingHours: "07:00–22:00",
 		segmentKey: "study_local",
 		segmentLabel: {
@@ -586,10 +593,13 @@ export const VERIFIED_CAFE_COMPETITORS: readonly VerifiedCafeCompetitor[] = [
 		osmId: "node/6200116217",
 		coords: { lon: 107.5947805, lat: 16.468863 },
 		osmNote: {
-			vi: "Có OSM (thiếu openingHours)",
-			en: "In OSM (missing openingHours)",
+			vi: "Có OSM (thiếu openingHours); 318/318 quán trên OSM Live vẫn gắn amenity=cafe nên không tự phát hiện quán đóng cửa",
+			en: "In OSM (missing openingHours); all 318 cafes on live OSM still keep amenity=cafe, so OSM diffs alone miss closures",
 		},
-		operatingStatus: { vi: "Đang mở", en: "Open" },
+		operatingStatus: {
+			vi: "Đóng cửa vĩnh viễn trên Google Maps (kiểm tra 25/12/2026; thông báo chủ quán 06/07/2026; quán Cheo thay thế; giữ làm mốc lịch sử OSM 03/12/2026)",
+			en: "Permanently closed on Google Maps (checked 2026-12-25; owner notice 2026-07-06; replaced by Cheo; kept as historical 2026-12-03 OSM benchmark)",
+		},
 		openingHours: "06:30/07:00–22:00",
 		segmentKey: "specialty_bakery",
 		segmentLabel: {
@@ -622,10 +632,13 @@ export const VERIFIED_CAFE_COMPETITORS: readonly VerifiedCafeCompetitor[] = [
 		osmId: "node/12386701765",
 		coords: { lon: 107.5950694, lat: 16.4716702 },
 		osmNote: {
-			vi: "Có OSM (thiếu openingHours)",
-			en: "In OSM (missing openingHours)",
+			vi: "Có OSM (thiếu openingHours); 318/318 quán trên OSM Live vẫn gắn amenity=cafe nên không tự phát hiện quán đóng cửa",
+			en: "In OSM (missing openingHours); all 318 cafes on live OSM still keep amenity=cafe, so OSM diffs alone miss closures",
 		},
-		operatingStatus: { vi: "Đang mở", en: "Open" },
+		operatingStatus: {
+			vi: "Đóng cửa vĩnh viễn trên Google Maps (kiểm tra 25/12/2026; thông báo chủ quán 06/07/2026; quán Cheo thay thế; giữ làm mốc lịch sử OSM 03/12/2026)",
+			en: "Permanently closed on Google Maps (checked 2026-12-25; owner notice 2026-07-06; replaced by Cheo; kept as historical 2026-12-03 OSM benchmark)",
+		},
 		openingHours: "07:00–22:00 / 23:00",
 		segmentKey: "domestic_chain",
 		segmentLabel: {
@@ -1264,6 +1277,16 @@ export const RENT_SEGMENT_BENCHMARKS: readonly RentSegmentBenchmark[] = [
 			vi: "8–12 tr/tháng (tiết kiệm định phí)",
 			en: "8–12M VND/month (lean fixed cost)",
 		},
+		sources: [
+			{
+				label: "TC-02 · Alonhadat (#dp8680) / TimBDS (#1073557)",
+				url: "https://timbdsvn.com/properties/1073557",
+			},
+			{
+				label: "Alonhadat (Nguyễn Công Trứ #dp8680)",
+				url: "https://alonhadat.com.vn/nha-dat/cho-thue/nha-dat/duong-nguyen-cong-tru-thanh-pho-hue-dp8680.html",
+			},
+		],
 	},
 	{
 		key: "secondary_street",
@@ -1281,6 +1304,12 @@ export const RENT_SEGMENT_BENCHMARKS: readonly RentSegmentBenchmark[] = [
 			vi: "15–22 tr/tháng (cân bằng lưu lượng & chi phí)",
 			en: "15–22M VND/month (balanced traffic & cost)",
 		},
+		sources: [
+			{
+				label: "TC-01 · Alonhadat (Mặt bằng Nguyễn Công Trứ #dp8680)",
+				url: "https://alonhadat.com.vn/nha-dat/cho-thue/mat-bang/duong-nguyen-cong-tru-thanh-pho-hue-dp8680.html",
+			},
+		],
 	},
 	{
 		key: "primary_arterial",
@@ -1415,7 +1444,20 @@ export const FLOOD_RISK_NOTES = {
 				vi: "Đo cao độ từng kiệt cụ thể (vd Kiệt 64 quanh Mọt) và miệng cống thoát nước.",
 				en: "Inspect exact alley elevation (e.g., Alley 64 near Mọt) and storm drains.",
 			},
-			sources: [],
+			sources: [
+				{
+					label: "Tuổi Trẻ (lũ TP. Huế 10/2025)",
+					url: "https://tuoitre.vn/hue-mua-to-kinh-khung-co-noi-hon-1-300mm-nhieu-duong-trung-tam-ngap-nang-20251027122850971.htm",
+				},
+				{
+					label: "Báo Văn Hóa (32/40 phường, xã ngập)",
+					url: "https://baovanhoa.vn/mua-lu-lich-su-o-hue-32-phuong-xa-chim-trong-nuoc-177444.html",
+				},
+				{
+					label: "VietnamPlus (lũ lịch sử 10–11/2025)",
+					url: "https://www.vietnamplus.vn/hue-lu-song-huong-len-lai-canh-bao-ngap-lut-keo-dai-o-ha-luu-cac-song-post1073568.vnp",
+				},
+			],
 		},
 		{
 			street: "Nguyễn Huệ",
@@ -1623,13 +1665,13 @@ export const REMOTE_GROUND_TRUTH_SAMPLES: readonly RemoteGroundTruthSample[] = [
 			en: "Trio: 0.5 km #2 (59.87) · 1.0 km #1 (63.16)",
 		},
 		digitalTraceSummary: {
-			vi: "Đang mở (07:00–22:00), Google Rating 4,5/5 (trích qua Queolua); kiệt sâu yên tĩnh, ô tô không vào được.",
-			en: "Open (07:00–22:00), Google 4.5/5 (via Queolua); quiet deep alley, no car access.",
+			vi: "Google Maps đóng cửa vĩnh viễn (kiểm tra 25/12/2026; thông báo chủ quán 06/07/2026, quán Cheo thay thế; giữ làm mốc lịch sử OSM 03/12/2026 với 07:00–22:00 & 4,5/5 cũ); kiệt sâu yên tĩnh, ô tô không vào được.",
+			en: "Google Maps Permanently closed (verified 2026-12-25; owner notice 2026-07-06, replaced by Cheo; kept as historical 2026-12-03 OSM benchmark with prior 07:00–22:00 & 4.5/5 trace); quiet deep alley, no car access.",
 		},
 		verdict: "Khớp",
 		verdictNote: {
-			vi: "Lưu ý điểm trừ đỗ ô tô mà biến access chưa đo.",
-			en: "Note car-parking limit not captured by access proxy.",
+			vi: "Khớp tọa độ & OSM snapshot 03/12/2026, nhưng thực địa đã đổi chủ/đóng cửa vĩnh viễn (chỉ dùng làm mốc lịch sử) và thiếu chỗ đỗ ô tô.",
+			en: "Matches OSM 2026-12-03 snapshot geometry, but ground truth shows permanent closure / replacement (historical benchmark only) plus no car parking.",
 		},
 		sources: [
 			{ label: "Huenime", url: "https://hueni.me/details/mot" },
@@ -1788,7 +1830,8 @@ export const VERIFIED_OSM_MISSING_CAFES: readonly MissingOsmCafeSeed[] = [
 		address: "50A Hùng Vương",
 		lon: 107.5942459,
 		lat: 16.4628089,
-		anchorNote: "way/749331141 (Vincom Plaza Huế)",
+		anchorNote:
+			"Tọa độ neo ước lượng theo công trình OSM way/749331141 (Vincom Plaza Huế)",
 	},
 	{
 		id: "sim/highlands-vtv-02-ly-thuong-kiet",
@@ -1796,7 +1839,7 @@ export const VERIFIED_OSM_MISSING_CAFES: readonly MissingOsmCafeSeed[] = [
 		address: "02 Lý Thường Kiệt",
 		lon: 107.5908844,
 		lat: 16.4635796,
-		anchorNote: "way/39421529 north end",
+		anchorNote: "Tọa độ neo ước lượng tại đầu bắc đoạn đường OSM way/39421529",
 	},
 	{
 		id: "sim/july-coffee-109-nguyen-hue",
@@ -1804,7 +1847,8 @@ export const VERIFIED_OSM_MISSING_CAFES: readonly MissingOsmCafeSeed[] = [
 		address: "109 Nguyễn Huệ",
 		lon: 107.5909898,
 		lat: 16.4581855,
-		anchorNote: "adjacent node/6448927585 (100 Nguyễn Huệ)",
+		anchorNote:
+			"Tọa độ neo ước lượng kế cận điểm OSM node/6448927585 (100 Nguyễn Huệ)",
 	},
 ];
 

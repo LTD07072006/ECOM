@@ -325,7 +325,7 @@ describe("P0.1 StudyAI / HueAiDrawer pre-ask scope and honest wording", () => {
 		const replyVi = composeStudyReply(evidence, "vi", "no-consent");
 		expect(replyVi).not.toContain("dòng công ty đã duyệt");
 		expect(replyVi).toContain(
-			"130.247 người · 488 POI, trong đó 275 có tên · 149 cơ sở thuộc mẫu",
+			"130.247 người · 488 POI, trong đó 276 có tên · 121 cơ sở thuộc mẫu",
 		);
 		expect(evidence.limits.join(" ")).not.toContain("dòng công ty đã duyệt");
 		expect(evidence.limits.join(" ")).toContain(
@@ -348,8 +348,8 @@ describe("P0.1 StudyAI / HueAiDrawer pre-ask scope and honest wording", () => {
 		expect(replyEn).toContain("sample establishments (unverified)");
 		expect(replyEn).toContain("130,247");
 		expect(replyEn).toContain("488");
-		expect(replyEn).toContain("275");
-		expect(replyEn).toContain("149");
+		expect(replyEn).toContain("276");
+		expect(replyEn).toContain("121");
 
 		expect(sharedDefinitions.vi.sample).not.toContain("đã duyệt");
 		expect(sharedDefinitions.vi.sample).toContain("chưa xác minh");

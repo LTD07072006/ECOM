@@ -112,8 +112,8 @@ function flatPositions(value: unknown): Float64Array {
 		if (
 			Array.isArray(entry) &&
 			entry.length >= 2 &&
-			typeof entry[0] === "number" &&
-			typeof entry[1] === "number"
+			Number.isFinite(entry[0]) &&
+			Number.isFinite(entry[1])
 		) {
 			count += 1;
 		}
@@ -125,8 +125,8 @@ function flatPositions(value: unknown): Float64Array {
 		if (
 			Array.isArray(entry) &&
 			entry.length >= 2 &&
-			typeof entry[0] === "number" &&
-			typeof entry[1] === "number"
+			Number.isFinite(entry[0]) &&
+			Number.isFinite(entry[1])
 		) {
 			out[offset] = entry[0];
 			out[offset + 1] = entry[1];
@@ -136,7 +136,7 @@ function flatPositions(value: unknown): Float64Array {
 	return out;
 }
 
-function flatLineParts(
+export function flatLineParts(
 	geometry: GeoJSON.Geometry | null | undefined,
 ): Float64Array[] {
 	if (!geometry) return [];

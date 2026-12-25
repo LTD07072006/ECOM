@@ -220,16 +220,18 @@ export function classifySampleTier(
 	return "field_target";
 }
 
+const DEFAULT_TRADEOFF_PRESET: TradeoffPreset = {
+	industry: "cafe",
+	nearPriceVnd: 35_000,
+	walkPriceVnd: 25_000,
+	nearMinutes: 3,
+	walkMinutes: 10,
+	unitVi: "ly",
+	unitEn: "cup",
+};
+
 const TRADEOFF_PRESETS: Record<string, TradeoffPreset> = {
-	cafe: {
-		industry: "cafe",
-		nearPriceVnd: 35_000,
-		walkPriceVnd: 25_000,
-		nearMinutes: 3,
-		walkMinutes: 10,
-		unitVi: "ly",
-		unitEn: "cup",
-	},
+	cafe: DEFAULT_TRADEOFF_PRESET,
 	restaurant: {
 		industry: "restaurant",
 		nearPriceVnd: 90_000,
@@ -270,7 +272,7 @@ const TRADEOFF_PRESETS: Record<string, TradeoffPreset> = {
 
 export function getTradeoffPreset(industry?: string): TradeoffPreset {
 	const key = industry?.trim().toLowerCase() ?? "cafe";
-	return TRADEOFF_PRESETS[key] ?? TRADEOFF_PRESETS.cafe!;
+	return TRADEOFF_PRESETS[key] ?? DEFAULT_TRADEOFF_PRESET;
 }
 
 export function formatTradeoffChoiceLabel(
@@ -596,11 +598,13 @@ function findCrossingPrice(
 ): number | null {
 	if (points.length === 0) return null;
 	for (let i = 0; i < points.length; i += 1) {
-		const cur = points[i]!;
+		const cur = points[i];
+		if (!cur) continue;
 		const diffCur = getDecreasing(cur) - getIncreasing(cur);
 		if (diffCur === 0) return cur.priceVnd;
 		if (i > 0 && diffCur < 0) {
-			const prev = points[i - 1]!;
+			const prev = points[i - 1];
+			if (!prev) continue;
 			const diffPrev = getDecreasing(prev) - getIncreasing(prev);
 			if (diffPrev >= 0) {
 				const denom = diffPrev - diffCur;

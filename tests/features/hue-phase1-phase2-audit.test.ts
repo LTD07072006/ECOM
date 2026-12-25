@@ -360,7 +360,10 @@ describe("D05: POI denominator separation, dedupe, outside-map exclusion, zero v
 		const sizeM = groups.find((g) => g.servingSize === "M");
 		expect(sizeM?.observationCount).toBe(2);
 
-		const sameShopGroups = summarizePriceObservations([quotes[0]!, quotes[1]!]);
+		const q0 = quotes[0];
+		const q1 = quotes[1];
+		if (!q0 || !q1) throw new Error("expected two quotes");
+		const sameShopGroups = summarizePriceObservations([q0, q1]);
 		expect(sameShopGroups.reduce((acc, g) => acc + g.observationCount, 0)).toBe(
 			2,
 		);

@@ -98,7 +98,7 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 	).toHaveText(["310", "728"]);
 	await expect(table).toContainText("488");
 	await expect(table).toContainText("977");
-	await expect(page.locator(".hue-market")).toContainText("Đang vẽ 1.750 điểm");
+	await expect(page.locator(".hue-market")).toContainText("Đang vẽ 1.754 điểm");
 	const fold = page.locator("[aria-labelledby=hue-road-fold-heading]");
 	await expect(fold.locator("input[type=search]")).toHaveCount(0);
 	await fold.locator("summary").click();
@@ -112,7 +112,7 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 	await expect(page.locator(".hue-score-gate")).toHaveCount(0);
 	await page.locator(".hue-compare-chips .hue-compare-locate").first().click();
 	await expect(stats).toContainText("130.247");
-	await expect(stats).toContainText("152");
+	await expect(stats).toContainText("121");
 	await expect(page.locator(".hue-focus")).toBeInViewport();
 	await page.locator(".hue-stats-reset").click();
 	await expect(stats).toContainText("1.432.986");
@@ -235,7 +235,7 @@ test("MAP-01: place links do not inherit the analysis and clean tabs replay 915 
 				.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
 			await fresh.goto(link);
 			await expect(fresh.locator(".hue-detail")).toContainText(
-				count === 915 ? "Hotel Saigon Morin" : "Chợ Đông Ba",
+				count === 889 ? "Hotel Saigon Morin" : "Chợ Đông Ba",
 			);
 			if (count)
 				await expect(
@@ -250,8 +250,8 @@ test("MAP-01: place links do not inherit the analysis and clean tabs replay 915 
 		}
 	};
 	await replay(page.url());
-	for (const count of [915, 805]) {
-		if (count === 915) {
+	for (const count of [889, 783]) {
+		if (count === 889) {
 			await page.goto(base + "/hue?sel=pois:way%2F239566031");
 		} else {
 			await page.goto(base + "/hue?sel=pois:way%2F161714451");
@@ -870,7 +870,7 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 	await search.press("ArrowDown");
 	await search.press("Enter");
 	await expect(page.locator(".hue-detail")).toContainText("người");
-	await expect(page.locator(".hue-detail")).toContainText("152");
+	await expect(page.locator(".hue-detail")).toContainText("121");
 	await expect(page.locator(".hue-detail-bar button")).toBeFocused({
 		timeout: 2500,
 	});
@@ -900,7 +900,7 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 		.first()
 		.click();
 	await expect(page.locator(".hue-map .hue-point-name")).toHaveText(
-		"Công Ty TNHH Mỹ Hoàng · 16.471517, 107.601205",
+		"Công Ty TNHH Mỹ Hoàng · 16.4779662, 107.5955293",
 	);
 	await expect(page.locator(".hue-detail")).toContainText("WGS84");
 	await page
@@ -912,7 +912,7 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 		.click();
 	await expect
 		.poll(() => page.evaluate(() => navigator.clipboard.readText()))
-		.toBe("16.471517, 107.601205");
+		.toBe("16.4779662, 107.5955293");
 	await expect(
 		page.locator('.hue-detail a[href*="openstreetmap.org/node/"]').first(),
 	).toHaveAttribute("href", /openstreetmap.org\/node\/\d+/);

@@ -50,6 +50,10 @@
 	color: var(--ink);
 	margin: 0;
 }
+.study-heading a {
+	font-weight: 600;
+	font-size: 0.9rem;
+}
 .study-heading .study-actions {
 	gap: 0.5rem;
 }
@@ -69,10 +73,6 @@
 	background: var(--jade);
 	color: var(--surface);
 	border-color: var(--jade);
-}
-.study-heading a {
-	font-weight: 600;
-	font-size: 0.9rem;
 }
 .study-grid {
 	display: grid;

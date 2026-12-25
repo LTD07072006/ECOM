@@ -209,7 +209,7 @@ export type PoiStructure = {
 
 /**
  * The whole published POI layer by group, with the named share of each group so
- * the deck can say 2,935 rows of which 1,750 are named. Groups are never
+ * the deck can say 2,935 rows of which 1,754 are named. Groups are never
  * dropped: a group with no point is a measured zero and stays in the chart.
  */
 const deckGroups = new Set([

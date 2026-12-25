@@ -58,7 +58,7 @@ test("market switches narrow the shared workspace without filtering business sit
 		hiddenCategories: ["cafe", "hotel"],
 	});
 	expect(data.pois?.features).toHaveLength(2935 - 318 - 151);
-	expect(data.companies?.features).toHaveLength(934);
+	expect(data.companies?.features).toHaveLength(772);
 	expect(data.pois?.features.some((f) => f.properties?.kind === "cafe")).toBe(
 		false,
 	);
@@ -231,8 +231,8 @@ describe("map category legend", () => {
 		expect(html).toContain("407");
 		expect(html).toContain("151");
 		expect(html).toContain("262");
-		expect(html).toContain("Điểm công ty OSM (17)");
-		expect(html).toContain("Cơ sở Overture (917)");
+		expect(html).toContain("Điểm công ty OSM (10)");
+		expect(html).toContain("Cơ sở Overture (762)");
 	});
 
 	test("the legend includes review rings only when those features are displayed", () => {
@@ -342,8 +342,8 @@ describe("the four matrix metrics", () => {
 			(matrixRows(published, "poi") ?? []).filter(
 				(feature) => pointProperties(feature).name !== "",
 			),
-		).toHaveLength(1750);
-		expect(matrixRows(published, "sample")).toHaveLength(934);
+		).toHaveLength(1754);
+		expect(matrixRows(published, "sample")).toHaveLength(772);
 		expect(boundaries.features).toHaveLength(40);
 		expect(streets.features).toHaveLength(30444);
 		const sites = matrixRows(published, "sample") ?? [];
@@ -351,16 +351,16 @@ describe("the four matrix metrics", () => {
 			sites.filter(
 				(feature) => feature.properties?.siteType === "overture-place",
 			),
-		).toHaveLength(917);
+		).toHaveLength(762);
 		expect(
 			sites.filter((feature) => feature.properties?.siteType === "osm-company"),
-		).toHaveLength(17);
-		// 951 rows minus the 17 rows flagged for review (2 OSM, 15 Overture).
+		).toHaveLength(10);
+		// 951 rows minus the 179 rows flagged for review (9 OSM, 170 Overture).
 		expect(
 			published.companies?.features.filter(
 				(feature) => pointProperties(feature).sample === false,
 			),
-		).toHaveLength(17);
+		).toHaveLength(179);
 	});
 
 	test("a review row is never a business site and no row is a legal entity", () => {
@@ -374,19 +374,19 @@ describe("the four matrix metrics", () => {
 		expect(sharedDefinitions.en.legalEntity).toContain("legal entity");
 	});
 
-	test("Thuận Hóa: 977 POI rows, 636 named, 225 sample sites", () => {
+	test("Thuận Hóa: 977 POI rows, 638 named, 188 sample sites", () => {
 		const rows = inWard(published, "19789");
 		expect(rows).toHaveLength(977);
 		expect(
 			rows.filter((feature) => pointProperties(feature).name !== ""),
-		).toHaveLength(636);
+		).toHaveLength(638);
 		expect(
 			(published.companies?.features ?? []).filter(
 				(feature) =>
 					pointProperties(feature).ward === "19789" &&
 					pointProperties(feature).sample !== false,
 			),
-		).toHaveLength(225);
+		).toHaveLength(188);
 	});
 });
 

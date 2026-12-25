@@ -580,7 +580,7 @@ test("Each one-tap chip narrows the drawn points to its own set", async ({
 	await page.locator("#hue-mode").selectOption("heat");
 	await page.locator(".hue-rail-fold").click();
 	const drawn = page.locator(".hue-market-panel [role=status]").first();
-	await expect(drawn).toContainText("Đang vẽ 1.750 điểm");
+	await expect(drawn).toContainText("Đang vẽ 1.754 điểm");
 
 	const expected = new Map([
 		["cafe", { label: "Cà phê", count: 235 }],
@@ -610,7 +610,7 @@ test("Each one-tap chip narrows the drawn points to its own set", async ({
 	}
 
 	// Đi tích reads the catalogue, so the canvas draws only the published POIs in
-	// it: a real subset, and never the whole 1.750.
+	// it: a real subset, and never the whole 1.754.
 	const sights = page.locator('.hue-search-chips button[data-chip="sights"]');
 	await sights.click();
 	await expect(sights).toHaveAttribute("aria-pressed", "true");
@@ -635,7 +635,7 @@ test("Each one-tap chip narrows the drawn points to its own set", async ({
 	);
 	await companies.click();
 	await expect(companies).toHaveAttribute("aria-pressed", "true");
-	await expect(companies).toContainText("(934)");
+	await expect(companies).toContainText("(772)");
 	await expect(drawn).not.toContainText("Đang vẽ");
 	await expect(
 		page.locator('.hue-search-chips button[data-chip][aria-pressed="true"]'),

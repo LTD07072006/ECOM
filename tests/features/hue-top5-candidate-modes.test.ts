@@ -67,7 +67,7 @@ describe("hue top5 candidate modes", () => {
 
 		expect(SITE_CANDIDATE_RULES).toBe("hue-site-candidates.v2");
 		expect(implicit.examined).toBe(2935);
-		expect(implicit.candidates.length).toBe(1064);
+		expect(implicit.candidates.length).toBe(1065);
 		expect(explicit).toEqual(implicit);
 		expect(implicit.candidates.every((c) => c.source === "osm")).toBe(true);
 
@@ -217,5 +217,30 @@ describe("hue top5 candidate modes", () => {
 		expect(run.candidateMode).toBe("verified_premises");
 		expect(run.key.endsWith("|cand=verified_premises")).toBe(true);
 		expect(run.valid).toBe(VERIFIED_RENTAL_PREMISES.length + 1);
+
+		expect(
+			topRunKey(
+				baseOptions(data, { candidateMode: "hex_grid", hexSpacingM: 250 }),
+			),
+		).not.toBe(
+			topRunKey(
+				baseOptions(data, { candidateMode: "hex_grid", hexSpacingM: 500 }),
+			),
+		);
+		expect(
+			topRunKey(
+				baseOptions(data, {
+					candidateMode: "verified_premises",
+					fieldworkStops: [{ id: "s1", name: "A", lon: 107.59, lat: 16.46 }],
+				}),
+			),
+		).not.toBe(
+			topRunKey(
+				baseOptions(data, {
+					candidateMode: "verified_premises",
+					fieldworkStops: [{ id: "s1", name: "A", lon: 107.595, lat: 16.46 }],
+				}),
+			),
+		);
 	});
 });

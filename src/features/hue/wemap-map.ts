@@ -2417,7 +2417,8 @@ export function applyHueDisplayPolicy(
 
 		// Ward & city boundaries (§2.3)
 		const subtleWardOutline =
-			policy.purpose === "explore" || policy.purpose === "original";
+			(policy.purpose === "explore" || policy.purpose === "original") &&
+			mode !== "dark";
 		setPaint("hue-wards-line", "line-color", wemapWardLineColor(mode));
 		setPaint("hue-wards-line", "line-opacity", subtleWardOutline ? 0.45 : 0.8);
 		setPaint(
@@ -4149,7 +4150,7 @@ export async function createWemapRenderer(
 	 * a faint wash, the bright one keeps the population bands as the page set them.
 	 */
 	const applyWardPaint = () => {
-		if (!currentDisplayPolicy) {
+		if (!currentDisplayPolicy?.policyActive) {
 			map.setPaintProperty(
 				"hue-wards-fill",
 				"fill-opacity",
@@ -4167,6 +4168,18 @@ export async function createWemapRenderer(
 			"line-width",
 			wemapWardLineWidth(basemapMode) as never,
 		);
+		if (basemapMode === "dark") {
+			map.setPaintProperty("hue-wards-line", "line-opacity", 0.8 as never);
+		} else if (currentDisplayPolicy) {
+			const subtle =
+				currentDisplayPolicy.purpose === "explore" ||
+				currentDisplayPolicy.purpose === "original";
+			map.setPaintProperty(
+				"hue-wards-line",
+				"line-opacity",
+				(subtle ? 0.45 : 0.8) as never,
+			);
+		}
 		// QA-03.2: the city outline and the thoroughfares keep an overview tone too,
 		// so a citywide dark map still says where the province and its roads run.
 		map.setPaintProperty(

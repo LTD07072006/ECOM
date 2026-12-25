@@ -99,8 +99,20 @@ describe("Hue case study structured evidence data (P1-01 & P1-02)", () => {
 			expect(premise.rentMillionVndPerMonth).toBeGreaterThan(0);
 		}
 		expect(RENT_SEGMENT_BENCHMARKS).toHaveLength(3);
+		expect(RENT_SEGMENT_BENCHMARKS[0].sources?.length).toBeGreaterThanOrEqual(
+			2,
+		);
+		expect(RENT_SEGMENT_BENCHMARKS[1].sources?.length).toBeGreaterThanOrEqual(
+			1,
+		);
 		expect(FLOOD_RISK_NOTES.events[0].period).toBe("10/2025");
 		expect(FLOOD_RISK_NOTES.events[0].peakMeters).toBe(5.05);
+		expect(FLOOD_RISK_NOTES.streets[3].sources.length).toBeGreaterThanOrEqual(
+			2,
+		);
+		expect(VERIFIED_CAFE_COMPETITORS[0].operatingStatus.en).toContain(
+			"Permanently closed",
+		);
 		expect(LANDLORD_CHECKLIST).toHaveLength(5);
 	});
 

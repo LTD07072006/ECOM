@@ -779,8 +779,8 @@ export function Atlas({
 					: atlasNumber(sampleBusinesses, 0, locale),
 			detail:
 				locale === "vi"
-					? `${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.samplePointsTotal, 0, locale)} / ~${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesApprox, 0, locale)} DN · ${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.taxManagedUnits, 0, locale)} đơn vị thuế · Lớp 191 chưa cấp phép`
-					: `${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.samplePointsTotal, 0, locale)} / ~${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesApprox, 0, locale)} enterprises · ${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.taxManagedUnits, 0, locale)} tax units · Layer 191 unlicensed`,
+					? `${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.samplePointsTotal, 0, locale)} / ~${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesApprox, 0, locale)} DN (${HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesYear}) · ${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.verifiedBusinessCount, 0, locale)} xác minh VietQR · ${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.individualEstablishments2021, 0, locale)} cơ sở cá thể (TĐTKT 2021) · >${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.taxManagedHouseholdsMin, 0, locale)} HKD thuế · Lớp 191 chưa cấp phép`
+					: `${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.samplePointsTotal, 0, locale)} / ~${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesApprox, 0, locale)} enterprises (${HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesYear}) · ${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.verifiedBusinessCount, 0, locale)} VietQR-verified · ${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.individualEstablishments2021, 0, locale)} census individual sites · >${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.taxManagedHouseholdsMin, 0, locale)} tax households · Layer 191 unlicensed`,
 		},
 	];
 	const shortlistRows = shortlist.map((entry) => ({
@@ -1869,6 +1869,19 @@ export function Atlas({
 								</dd>
 							</div>
 						</dl>
+						<p className="hue-hint">
+							{HUE_TOURISM_SEASONALITY.sources.map((src, idx) => (
+								<span key={src.url}>
+									{idx > 0 ? " · " : ""}
+									<a href={src.url} rel="noreferrer" target="_blank">
+										{src.label}
+									</a>
+								</span>
+							))}
+						</p>
+						<p className="hue-hint">
+							{HUE_ENTERPRISE_DENOMINATORS.boundaryAreaDriftCaveat.note[locale]}
+						</p>
 					</section>
 				</div>
 			</section>

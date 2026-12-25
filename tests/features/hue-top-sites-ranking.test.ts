@@ -12,6 +12,7 @@ import type { Data } from "../../src/features/hue/model";
 import { distanceKm } from "../../src/features/hue/points";
 import { SITE_REFERENCE_VERSION } from "../../src/features/hue/site-index";
 import {
+	rankEligible,
 	rankTopSites,
 	topSiteCoverage,
 	topSiteSensitivity,
@@ -372,8 +373,8 @@ describe("hue top sites ranking", () => {
 		expect(cold.radiusKm).toBe(0.5);
 		expect(cold.weights).toEqual(weights);
 		expect(cold.wardCode).toBe("");
-		expect(cold.valid).toBe(1064);
-		expect(cold.scored).toBe(1064);
+		expect(cold.valid).toBe(1065);
+		expect(cold.scored).toBe(1065);
 		expect(cold.eligible).toBeGreaterThan(0);
 		expect([
 			cold.examined,
@@ -383,7 +384,7 @@ describe("hue top sites ranking", () => {
 			cold.valid,
 			cold.eligible,
 			cold.skipped,
-		]).toEqual([2935, 1185, 684, 2, 1064, 1063, 5]);
+		]).toEqual([2935, 1181, 687, 2, 1065, 1064, 5]);
 		const matrix = topSiteSensitivity(options, cold.sites);
 		expect(matrix).toHaveLength(5);
 		for (const row of matrix) {
@@ -411,8 +412,8 @@ describe("hue top sites ranking", () => {
 		expect(new Set(cold.sites.map((site) => site.id)).size).toBe(
 			cold.sites.length,
 		);
-		expect(cold.rejected["candidate:unnamed"]).toBe(1185);
-		expect(cold.rejected["candidate:non-commercial"]).toBe(684);
+		expect(cold.rejected["candidate:unnamed"]).toBe(1181);
+		expect(cold.rejected["candidate:non-commercial"]).toBe(687);
 		expect(cold.rejected["candidate:duplicate-coordinate"]).toBe(2);
 
 		expect(warm.sites.map((site) => site.id)).toEqual(
@@ -885,5 +886,39 @@ describe("hue top sites ranking", () => {
 		expect(empty.scored).toBe(0);
 		expect(empty.eligible).toBe(0);
 		expect(empty.sites).toEqual([]);
+	});
+
+	test("rankEligible does not chain tie bands across scores more than TOP_TIE_EPSILON from group head", () => {
+		const makeEntry = (id: string, smoothedScore: number) => ({
+			candidate: {
+				id,
+				source: "osm",
+				name: id,
+				lon: 107.59,
+				lat: 16.46,
+				wardCode: "19789",
+				wardName: "Phường Thuận Hóa",
+			},
+			result: {} as never,
+			rawScore: smoothedScore,
+			smoothedScore,
+			confidence: {
+				score: 90,
+				tier: "high" as const,
+				reasons: ["adequate-sample"],
+				recordedSameIndustry: 15,
+				referencePoiCount: 30,
+			},
+		});
+		const ranked = rankEligible([
+			makeEntry("a", 80.0000016),
+			makeEntry("b", 80.0000008),
+			makeEntry("c", 80.0),
+		]);
+		expect(ranked.map((r) => [r.candidate.id, r.rank])).toEqual([
+			["a", 1],
+			["b", 1],
+			["c", 3],
+		]);
 	});
 });

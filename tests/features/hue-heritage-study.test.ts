@@ -225,15 +225,15 @@ describe("heritage denominators keep both samples", () => {
 	test("the published POI file keeps the analysis count and the named count apart", () => {
 		const figures = heritageDenominators(published);
 		expect(figures.pois).toBe(2935);
-		expect(figures.namedPois).toBe(1750);
+		expect(figures.namedPois).toBe(1754);
 		expect(figures.namedPois).toBeLessThan(figures.pois ?? 0);
 	});
 
 	test("company rows report the sample and the review flag without summing POIs", () => {
 		const figures = heritageDenominators(published);
 		expect(figures.companies).toBe(951);
-		expect(figures.sampleCompanies).toBe(934);
-		expect(figures.reviewCompanies).toBe(17);
+		expect(figures.sampleCompanies).toBe(772);
+		expect(figures.reviewCompanies).toBe(179);
 		expect(figures.pois).not.toBe(
 			(figures.pois ?? 0) + (figures.companies ?? 0),
 		);

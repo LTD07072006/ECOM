@@ -118,11 +118,11 @@
 /* Tablet / touch width where .hue-readout buttons use 44 px minimum height. */
 @media (min-width: 40.0625rem) and (max-width: 63.999rem) {
 	.hue-stage:has(.hue-map-attribution) {
-		--hue-route-bottom: 6.35rem;
+		--hue-route-bottom: calc(6.35rem + var(--hue-nav-space, 0px));
 	}
 
 	.hue-stage .hue-map .hue-map-attribution {
-		inset-block-end: 4.35rem;
+		inset-block-end: calc(4.35rem + var(--hue-nav-space, 0px));
 		inset-inline-end: 0.5rem;
 	}
 }
