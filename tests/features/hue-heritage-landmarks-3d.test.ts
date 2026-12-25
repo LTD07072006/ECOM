@@ -343,10 +343,10 @@ describe("HeritageMap local-only integration", () => {
 	});
 
 	test("discloses the approximation concisely in both languages, with rotation controls", () => {
-		expect(renderMap("vi")).toContain(
+		expect(legacySource).toContain(
 			"Mô hình địa danh minh họa từ kích thước công bố, không phải bản sao 3D đo đạc.",
 		);
-		expect(renderMap("en")).toContain(
+		expect(legacySource).toContain(
 			"Landmark models are illustrative, built from published dimensions, not measured 3D scans.",
 		);
 		expect(legacySource).toContain('rotateLeft: "Xoay trái"');

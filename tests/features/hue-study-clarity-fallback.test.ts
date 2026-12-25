@@ -99,8 +99,8 @@ describe("StudyMap WebGL error propagation wiring", () => {
 		expect(studyMap).toContain(
 			'handlers.current.onStyleStatusChange?.("unavailable")',
 		);
-		expect(studyMap).toContain('mapStatus !== "unsupported"');
-		expect(studyMap).toContain('mapStatus !== "error"');
+		expect(studyMap).toContain('next === "unsupported" || next === "error"');
+		expect(studyMap).not.toContain("study-engine-badge");
 		expect(studyMap).toContain("onStatusChange={handleStatusChange}");
 		expect(studyMap).toContain("fallbackHref={fallbackHref}");
 
