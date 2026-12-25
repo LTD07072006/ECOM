@@ -232,7 +232,7 @@ export function DecisionHistoryPanel({
 			<div className="rf-history-header">
 				<div>
 					<div className="rf-verify-kicker">
-						{en ? "A6 · LOG" : "A6 · NHẬT KÝ"}
+						{en ? "DECISION LOG" : "NHẬT KÝ QUYẾT ĐỊNH"}
 					</div>
 					<h2 id="rf-history-title">
 						{en ? "Decision history" : "Lịch sử quyết định"}
@@ -269,7 +269,7 @@ export function DecisionHistoryPanel({
 					{returningFromFieldwork
 						? en
 							? "New fieldwork data available — save the next evaluation without overwriting previous snapshots."
-							: "Có dữ liệu thực địa mới — lưu lần đánh giá tiếp theo mà không ghi đè bản trước."
+							: "Có dữ liệu thực địa mới. Lưu lần đánh giá tiếp theo mà không ghi đè bản trước."
 						: en
 							? "Evidence has changed. Save a new evaluation to compare it with the last one."
 							: "Bằng chứng đã thay đổi. Lưu lần đánh giá tiếp theo để so sánh với bản trước."}
@@ -411,7 +411,7 @@ export function DecisionHistoryPanel({
 						<p>
 							{en
 								? "No operating results recorded yet — measurement plan only."
-								: "Chưa có kết quả vận hành — chỉ hiển thị kế hoạch đo lường."}
+								: "Chưa có kết quả vận hành. Chỉ hiển thị kế hoạch đo lường."}
 						</p>
 					) : (
 						<ul className="rf-outcome-list">
@@ -425,7 +425,7 @@ export function DecisionHistoryPanel({
 											</strong>{" "}
 											({historyLabel(record.status, locale)})
 											{comparison.mode === "measurement_plan_only"
-												? ` — ${en ? "not opened yet (not counted as 0 orders)" : "chưa mở cửa (không tính là 0 đơn)"}`
+												? ` · ${en ? "not opened yet (not counted as 0 orders)" : "chưa mở cửa (không tính là 0 đơn)"}`
 												: ""}
 										</div>
 										{comparison.mode === "compared" && (
@@ -708,7 +708,7 @@ export function HistoryDiff({
 												</div>
 												{(a.traffic.date || b.traffic.date) && (
 													<div>
-														{en ? "Last count" : "Ca cuối"}:{" "}
+														{en ? "Last count" : "Lần đếm gần nhất"}:{" "}
 														{a.traffic.date ?? "—"} {a.traffic.window} →{" "}
 														{b.traffic.date ?? "—"} {b.traffic.window}
 													</div>

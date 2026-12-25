@@ -89,7 +89,7 @@ export type EvidenceQualityAssessment = {
 };
 
 export const EVIDENCE_QUALITY_CONVENTION_NOTE =
-	"Quy ước phân tích của nhóm — không phải % độ tin cậy hay p-value";
+	"Quy ước phân tích của nhóm (không phải % độ tin cậy hay p-value)";
 
 export type EvaluationInput = {
 	siteId: string;
@@ -630,7 +630,7 @@ export function evaluateCandidate(input: EvaluationInput): EvaluationResult {
 	const axes: EvaluationAxes = {
 		gisScreening: {
 			scoreRaw: input.gisScoreRaw,
-			note: "Điểm sàng lọc GIS thô — không phải xác suất thành công.",
+			note: "Điểm sàng lọc GIS thô (không phải xác suất thành công).",
 		},
 		evidenceQuality,
 		feasibility: {

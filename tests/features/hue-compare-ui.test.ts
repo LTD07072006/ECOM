@@ -252,7 +252,7 @@ describe("P0.4 · top-of-page verdict summary & Fieldwork handoff", () => {
 		const html = renderCompare("vi");
 		expect(html).toContain('id="compare-why-score"');
 		expect(html).toContain("Vì sao có điểm này?");
-		expect(html).toContain("hue-site-score.v2");
+		expect(html).not.toContain("hue-site-score.v2");
 		expect(html).toContain("Phường dùng chung giữa các điểm");
 		expect(html).toContain("Thuận Hóa");
 		expect(html).toContain("Loại mốc");

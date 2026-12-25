@@ -1,3 +1,25 @@
+/* Hide vendor corner logos and floating attribution overlays across all Huế maps.
+ * Coordinates readouts (.hue-readout, .ol-compare-coords-bar, StudyPointReadout) stay visible. */
+.hue-map .mapboxgl-ctrl-logo,
+.hue-map .maplibregl-ctrl-logo,
+.hue-map .mapboxgl-ctrl-attrib,
+.hue-map .maplibregl-ctrl-attrib,
+.study-map .mapboxgl-ctrl-logo,
+.study-map .maplibregl-ctrl-logo,
+.study-map .mapboxgl-ctrl-attrib,
+.study-map .maplibregl-ctrl-attrib,
+.heritage-map-shell .mapboxgl-ctrl-logo,
+.heritage-map-shell .maplibregl-ctrl-logo,
+.heritage-map-shell .mapboxgl-ctrl-attrib,
+.heritage-map-shell .maplibregl-ctrl-attrib,
+.ol-compare-map .ol-attribution,
+.fieldwork-leaflet-frame .leaflet-control-attribution,
+.hue-map-attribution,
+.study-engine-badge,
+.hue-customers-engine-badge {
+	display: none !important;
+}
+
 /* Compact, always-visible legal basemap attribution overlay (P0.3).
  * Kept in its own sheet so it stays independent from hue-workspace.css. */
 

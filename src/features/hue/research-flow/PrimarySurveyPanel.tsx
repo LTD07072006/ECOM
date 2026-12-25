@@ -266,6 +266,45 @@ function timeSlotLabel(slot: SurveyTimeSlot, isVi: boolean): string {
 	return isVi ? "Tối" : "Evening";
 }
 
+function channelLabel(channel: PurchaseChannel, isVi: boolean): string {
+	if (channel === "app") return isVi ? "Ứng dụng" : "App";
+	return isVi ? "Tại quán" : "In store";
+}
+
+function sourceTypeLabel(
+	sourceType: ObservationSourceType,
+	isVi: boolean,
+): string {
+	switch (sourceType) {
+		case "field":
+			return isVi ? "Tại chỗ" : "Field";
+		case "remote_interview":
+			return isVi ? "Phỏng vấn từ xa" : "Remote interview";
+		case "group_summary":
+			return isVi ? "Tổng hợp nhóm" : "Group summary";
+		case "public_menu":
+			return isVi ? "Menu công khai" : "Public menu";
+		default:
+			return isVi ? "Nguồn khác" : "Other source";
+	}
+}
+
+function observationKindLabel(
+	kind: PrimaryObservation["kind"],
+	isVi: boolean,
+): string {
+	switch (kind) {
+		case "customer":
+			return isVi ? "Khảo sát khách" : "Customer survey";
+		case "price":
+			return isVi ? "Quan sát giá" : "Price observation";
+		case "competitor_profile":
+			return isVi ? "Hồ sơ đối thủ" : "Competitor profile";
+		case "traffic":
+			return isVi ? "Lưu lượng" : "Traffic count";
+	}
+}
+
 function summarizeObservationForDiff(
 	record: PrimaryObservation,
 	numberFmt: Intl.NumberFormat,
@@ -284,7 +323,11 @@ function summarizeObservationForDiff(
 		if (record.willingnessToPayVnd != null) {
 			parts.push(`WTP ${numberFmt.format(record.willingnessToPayVnd)} đ`);
 		}
-		if (record.tradeoffChoice) parts.push(record.tradeoffChoice);
+		if (record.tradeoffChoice) {
+			parts.push(
+				formatTradeoffChoiceLabel(record.tradeoffChoice, isVi ? "vi" : "en"),
+			);
+		}
 		return parts.join(" · ");
 	}
 	if (record.kind === "price") {
@@ -302,7 +345,7 @@ function summarizeObservationForDiff(
 			date,
 			record.shopName,
 			`${record.itemName} (${record.servingSize})`,
-			record.channel,
+			channelLabel(record.channel, isVi),
 			`${numberFmt.format(record.regularPriceVnd)} đ`,
 		].join(" · ");
 	}
@@ -324,7 +367,7 @@ function summarizeObservationForDiff(
 				? isVi
 					? "thiếu phút"
 					: "missing min"
-				: `${record.durationMinutes} min`,
+				: `${record.durationMinutes} ${isVi ? "phút" : "min"}`,
 		].join(" · ");
 	}
 	const _exhaustive: never = record;
@@ -650,8 +693,8 @@ export function PrimarySurveyPanel({
 	): string {
 		if (reason === "cross_midnight_ambiguous") {
 			return isVi
-				? "Khung giờ qua nửa đêm cần ghi rõ ngày kết thúc (ví dụ 2026-12-22 22:00–2026-12-23 01:00) hoặc tách ca; giờ theo Asia/Ho_Chi_Minh."
-				: "An overnight time window needs an explicit end date (e.g. 2026-12-22 22:00–2026-12-23 01:00) or split into two sessions; times follow Asia/Ho_Chi_Minh.";
+				? "Khung giờ qua nửa đêm cần ghi rõ ngày kết thúc (ví dụ 2026-12-22 22:00–2026-12-23 01:00) hoặc tách ca; giờ theo giờ Việt Nam (UTC+7)."
+				: "An overnight time window needs an explicit end date (e.g. 2026-12-22 22:00–2026-12-23 01:00) or split into two sessions; times follow Vietnam time (UTC+7).";
 		}
 		if (reason === "start_date_mismatch") {
 			return isVi
@@ -1181,8 +1224,8 @@ export function PrimarySurveyPanel({
 						<div>
 							<p className="rf-survey-subtitle">
 								{isVi
-									? `Điểm khảo sát: ${siteName} (${siteId})`
-									: `Site: ${siteName} (${siteId})`}
+									? `Điểm khảo sát: ${siteName || siteId}`
+									: `Site: ${siteName || siteId}`}
 							</p>
 						</div>
 						{onConsentChange ? (
@@ -1288,8 +1331,8 @@ export function PrimarySurveyPanel({
 					{invalidDateRecords.length > 0 ? (
 						<p className="rf-survey-banner" data-tone="warning" role="status">
 							{isVi
-								? `Có ${numberFmt.format(invalidDateRecords.length)} bản ghi ngày/giờ quan sát không hợp lệ (${invalidDateRecords.map((row) => row.id).join(", ")}): giữ nguyên để sửa, loại khỏi chỉ số cho đến khi sửa đúng ngày lịch/giờ Huế.`
-								: `${numberFmt.format(invalidDateRecords.length)} observation(s) have an invalid observed date/time (${invalidDateRecords.map((row) => row.id).join(", ")}): kept for editing and excluded from metrics until corrected to a valid Hue date/time.`}
+								? `Có ${numberFmt.format(invalidDateRecords.length)} bản ghi ngày/giờ quan sát không hợp lệ: giữ nguyên để sửa, loại khỏi chỉ số cho đến khi sửa đúng ngày lịch/giờ Huế.`
+								: `${numberFmt.format(invalidDateRecords.length)} observation(s) have an invalid observed date/time: kept for editing and excluded from metrics until corrected to a valid Hue date/time.`}
 						</p>
 					) : null}
 
@@ -1794,7 +1837,7 @@ export function PrimarySurveyPanel({
 								<label className="rf-survey-span-full">
 									{isVi
 										? "Ghi chú ẩn danh (không tên/SĐT/email/GPS)"
-										: "Anonymous summary note (no PII)"}
+										: "Anonymous summary note (no name, phone, email, or GPS)"}
 									<input
 										type="text"
 										value={custNote}
@@ -1975,7 +2018,8 @@ export function PrimarySurveyPanel({
 													{row.timeSlot
 														? ` · ${timeSlotLabel(row.timeSlot, isVi)}`
 														: ""}{" "}
-													· {row.sourceType} · {row.validCount}/{row.askedCount}
+													· {sourceTypeLabel(row.sourceType, isVi)} ·{" "}
+													{row.validCount}/{row.askedCount}
 													{row.recentSpendVnd !== null
 														? ` · ${numberFmt.format(row.recentSpendVnd)} đ`
 														: ""}
@@ -2077,7 +2121,7 @@ export function PrimarySurveyPanel({
 													>
 														<strong>
 															{group.itemName} · {group.servingSize} ·{" "}
-															{group.channel}
+															{channelLabel(group.channel, isVi)}
 														</strong>
 														<span>
 															{numberFmt.format(group.medianRegularPriceVnd)} đ
@@ -2348,7 +2392,7 @@ export function PrimarySurveyPanel({
 																? isVi
 																	? "Ngừng hoạt động"
 																	: "No longer operating"
-																: `${numberFmt.format(row.regularPriceVnd)} đ · ${row.channel}`}{" "}
+																: `${numberFmt.format(row.regularPriceVnd)} đ · ${channelLabel(row.channel, isVi)}`}{" "}
 															· {toVnDateOnly(row.observedAt) ?? row.observedAt}
 															{row.outsideMapList
 																? isVi
@@ -2770,8 +2814,8 @@ export function PrimarySurveyPanel({
 							</p>
 							<p className="rf-survey-note">
 								{isVi
-									? "Giờ theo Asia/Ho_Chi_Minh (UTC+07:00). Khung giờ HH:mm-HH:mm cùng ngày; qua nửa đêm ghi rõ ngày kết thúc, ví dụ 2026-12-22 22:00–2026-12-23 01:00. Thời lượng (phút) phải khớp độ dài khung giờ."
-									: "Times follow Asia/Ho_Chi_Minh (UTC+07:00). Same-day windows use HH:mm-HH:mm; overnight windows need explicit end dates, e.g. 2026-12-22 22:00–2026-12-23 01:00. Duration (minutes) must match the window length."}
+									? "Giờ theo giờ Việt Nam (UTC+7). Khung giờ HH:mm-HH:mm cùng ngày; qua nửa đêm ghi rõ ngày kết thúc, ví dụ 2026-12-22 22:00–2026-12-23 01:00. Thời lượng (phút) phải khớp độ dài khung giờ."
+									: "Times follow Vietnam time (UTC+7). Same-day windows use HH:mm-HH:mm; overnight windows need explicit end dates, e.g. 2026-12-22 22:00–2026-12-23 01:00. Duration (minutes) must match the window length."}
 							</p>
 
 							{trafficRows.length === 0 ? (
@@ -2834,8 +2878,8 @@ export function PrimarySurveyPanel({
 									{trafficSummary.latestOrderingAmbiguous ? (
 										<p className="rf-survey-item-meta" role="note">
 											{isVi
-												? "Thiếu giờ hoặc khung giờ cũ dạng chữ: không thể xác định chắc chắn ca muộn nhất; chỉ xếp theo ngày và mã ổn định, không suy diễn 00:00 hay giờ nhập."
-												: "Missing or legacy text time window: the latest session is ambiguous; ordered only by date and stable ID, never inferred as 00:00 or entry time."}
+												? "Thiếu giờ hoặc khung giờ cũ dạng chữ: chưa xác định được lần đếm muộn nhất nên tạm xếp theo ngày."
+												: "Missing or legacy text time window: latest session cannot be confirmed, so entries are sorted by date."}
 										</p>
 									) : null}
 								</div>
@@ -2953,7 +2997,7 @@ export function PrimarySurveyPanel({
 															? isVi
 																? "Thiếu thời lượng (phiếu cũ)"
 																: "Missing duration (legacy)"
-															: `${row.durationMinutes} min · ${
+															: `${row.durationMinutes} ${isVi ? "phút" : "min"} · ${
 																	rate === null
 																		? "—"
 																		: `${numberFmt.format(Math.round(rate))} ${
@@ -3150,7 +3194,9 @@ export function PrimarySurveyPanel({
 											className="rf-survey-conflict-pair"
 										>
 											<strong className="rf-survey-conflict-id">
-												{pair.existing.id} ({pair.existing.kind})
+												{observationKindLabel(pair.existing.kind, isVi)} ·{" "}
+												{toVnDateOnly(pair.existing.observedAt) ??
+													pair.existing.observedAt}
 											</strong>
 											<div className="rf-survey-conflict-cols">
 												<div

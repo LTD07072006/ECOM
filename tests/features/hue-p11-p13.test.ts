@@ -495,7 +495,7 @@ describe("P1.3 · independent demand normalization & small-margin guidance", () 
 	test("Compare.tsx SSR renders opt-in normalization comparison cleanly without claiming revenue or foot traffic", () => {
 		const vi = renderCompare("vi", { industry: "cafe", radiusKm: 0.5 });
 		expect(vi).toContain("So sánh chuẩn hóa độc lập nhu cầu (thử nghiệm)");
-		expect(vi).toContain("hue-site-score.v3-norm-preview");
+		expect(vi).not.toContain("hue-site-score.v3-norm-preview");
 		expect(vi).toContain("70/30");
 		expect(vi).toContain("50/50");
 		expect(vi).toContain("30/70");

@@ -620,8 +620,8 @@ function drawRecommendations(
 	if (top.rankingFormulaVersion) {
 		layout.paragraph(
 			locale === "vi"
-				? `Công thức xếp hạng: ${top.rankingFormulaVersion} (làm trơn thận trọng Empirical-Bayes lower-tail k=5, prior≤20%; ưu tiên điểm tin cậy cao; giữ nguyên điểm gốc v2 để đối chiếu).`
-				: `Ranking formula: ${top.rankingFormulaVersion} (conservative lower-tail Empirical-Bayes smoothing k=5, prior≤20%; high-confidence sites prioritized; raw v2 score preserved for comparison).`,
+				? "Phương pháp xếp hạng: điều chỉnh thận trọng cho khu vực ít dữ liệu (ưu tiên điểm có độ phủ dữ liệu cao; giữ điểm gốc để đối chiếu)."
+				: "Ranking method: conservative adjustment for sparse areas (prioritizing higher-evidence sites; unadjusted scores preserved for comparison).",
 			{ size: 9, color: layout.palette.muted, gapAfter: 2 },
 		);
 	}

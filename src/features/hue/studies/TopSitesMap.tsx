@@ -190,9 +190,9 @@ export function TopSitesMap({
 							className="study-top-map-water"
 						/>
 						<g className="study-top-map-wards">
-							{map.wards.map((line) => (
+							{map.wards.map((line, index) => (
 								<polyline
-									key={`ward-${line[0]?.[0]}-${line[0]?.[1]}`}
+									key={`ward-${index}-${line[0]?.[0]}-${line[0]?.[1]}`}
 									points={line
 										.map(([x, y]) => {
 											const [px, py] = projectToFrame(frame, x, y);
@@ -204,9 +204,9 @@ export function TopSitesMap({
 							))}
 						</g>
 						<g className="study-top-map-roads">
-							{map.roads.map((line) => (
+							{map.roads.map((line, index) => (
 								<polyline
-									key={`road-${line[0]?.[0]}-${line[0]?.[1]}`}
+									key={`road-${index}-${line[0]?.[0]}-${line[0]?.[1]}`}
 									points={line
 										.map(([x, y]) => {
 											const [px, py] = projectToFrame(frame, x, y);
@@ -311,7 +311,8 @@ export function TopSitesMap({
 											{site.smoothedScore !== undefined && rawScore !== null ? (
 												<small className="study-top-map-score-raw">
 													{" "}
-													(v2: {rawScore.toFixed(1)})
+													({locale === "vi" ? "điểm thô" : "unadjusted"}:{" "}
+													{rawScore.toFixed(1)})
 												</small>
 											) : null}
 										</span>

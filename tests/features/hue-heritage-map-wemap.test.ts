@@ -38,16 +38,16 @@ describe("Heritage map keeps Cố đô as its first source", () => {
 			expect(html).toContain('data-map-engine="maplibre"');
 			expect(html).toContain('data-map-source="codoco"');
 			expect(html).toContain("Cố đô");
-			expect(html).toContain("MapLibre GL · BSD 3-Clause");
-			expect(html).toContain('href="/credits"');
+			expect(html).not.toContain('data-testid="hue-map-attribution"');
+			expect(html).not.toContain("MapLibre GL · BSD 3-Clause");
 			expect(html).not.toContain('data-map-source="wemap"');
 		}
 	});
 
-	test("English copy and credits stay bilingual", () => {
+	test("English copy stays bilingual", () => {
 		const html = renderHeritageMap(false, "en");
 		expect(html).toContain("Map source: Cố đô");
-		expect(html).toContain("/credits");
+		expect(html).not.toContain('data-testid="hue-map-attribution"');
 	});
 });
 

@@ -262,15 +262,15 @@ const copy = {
 		importAmbiguousNote:
 			"Có nhiều điểm công bố (POI) trùng tọa độ này nên hệ thống không tự hợp nhất hoặc nâng cấp.",
 		importStatusExact: "đã có",
-		importStatusUpgradePoi: "nâng cấp POI",
-		importStatusKeepPoi: "giữ mã POI",
+		importStatusUpgradePoi: "cập nhật điểm công khai",
+		importStatusKeepPoi: "giữ điểm công khai",
 		importStatusMissing: "còn thiếu",
 		importStatusDistinctPoi: "POI khác mã",
 		importStatusConflict: "xung đột ngữ cảnh",
 		importStatusAmbiguous: "trùng nhiều POI",
 		legacyDupTitle: "Phát hiện bản ghi trùng cũ (ghim tùy chỉnh ↔ POI)",
 		legacyDupHint:
-			"Các cặp dưới đây trùng tọa độ ≤ 1e-6° nhưng khác mã. Hệ thống không tự gộp để bảo toàn ghi chú cũ.",
+			"Các cặp dưới đây nằm gần như trùng vị trí nhưng khác mục. Hệ thống không tự gộp để bảo toàn ghi chú cũ.",
 		legacyDupConfirm: "Hợp nhất bản ghi trùng cũ",
 		legacyDupDismiss: "Để sau",
 		exportCsv: "Tải CSV",
@@ -484,7 +484,7 @@ const copy = {
 		importStatusAmbiguous: "ambiguous POIs",
 		legacyDupTitle: "Legacy duplicate stops detected (custom pin ↔ POI)",
 		legacyDupHint:
-			"These pairs sit within ≤ 1e-6° with different IDs. Nothing is auto-merged so saved notes stay intact.",
+			"These pairs sit at nearly the same location with different entries. Nothing is auto-merged so saved notes stay intact.",
 		legacyDupConfirm: "Merge legacy duplicates",
 		legacyDupDismiss: "Later",
 		exportCsv: "Download CSV",
@@ -527,9 +527,9 @@ const copy = {
 			"Browser GPS activates only when you click Live GPS and stays on-device unless selected as a consented route origin; Google Maps links are key-free URLs only.",
 		],
 		poiDenominator: (total: string, named: string) =>
-			`Analysis point layer — total ${total}, named ${named}.`,
+			`Analysis point layer: total ${total}, named ${named}.`,
 		companyDenominator: (sample: string, review: string) =>
-			`Companies — sample records ${sample}, review-only rows hidden ${review}.`,
+			`Companies: sample records ${sample}, review-only rows hidden ${review}.`,
 		companyLoading: "The company layer is not loaded.",
 	},
 } as const;
@@ -1593,7 +1593,7 @@ export function Fieldwork({
 			<Link className="rf-fieldwork-return-link" href={returnToCompareHref}>
 				{vi
 					? "← Quay lại Mặt bằng để lưu lần đánh giá tiếp theo"
-					: "← Return to Sites to save next snapshot"}
+					: "← Return to Sites to save next evaluation"}
 			</Link>
 			{compareHandoff && !importPreview && (
 				<div className="fieldwork-gate" role="status">

@@ -85,8 +85,8 @@ export const floodStatusLabels: Record<FloodStatus, Record<Locale, string>> = {
 		en: "Frequent seasonal flooding",
 	},
 	unknown: {
-		vi: "Chưa rõ — cần hỏi thêm dân địa phương",
-		en: "Unknown — verify with locals",
+		vi: "Chưa rõ (cần hỏi thêm dân địa phương)",
+		en: "Unknown (verify with locals)",
 	},
 };
 
@@ -2727,8 +2727,8 @@ export function fieldPlanSummary(
 	const vi = locale === "vi";
 	const lines: string[] = [
 		vi
-			? "Phiếu thực địa — bản nháp trên thiết bị, chưa gửi"
-			: "Fieldwork sheet — local draft, not sent",
+			? "Phiếu thực địa: bản nháp trên thiết bị, chưa gửi"
+			: "Fieldwork sheet: local draft, not sent",
 	];
 	if (options.bridge) {
 		const span =

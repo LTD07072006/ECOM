@@ -56,8 +56,8 @@ const profilePeriod = {
 	en: "2025 administrative record",
 } as const;
 const poiPeriod = {
-	vi: "Ảnh chụp OSM 03/12/2026",
-	en: "OSM snapshot 03/12/2026",
+	vi: "Dữ liệu OSM 03/12/2026",
+	en: "OSM data 03/12/2026",
 } as const;
 
 export const atlasMetrics: readonly AtlasMetric[] = [

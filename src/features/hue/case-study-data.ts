@@ -216,8 +216,8 @@ export const CASE_STUDY_META = {
 		en: "Target footprint 50–90 m², price positioning 30,000–40,000 VND/cup (independent study/work café) south of the Perfume River.",
 	},
 	whyNotGlobalTop5: {
-		vi: "Ở baseline v2 (hue-site-candidates.v2, 1.064 ứng viên), 10/10 điểm Top 5 toàn TP (0,5 km & 1,0 km) đều có matchedPoiCount = 0 (thinSample = true) do điểm mù OSM. Case study lọc trong Phường Thuận Hóa (139/318 quán cà phê OSM) và đối chứng 3 điểm có dữ liệu đầy đủ.",
-		en: "In baseline v2 (hue-site-candidates.v2, 1,064 candidates), 10/10 citywide Top 5 points (0.5 km & 1.0 km) had matchedPoiCount = 0 (thinSample = true) due to OSM blind spots. This case study focuses on Thuận Hóa Ward (139/318 OSM cafés) with 3 data-backed benchmarks.",
+		vi: "Ở bộ dữ liệu gốc (1.064 ứng viên), toàn bộ 10/10 điểm Top 5 toàn TP (0,5 km và 1,0 km) đều ghi nhận 0 quán cùng ngành (mẫu mỏng) do thiếu dữ liệu trên OpenStreetMap. Nghiên cứu này tập trung vào Phường Thuận Hóa (139/318 quán cà phê OSM) và đối chứng 3 điểm có dữ liệu đầy đủ.",
+		en: "In the base dataset (1,064 candidates), all 10/10 citywide Top 5 points (0.5 km & 1.0 km) recorded 0 same-industry venues (thin sample) due to OpenStreetMap blind spots. This case study focuses on Thuận Hóa Ward (139/318 OSM cafés) with 3 data-backed benchmarks.",
 	},
 	sourcesDocPaths: [
 		"docs/research/hue-cafe-case-study.md",
@@ -230,21 +230,21 @@ export const CASE_STUDY_META = {
 
 export const SECONDARY_RESEARCH_DISCLOSURE = {
 	badge: {
-		vi: "P1-02 · Nghiên cứu thứ cấp & kế hoạch thực địa",
-		en: "P1-02 · Secondary research & fieldwork plan",
+		vi: "Nghiên cứu thứ cấp & kế hoạch thực địa",
+		en: "Secondary research & fieldwork plan",
 	},
 	headline: {
-		vi: "Nghiên cứu thứ cấp kết hợp kế hoạch khảo sát thực địa — chưa có khảo sát sơ cấp thực tế, không dùng số liệu giả.",
-		en: "Secondary research paired with a fieldwork plan — no primary field survey collected yet, zero fabricated data.",
+		vi: "Nghiên cứu thứ cấp kết hợp kế hoạch khảo sát thực địa, chưa có khảo sát sơ cấp thực tế.",
+		en: "Secondary research paired with a fieldwork plan; no primary field survey has been collected yet.",
 	},
 	detail: {
-		vi: "Hồ sơ tách bạch 4 tầng bằng chứng: (1) Công bố (published), (2) Xác minh công khai từ xa (observed / remote-verified), (3) Giả định tài chính (assumed), và (4) Chỉ số tính toán (computed). Mọi lượt phỏng vấn khách hàng, đếm lưu lượng và báo giá thuê chốt chủ nhà đều đang ở trạng thái chờ khảo sát thực địa (chưa có mẫu sơ cấp nào).",
-		en: "This dossier separates 4 evidence tiers: (1) Published, (2) Observed / remote-verified from public sources, (3) Assumed financial inputs, and (4) Computed indices. Primary customer interviews, footfall counts, and landlord-confirmed lease quotes remain pending fieldwork (no primary samples collected yet).",
+		vi: "Hồ sơ tách bạch 4 tầng bằng chứng: (1) Công bố, (2) Xác minh công khai từ xa, (3) Giả định tài chính, và (4) Chỉ số tính toán. Mọi lượt phỏng vấn khách hàng, đếm lưu lượng và báo giá thuê chốt chủ nhà đều đang chờ khảo sát thực địa (chưa có mẫu sơ cấp nào).",
+		en: "This dossier separates 4 evidence tiers: (1) Published, (2) Remote-verified from public sources, (3) Assumed financial inputs, and (4) Computed indices. Primary customer interviews, footfall counts, and landlord-confirmed lease quotes remain pending fieldwork (no primary samples collected yet).",
 	},
 	layers: [
 		{
 			key: "published" as EvidenceLayer,
-			label: { vi: "Công bố (published)", en: "Published" },
+			label: { vi: "Công bố", en: "Published" },
 			description: {
 				vi: "Ranh giới OCHA COD-AB, dân số hồ sơ sắp xếp 2025, OSM / Overture Places.",
 				en: "OCHA COD-AB boundaries, 2025 reorganization ward population, OSM / Overture Places.",
@@ -253,28 +253,28 @@ export const SECONDARY_RESEARCH_DISCLOSURE = {
 		{
 			key: "observed" as EvidenceLayer,
 			label: {
-				vi: "Xác minh từ xa (observed)",
-				en: "Remote-verified (observed)",
+				vi: "Xác minh từ xa",
+				en: "Remote-verified",
 			},
 			description: {
-				vi: "15 quán đối thủ, 6 tin rao mặt bằng có mã tin, lũ lịch sử 10/2025 & 10 điểm đối chiếu P2 (24/12/2026).",
-				en: "15 competitors, 6 rental listings with listing IDs, Oct 2025 flood records & 10 P2 remote checks (24/12/2026).",
+				vi: "15 quán đối thủ, 6 tin rao mặt bằng có mã tin, lũ lịch sử 10/2025 và 10 điểm đối chiếu trực tuyến (24/12/2026).",
+				en: "15 competitors, 6 rental listings with listing IDs, Oct 2025 flood records & 10 remote checks (24/12/2026).",
 			},
 		},
 		{
 			key: "assumed" as EvidenceLayer,
-			label: { vi: "Giả định (assumed)", en: "Assumed" },
+			label: { vi: "Giả định", en: "Assumed" },
 			description: {
-				vi: "Đơn giá, định phí, fit-out và sản lượng ly/ngày do người phân tích nhập để chạy kịch bản hòa vốn.",
+				vi: "Đơn giá, định phí, chi phí cải tạo và sản lượng ly/ngày do người phân tích nhập để chạy kịch bản hòa vốn.",
 				en: "Unit price, fixed costs, fit-out and daily cups entered by the analyst for break-even scenarios.",
 			},
 		},
 		{
 			key: "computed" as EvidenceLayer,
-			label: { vi: "Tính toán (computed)", en: "Computed" },
+			label: { vi: "Tính toán", en: "Computed" },
 			description: {
-				vi: "Bách phân vị GIS v2, chuẩn hóa P1.3, ma trận độ nhạy 4×5, ngưỡng hòa vốn và mô phỏng OSM S0–S3.",
-				en: "GIS v2 percentiles, P1.3 normalization, 4×5 sensitivity matrix, break-even thresholds and OSM S0–S3 simulation.",
+				vi: "Bách phân vị điểm vị trí, điểm chuẩn hóa, ma trận độ nhạy 4×5, ngưỡng hòa vốn và các kịch bản kiểm tra độ phủ OSM.",
+				en: "Site-score percentiles, normalized scores, 4×5 sensitivity matrix, break-even thresholds and OSM coverage scenarios.",
 			},
 		},
 	],
@@ -289,8 +289,8 @@ export const CASE_STUDY_CANDIDATES: readonly CaseStudyCandidate[] = [
 		formerWard: "Phú Hội cũ",
 		coords: { lon: 107.5983449, lat: 16.4695754 },
 		role: {
-			vi: "Kiệt cà phê yên tĩnh sát Phố Tây (Mốc B trong demoCenters · Mốc lịch sử OSM 03/12/2026; Google Maps ghi nhận đóng cửa vĩnh viễn từ thông báo 06/07/2026)",
-			en: "Quiet café alley near the Western Quarter (anchor B in demoCenters · Historical OSM 2026-12-03 benchmark; Google Maps verified Permanently closed per 2026-07-06 owner notice)",
+			vi: "Kiệt cà phê yên tĩnh sát Phố Tây (mốc mẫu B · Mốc lịch sử OSM 03/12/2026; Google Maps ghi nhận đóng cửa vĩnh viễn từ thông báo 06/07/2026)",
+			en: "Quiet café alley near the Western Quarter (sample anchor B · Historical OSM 2026-12-03 benchmark; Google Maps verified Permanently closed per 2026-07-06 owner notice)",
 		},
 		snapshots: [
 			{
@@ -421,8 +421,8 @@ export const VERIFIED_CAFE_COMPETITORS: readonly VerifiedCafeCompetitor[] = [
 		osmId: "node/9852477504",
 		coords: { lon: 107.5983449, lat: 16.4695754 },
 		osmNote: {
-			vi: "Có OSM (thiếu openingHours); 318/318 quán trên OSM Live vẫn gắn amenity=cafe nên không tự phát hiện quán đóng cửa",
-			en: "In OSM (missing openingHours); all 318 cafes on live OSM still keep amenity=cafe, so OSM diffs alone miss closures",
+			vi: "Có OSM (thiếu giờ mở cửa); 318/318 quán trên OSM Live vẫn giữ nhãn quán cà phê nên không tự phát hiện quán đóng cửa",
+			en: "In OSM (missing opening hours); all 318 cafes on live OSM still keep the café tag, so OSM diffs alone miss closures",
 		},
 		operatingStatus: {
 			vi: "Đóng cửa vĩnh viễn trên Google Maps (kiểm tra 25/12/2026; thông báo chủ quán 06/07/2026; quán Cheo thay thế; giữ làm mốc lịch sử OSM 03/12/2026)",
@@ -451,8 +451,8 @@ export const VERIFIED_CAFE_COMPETITORS: readonly VerifiedCafeCompetitor[] = [
 		osmId: "node/12632081307",
 		coords: { lon: 107.5982113, lat: 16.4695401 },
 		osmNote: {
-			vi: "Có OSM (thiếu openingHours)",
-			en: "In OSM (missing openingHours)",
+			vi: "Có OSM (thiếu giờ mở cửa)",
+			en: "In OSM (missing opening hours)",
 		},
 		operatingStatus: { vi: "Đang mở", en: "Open" },
 		openingHours: "07:00–22:00",
@@ -483,8 +483,8 @@ export const VERIFIED_CAFE_COMPETITORS: readonly VerifiedCafeCompetitor[] = [
 		osmId: "node/6163688791",
 		coords: { lon: 107.5983961, lat: 16.4699654 },
 		osmNote: {
-			vi: "Có OSM (thiếu openingHours)",
-			en: "In OSM (missing openingHours)",
+			vi: "Có OSM (thiếu giờ mở cửa)",
+			en: "In OSM (missing opening hours)",
 		},
 		operatingStatus: {
 			vi: "Chưa xác nhận được giờ/trạng thái mới nhất",
@@ -521,8 +521,8 @@ export const VERIFIED_CAFE_COMPETITORS: readonly VerifiedCafeCompetitor[] = [
 		osmId: "node/12165787501",
 		coords: { lon: 107.5986852, lat: 16.4706761 },
 		osmNote: {
-			vi: "Có OSM (có openingHours)",
-			en: "In OSM (with openingHours)",
+			vi: "Có OSM (có giờ mở cửa)",
+			en: "In OSM (with opening hours)",
 		},
 		operatingStatus: { vi: "Đang mở", en: "Open" },
 		openingHours: "07:00–22:00",
@@ -590,8 +590,8 @@ export const VERIFIED_CAFE_COMPETITORS: readonly VerifiedCafeCompetitor[] = [
 		osmId: "node/6200116217",
 		coords: { lon: 107.5947805, lat: 16.468863 },
 		osmNote: {
-			vi: "Có OSM (thiếu openingHours)",
-			en: "In OSM (missing openingHours)",
+			vi: "Có OSM (thiếu giờ mở cửa)",
+			en: "In OSM (missing opening hours)",
 		},
 		operatingStatus: { vi: "Đang mở", en: "Open" },
 		openingHours: "06:30/07:00–22:00",
@@ -626,8 +626,8 @@ export const VERIFIED_CAFE_COMPETITORS: readonly VerifiedCafeCompetitor[] = [
 		osmId: "node/12386701765",
 		coords: { lon: 107.5950694, lat: 16.4716702 },
 		osmNote: {
-			vi: "Có OSM (thiếu openingHours)",
-			en: "In OSM (missing openingHours)",
+			vi: "Có OSM (thiếu giờ mở cửa)",
+			en: "In OSM (missing opening hours)",
 		},
 		operatingStatus: { vi: "Đang mở", en: "Open" },
 		openingHours: "07:00–22:00 / 23:00",
@@ -739,7 +739,7 @@ export const VERIFIED_CAFE_COMPETITORS: readonly VerifiedCafeCompetitor[] = [
 		osmId: "node/13427921565",
 		coords: { lon: 107.5906155, lat: 16.4670921 },
 		osmNote: {
-			vi: "Có OSM nhưng thiếu address (tên 'Phê-La')",
+			vi: "Có OSM nhưng thiếu địa chỉ (tên 'Phê-La')",
 			en: "In OSM, missing address (named 'Phê-La')",
 		},
 		operatingStatus: {
@@ -778,7 +778,7 @@ export const VERIFIED_CAFE_COMPETITORS: readonly VerifiedCafeCompetitor[] = [
 		osmId: "node/12622178801",
 		coords: { lon: 107.5909041, lat: 16.4692099 },
 		osmNote: {
-			vi: "Có OSM nhưng thiếu address",
+			vi: "Có OSM nhưng thiếu địa chỉ",
 			en: "In OSM, missing address",
 		},
 		operatingStatus: { vi: "Đang mở", en: "Open" },
@@ -817,7 +817,7 @@ export const VERIFIED_CAFE_COMPETITORS: readonly VerifiedCafeCompetitor[] = [
 		osmId: "node/5750474822",
 		coords: { lon: 107.5945304, lat: 16.4660102 },
 		osmNote: {
-			vi: "Có OSM nhưng thiếu address (07:00–23:30)",
+			vi: "Có OSM nhưng thiếu địa chỉ (07:00–23:30)",
 			en: "In OSM, missing address (07:00–23:30)",
 		},
 		operatingStatus: { vi: "Đang mở", en: "Open" },
@@ -1055,7 +1055,7 @@ export const VERIFIED_RENTAL_PREMISES: readonly VerifiedRentalPremise[] = [
 		},
 		postedDate: null,
 		depositNote: {
-			vi: "Chưa công bố trên tin rao — cần gọi xác nhận chủ nhà",
+			vi: "Chưa công bố trên tin rao, cần gọi xác nhận chủ nhà",
 			en: "Unpublished in listing — confirm with landlord",
 		},
 		platform: "Guland",
@@ -1093,7 +1093,7 @@ export const VERIFIED_RENTAL_PREMISES: readonly VerifiedRentalPremise[] = [
 		},
 		postedDate: "16/11/2026",
 		depositNote: {
-			vi: "Chưa công bố trên tin rao — cần gọi xác nhận chủ nhà",
+			vi: "Chưa công bố trên tin rao, cần gọi xác nhận chủ nhà",
 			en: "Unpublished in listing — confirm with landlord",
 		},
 		platform: "Alonhadat",
@@ -1128,7 +1128,7 @@ export const VERIFIED_RENTAL_PREMISES: readonly VerifiedRentalPremise[] = [
 		},
 		postedDate: "13/11/2026",
 		depositNote: {
-			vi: "Chưa công bố trên tin rao — cần gọi xác nhận chủ nhà",
+			vi: "Chưa công bố trên tin rao, cần gọi xác nhận chủ nhà",
 			en: "Unpublished in listing — confirm with landlord",
 		},
 		platform: "Alonhadat",
@@ -1153,7 +1153,7 @@ export const VERIFIED_RENTAL_PREMISES: readonly VerifiedRentalPremise[] = [
 		},
 		frontageM: null,
 		frontageNote: {
-			vi: "Chưa công bố trên tin rao — cần gọi xác nhận chủ nhà",
+			vi: "Chưa công bố trên tin rao, cần gọi xác nhận chủ nhà",
 			en: "Unpublished — confirm with landlord",
 		},
 		floors: 2,
@@ -1166,7 +1166,7 @@ export const VERIFIED_RENTAL_PREMISES: readonly VerifiedRentalPremise[] = [
 		},
 		postedDate: "05/12/2026",
 		depositNote: {
-			vi: "Chưa công bố trên tin rao — cần gọi xác nhận chủ nhà",
+			vi: "Chưa công bố trên tin rao, cần gọi xác nhận chủ nhà",
 			en: "Unpublished in listing — confirm with landlord",
 		},
 		platform: "Alonhadat",
@@ -1221,8 +1221,8 @@ export const VERIFIED_RENTAL_PREMISES: readonly VerifiedRentalPremise[] = [
 			en: "Major arterial commercial house",
 		},
 		areaNote: {
-			vi: "225 m² mô tả (9×25 m; lưu ý slug URL ghi 8x25 = 200 m²)",
-			en: "225 m² in text (9×25 m; URL slug notes 8x25 = 200 m²)",
+			vi: "225 m² mô tả (9×25 m; lưu ý đường dẫn tin rao ghi 8x25 = 200 m²)",
+			en: "225 m² in text (9×25 m; listing link notes 8x25 = 200 m²)",
 		},
 		frontageM: 9.0,
 		frontageNote: {
@@ -1246,7 +1246,7 @@ export const VERIFIED_RENTAL_PREMISES: readonly VerifiedRentalPremise[] = [
 		listingId: "18680506",
 		url: "https://alonhadat.com.vn/-cho-thue-8x25-d-42tr-18680506.html",
 		verificationNote: {
-			vi: "Mốc trần tham chiếu (>120 m²); cần đo lại kích thước do chênh giữa mô tả và slug URL.",
+			vi: "Mốc trần tham chiếu (>120 m²); cần đo lại kích thước do chênh giữa mô tả và đường dẫn tin rao.",
 			en: "Upper-tier benchmark (>120 m²); re-measure due to 8×25 vs 9×25 discrepancy.",
 		},
 	},
@@ -1485,7 +1485,7 @@ export const LANDLORD_CHECKLIST: readonly BilingualText[] = [
 		en: "Actual frontage width, usable floor area per level, and any listing discrepancies (e.g., MB-06 8×25 vs 9×25).",
 	},
 	{
-		vi: "Cho phép cải tạo điện/nước công suất cao cho máy pha cà phê, lắp biển hiệu và thời gian miễn thuê thi công (grace period).",
+		vi: "Cho phép cải tạo điện/nước công suất cao cho máy pha cà phê, lắp biển hiệu và thời gian miễn thuê khi thi công.",
 		en: "Permission for high-load electrical/plumbing F&B fit-out, signage, and rent-free grace period.",
 	},
 	{
@@ -1511,7 +1511,7 @@ export const REMOTE_GROUND_TRUTH_SAMPLES: readonly RemoteGroundTruthSample[] = [
 		},
 		verdict: "Mâu thuẫn",
 		verdictNote: {
-			vi: "OSM blind-spot rõ rệt gần ĐH Nông Lâm.",
+			vi: "Khoảng trống dữ liệu OSM rõ rệt gần ĐH Nông Lâm.",
 			en: "Clear OSM blind spot near Univ. of Agriculture & Forestry.",
 		},
 		sources: [
@@ -1631,7 +1631,7 @@ export const REMOTE_GROUND_TRUTH_SAMPLES: readonly RemoteGroundTruthSample[] = [
 		},
 		verdict: "Mâu thuẫn",
 		verdictNote: {
-			vi: "OSM blind-spot thuần túy tại trung tâm thị trấn.",
+			vi: "Khoảng trống dữ liệu OSM thuần túy tại trung tâm thị trấn.",
 			en: "Pure OSM blind spot at town center.",
 		},
 		sources: [
@@ -1661,7 +1661,7 @@ export const REMOTE_GROUND_TRUTH_SAMPLES: readonly RemoteGroundTruthSample[] = [
 		},
 		verdict: "Khớp",
 		verdictNote: {
-			vi: "Khớp tọa độ & OSM snapshot 03/12/2026, nhưng thực địa đã đổi chủ/đóng cửa vĩnh viễn (chỉ dùng làm mốc lịch sử) và thiếu chỗ đỗ ô tô.",
+			vi: "Khớp tọa độ và bản lưu OSM 03/12/2026, nhưng thực địa đã đổi chủ/đóng cửa vĩnh viễn (chỉ dùng làm mốc lịch sử) và thiếu chỗ đỗ ô tô.",
 			en: "Matches OSM 2026-12-03 snapshot geometry, but ground truth shows permanent closure / replacement (historical benchmark only) plus no car parking.",
 		},
 		sources: [
@@ -1747,7 +1747,7 @@ export const REMOTE_GROUND_TRUTH_SAMPLES: readonly RemoteGroundTruthSample[] = [
 			en: "Thuận Hóa 0.5 km #2 (67.17)",
 		},
 		digitalTraceSummary: {
-			vi: "Dấu vết số rất mỏng (chỉ thấy Mapcarta/Maptons); thiếu trên ShopeeFood/Grab/Foody; phản ánh nhạc đôi khi to.",
+			vi: "Thông tin trực tuyến rất mỏng (chỉ thấy Mapcarta/Maptons); thiếu trên ShopeeFood/Grab/Foody; phản ánh nhạc đôi khi to.",
 			en: "Very thin digital footprint (Mapcarta/Maptons only); absent from major delivery apps.",
 		},
 		verdict: "Cần xác minh thực địa",
@@ -1866,8 +1866,8 @@ export const PRIMARY_SURVEY_GAPS: readonly PrimarySurveyGap[] = [
 	{
 		id: "wtp",
 		item: {
-			vi: "WTP — mức sẵn lòng chi trả",
-			en: "WTP — willingness to pay",
+			vi: "Mức sẵn lòng chi trả (WTP)",
+			en: "Willingness to pay (WTP)",
 		},
 		status: "not_collected",
 		currentEvidence: {
@@ -1926,8 +1926,8 @@ export const PRIMARY_SURVEY_GAPS: readonly PrimarySurveyGap[] = [
 			en: "Not collected (no primary data on café selection drivers or price-vs-distance trade-offs).",
 		},
 		recommendedMethod: {
-			vi: "Google Form lọc cư dân TP. Huế hoặc phỏng vấn nhanh với câu hỏi đánh đổi chuẩn Q4 (3 phút 35.000đ vs 10 phút 25.000đ).",
-			en: "Google Form screened for Huế residents or intercept interviews using the standard Q4 trade-off (3 min 35,000 VND vs 10 min 25,000 VND).",
+			vi: "Google Form lọc cư dân TP. Huế hoặc phỏng vấn nhanh với câu hỏi đánh đổi giá và khoảng cách (3 phút 35.000đ vs 10 phút 25.000đ).",
+			en: "Google Form screened for Huế residents or intercept interviews using the price-vs-distance trade-off question (3 min 35,000 VND vs 10 min 25,000 VND).",
 		},
 		appFieldMapping: "purpose / channel / tradeoffChoice / tradeoffReason",
 	},
@@ -1969,17 +1969,17 @@ export const PRIMARY_SURVEY_QUESTIONNAIRE: readonly PrimarySurveyQuestion[] = [
 			en: "Single choice (geographic screener)",
 		},
 		options: [
-			{ vi: "Có — Phường Thuận Hóa", en: "Yes — Thuận Hóa Ward" },
+			{ vi: "Có, Phường Thuận Hóa", en: "Yes — Thuận Hóa Ward" },
 			{
-				vi: "Có — Phường/xã khác tại TP. Huế",
+				vi: "Có, phường/xã khác tại TP. Huế",
 				en: "Yes — Other ward in Huế City",
 			},
 			{ vi: "Khách du lịch / ngoài TP. Huế", en: "Tourist / outside Huế City" },
 		],
 		fieldMapping: "siteId / samplingMethod",
 		note: {
-			vi: "Giúp lọc đúng cư dân Huế khi phát Google Form; nếu chọn khách du lịch cần ghi tách nhóm trong samplingMethod.",
-			en: "Screens Huế residents on Google Forms; tag tourists separately in samplingMethod.",
+			vi: "Giúp lọc đúng cư dân Huế khi phát Google Form; nếu là khách du lịch cần ghi tách nhóm riêng.",
+			en: "Screens Huế residents on Google Forms; tag tourists separately in the sampling note.",
 		},
 	},
 	{
@@ -1990,8 +1990,8 @@ export const PRIMARY_SURVEY_QUESTIONNAIRE: readonly PrimarySurveyQuestion[] = [
 			en: "What is your age group and current occupation?",
 		},
 		answerType: {
-			vi: "Chọn 1 (ẩn danh, không PII)",
-			en: "Single choice (anonymous, no PII)",
+			vi: "Chọn 1 (ẩn danh)",
+			en: "Single choice (anonymous)",
 		},
 		options: [
 			{ vi: "18–22 · Sinh viên / học sinh", en: "18–22 · Student" },
@@ -2049,17 +2049,17 @@ export const PRIMARY_SURVEY_QUESTIONNAIRE: readonly PrimarySurveyQuestion[] = [
 		},
 		options: [
 			{
-				vi: "Ngày thường (weekday) / Cuối tuần (weekend)",
+				vi: "Ngày thường / Cuối tuần",
 				en: "Weekday / Weekend",
 			},
-			{ vi: "Sáng (morning: 06:30–10:30)", en: "Morning (06:30–10:30)" },
-			{ vi: "Trưa (midday: 10:30–16:30)", en: "Midday (10:30–16:30)" },
-			{ vi: "Tối (evening: 16:30–22:00)", en: "Evening (16:30–22:00)" },
+			{ vi: "Sáng (06:30–10:30)", en: "Morning (06:30–10:30)" },
+			{ vi: "Trưa (10:30–16:30)", en: "Midday (10:30–16:30)" },
+			{ vi: "Tối (16:30–22:00)", en: "Evening (16:30–22:00)" },
 		],
 		fieldMapping: "dayType / timeSlot",
 		note: {
-			vi: "Khớp trực tiếp kế hoạch mẫu 6 ô (2 loại ngày × 3 khung giờ) trong PrimarySurveyPanel.",
-			en: "Maps directly to the 6-cell sample plan (2 day types × 3 time slots) in PrimarySurveyPanel.",
+			vi: "Khớp trực tiếp kế hoạch mẫu 6 ô (2 loại ngày × 3 khung giờ) trong bảng khảo sát sơ cấp.",
+			en: "Maps directly to the 6-cell sample plan (2 day types × 3 time slots) in the primary survey panel.",
 		},
 	},
 	{
@@ -2078,8 +2078,8 @@ export const PRIMARY_SURVEY_QUESTIONNAIRE: readonly PrimarySurveyQuestion[] = [
 				vi: "Đi làm / Học tập / Gặp gỡ / Du lịch / Mang đi",
 				en: "Work / Study / Meetup / Tourism / Takeaway",
 			},
-			{ vi: "Tại quán (in_store)", en: "In store (in_store)" },
-			{ vi: "Đặt qua ứng dụng giao hàng (app)", en: "Delivery app (app)" },
+			{ vi: "Tại quán", en: "In store" },
+			{ vi: "Đặt qua ứng dụng giao hàng", en: "Delivery app" },
 		],
 		fieldMapping: "purpose / channel",
 		note: {
@@ -2109,7 +2109,7 @@ export const PRIMARY_SURVEY_QUESTIONNAIRE: readonly PrimarySurveyQuestion[] = [
 		],
 		fieldMapping: "recentSpendVnd / willingnessToPayVnd",
 		note: {
-			vi: "Tách biệt rõ giữa chi tiêu thực tế gần nhất (recentSpendVnd) và mức sẵn lòng trả WTP (willingnessToPayVnd).",
+			vi: "Tách biệt rõ giữa chi tiêu thực tế gần nhất và mức sẵn lòng trả tối đa (WTP).",
 			en: "Keep actual recent spend separate from stated willingness to pay (WTP).",
 		},
 	},
@@ -2117,8 +2117,8 @@ export const PRIMARY_SURVEY_QUESTIONNAIRE: readonly PrimarySurveyQuestion[] = [
 		id: "q7",
 		number: 7,
 		question: {
-			vi: "[Q4 chuẩn] Nếu chọn giữa quán cách 3 phút đi bộ giá 35.000đ và quán cách 10 phút đi bộ giá 25.000đ, bạn chọn bên nào?",
-			en: "[Standard Q4] Between a 3-minute walk at 35,000 VND and a 10-minute walk at 25,000 VND, which would you choose?",
+			vi: "Nếu chọn giữa quán cách 3 phút đi bộ giá 35.000đ và quán cách 10 phút đi bộ giá 25.000đ, bạn chọn bên nào?",
+			en: "Between a 3-minute walk at 35,000 VND and a 10-minute walk at 25,000 VND, which would you choose?",
 		},
 		answerType: {
 			vi: "Chọn 1",
@@ -2126,19 +2126,19 @@ export const PRIMARY_SURVEY_QUESTIONNAIRE: readonly PrimarySurveyQuestion[] = [
 		},
 		options: [
 			{
-				vi: "Quán cách 3 phút · 35.000đ (near_35k)",
-				en: "3-min walk · 35,000 VND (near_35k)",
+				vi: "Quán cách 3 phút · 35.000đ",
+				en: "3-min walk · 35,000 VND",
 			},
 			{
-				vi: "Quán cách 10 phút · 25.000đ (walk_25k)",
-				en: "10-min walk · 25,000 VND (walk_25k)",
+				vi: "Quán cách 10 phút · 25.000đ",
+				en: "10-min walk · 25,000 VND",
 			},
-			{ vi: "Không chọn bên nào (neither)", en: "Neither (neither)" },
+			{ vi: "Không chọn bên nào", en: "Neither" },
 		],
 		fieldMapping: "tradeoffChoice",
 		note: {
-			vi: "Khớp 1:1 với 3 mã chuẩn của PriceTradeoffChoice trong ứng dụng.",
-			en: "Matches the 3 exact PriceTradeoffChoice enum values in the app.",
+			vi: "Khớp trực tiếp với 3 lựa chọn đánh đổi trong biểu mẫu khảo sát.",
+			en: "Matches the 3 trade-off options in the survey form.",
 		},
 	},
 	{
@@ -2188,19 +2188,19 @@ export function buildPrimarySurveyQuestionnaireText(
 	const vi = locale === "vi";
 	const header = vi
 		? [
-				"BỘ 8 CÂU HỎI KHẢO SÁT SƠ CẤP MẪU — QUÁN CÀ PHÊ PHƯỜNG THUẬN HÓA, TP. HUẾ",
-				"Lưu ý: Bộ câu hỏi mẫu dùng để thu thập dữ liệu thật (0 phiếu giả). Không ghi tên, SĐT, email hoặc GPS cá nhân.",
+				"BỘ 8 CÂU HỎI KHẢO SÁT SƠ CẤP MẪU: QUÁN CÀ PHÊ PHƯỜNG THUẬN HÓA, TP. HUẾ",
+				"Lưu ý: Bộ câu hỏi mẫu dùng để thu thập dữ liệu thực tế. Không ghi tên, SĐT, email hoặc GPS cá nhân.",
 				"",
 			]
 		: [
 				"SAMPLE 8-QUESTION PRIMARY SURVEY — THUẬN HÓA WARD CAFÉ, HUẾ CITY",
-				"Note: Template for collecting real primary data (0 fabricated responses). Do not collect name, phone, email, or personal GPS.",
+				"Note: Template for collecting real primary data. Do not collect name, phone, email, or personal GPS.",
 				"",
 			];
 
 	const body = PRIMARY_SURVEY_QUESTIONNAIRE.flatMap((q) => [
 		`${q.number}. ${q.question[locale]}`,
-		`   ${vi ? "Dạng trả lời" : "Type"}: ${q.answerType[locale]} | ${vi ? "Trường app" : "App field"}: ${q.fieldMapping}`,
+		`   ${vi ? "Dạng trả lời" : "Type"}: ${q.answerType[locale]}`,
 		...q.options.map((opt) => `   - ${opt[locale]}`),
 		`   ${vi ? "Ghi chú" : "Note"}: ${q.note[locale]}`,
 		"",

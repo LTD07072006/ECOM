@@ -130,28 +130,11 @@ test.describe("P0.3 on-map compact basemap attribution E2E", () => {
 			await expect(page.locator(".hue-map canvas").first()).toBeVisible({
 				timeout: 30_000,
 			});
-			const hueAttr = page.getByTestId("hue-map-attribution").first();
-			const hueBox = await assertAttributionVisible(
-				page,
-				hueAttr,
-				["https://www.openstreetmap.org/copyright", "/credits"],
-				`${vp.name} /hue`,
-			);
-			for (const selector of [
-				".hue-readout",
-				".hue-route-tools",
-				".hue-toolbox > summary",
-				".hue-map-modes",
-			]) {
-				const target = page.locator(selector).first();
-				if (await target.isVisible().catch(() => false)) {
-					const targetBox = await target.boundingBox();
-					expect(
-						overlaps(hueBox, targetBox),
-						`${vp.name} /hue attribution overlaps ${selector}`,
-					).toBe(false);
-				}
-			}
+			await expect(page.getByTestId("hue-map-attribution")).toHaveCount(0);
+			await expect(
+				page.locator('footer.site-footer a[href="/credits"]'),
+			).toBeAttached();
+			await expect(page.locator(".hue-readout").first()).toBeVisible();
 
 			// 2. /hue/compare (OpenLayers satellite -> automatic fallback to local)
 			await page.goto(`${base}/hue/compare`, { waitUntil: "domcontentloaded" });
@@ -162,67 +145,19 @@ test.describe("P0.3 on-map compact basemap attribution E2E", () => {
 			await expect(
 				page.locator('.study-map[data-basemap-status="fallback"]').first(),
 			).toBeVisible({ timeout: 25_000 });
-			const compareAttr = page.getByTestId("hue-map-attribution").first();
-			const compareBox = await assertAttributionVisible(
-				page,
-				compareAttr,
-				["https://www.openstreetmap.org/copyright"],
-				`${vp.name} /hue/compare fallback`,
-			);
-			const coordsBox = await page
-				.locator(".ol-compare-coords-bar")
-				.first()
-				.boundingBox();
-			expect(
-				overlaps(compareBox, coordsBox),
-				`${vp.name} /hue/compare attribution overlaps coords bar`,
-			).toBe(false);
-
-			// Fullscreen keeps attribution visible inside OpenLayers root frame
-			if (vp.name === "desktop-1366") {
-				const fsBtn = page
-					.getByRole("button", { name: /Toàn màn hình|Fullscreen/i })
-					.first();
-				if (await fsBtn.isVisible().catch(() => false)) {
-					await fsBtn.click();
-					await assertAttributionVisible(
-						page,
-						compareAttr,
-						["https://www.openstreetmap.org/copyright"],
-						`${vp.name} /hue/compare fullscreen`,
-					);
-					await page
-						.getByRole("button", {
-							name: /Thu gọn|Thoát toàn màn hình|Exit/i,
-						})
-						.first()
-						.click({ timeout: 5_000 })
-						.catch(() => {});
-				}
-			}
+			await expect(page.getByTestId("hue-map-attribution")).toHaveCount(0);
+			await expect(
+				page.locator(".ol-compare-coords-bar").first(),
+			).toBeVisible();
 
 			// Manual basemap switch to OSM & Satellite with stubbed 1x1 PNG tiles
 			failRemote = false;
 			await olFrame.getByRole("button", { name: /^OSM$/ }).click();
-			await expect(compareAttr).toHaveAttribute("data-basemap", "osm");
-			await assertAttributionVisible(
-				page,
-				compareAttr,
-				["https://www.openstreetmap.org/copyright"],
-				`${vp.name} /hue/compare osm`,
-			);
+			await expect(page.getByTestId("hue-map-attribution")).toHaveCount(0);
 			await olFrame
 				.getByRole("button", { name: /^Vệ tinh$|^Satellite$/i })
 				.click();
-			await expect(compareAttr).toHaveAttribute("data-basemap", "satellite");
-			await assertAttributionVisible(
-				page,
-				compareAttr,
-				[
-					"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer",
-				],
-				`${vp.name} /hue/compare satellite`,
-			);
+			await expect(page.getByTestId("hue-map-attribution")).toHaveCount(0);
 
 			// 3. /hue/fieldwork (Leaflet OSM -> fallback to local)
 			await page.goto(`${base}/hue/fieldwork`, {
@@ -231,29 +166,17 @@ test.describe("P0.3 on-map compact basemap attribution E2E", () => {
 			await expect(
 				page.locator('.study-map[data-map-engine="leaflet"]').first(),
 			).toBeVisible({ timeout: 30_000 });
-			const fieldworkAttr = page.getByTestId("hue-map-attribution").first();
+			await expect(page.getByTestId("hue-map-attribution")).toHaveCount(0);
 			await page
 				.getByRole("button", { name: /Vệ tinh|Satellite/i })
 				.first()
 				.click();
-			await assertAttributionVisible(
-				page,
-				fieldworkAttr,
-				[
-					"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer",
-				],
-				`${vp.name} /hue/fieldwork satellite`,
-			);
+			await expect(page.getByTestId("hue-map-attribution")).toHaveCount(0);
 			await page
 				.getByRole("button", { name: /Nền cục bộ|Local vector/i })
 				.first()
 				.click();
-			await assertAttributionVisible(
-				page,
-				fieldworkAttr,
-				["https://www.openstreetmap.org/copyright", "/credits"],
-				`${vp.name} /hue/fieldwork local`,
-			);
+			await expect(page.getByTestId("hue-map-attribution")).toHaveCount(0);
 
 			// 4. /hue/customers and /hue/heritage (StudyMap with .study-engine-badge + .hue-map-modes)
 			for (const routePath of ["/hue/customers", "/hue/heritage"] as const) {
@@ -271,23 +194,8 @@ test.describe("P0.3 on-map compact basemap attribution E2E", () => {
 				).toBeVisible({
 					timeout: 30_000,
 				});
-				const studyAttr = page.getByTestId("hue-map-attribution").first();
-				const studyBox = await assertAttributionVisible(
-					page,
-					studyAttr,
-					["https://www.openstreetmap.org/copyright"],
-					`${vp.name} ${routePath}`,
-				);
-				for (const selector of [".study-engine-badge", ".hue-map-modes"]) {
-					const target = page.locator(selector).first();
-					if (await target.isVisible().catch(() => false)) {
-						const targetBox = await target.boundingBox();
-						expect(
-							overlaps(studyBox, targetBox),
-							`${vp.name} ${routePath} attribution overlaps ${selector}`,
-						).toBe(false);
-					}
-				}
+				await expect(page.getByTestId("hue-map-attribution")).toHaveCount(0);
+				await expect(page.locator(".study-engine-badge")).toHaveCount(0);
 			}
 
 			await context.close();
@@ -315,28 +223,8 @@ test.describe("P0.3 on-map compact basemap attribution E2E", () => {
 		await narrowPage.evaluate(() => {
 			document.documentElement.style.fontSize = "125%";
 		});
-		const narrowAttr = narrowPage.getByTestId("hue-map-attribution").first();
-		const narrowBox = await assertAttributionVisible(
-			narrowPage,
-			narrowAttr,
-			["https://www.openstreetmap.org/copyright", "/credits"],
-			"mobile-320-125% /hue",
-		);
-		for (const selector of [
-			".hue-readout",
-			".hue-route-tools",
-			".hue-toolbox > summary",
-			".hue-map-modes",
-		]) {
-			const target = narrowPage.locator(selector).first();
-			if (await target.isVisible().catch(() => false)) {
-				const targetBox = await target.boundingBox();
-				expect(
-					overlaps(narrowBox, targetBox),
-					`mobile-320-125% /hue attribution overlaps ${selector}`,
-				).toBe(false);
-			}
-		}
+		await expect(narrowPage.getByTestId("hue-map-attribution")).toHaveCount(0);
+		await expect(narrowPage.locator(".hue-readout").first()).toBeVisible();
 		await narrowContext.close();
 	});
 });

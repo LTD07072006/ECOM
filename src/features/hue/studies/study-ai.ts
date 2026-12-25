@@ -670,15 +670,22 @@ export async function askStudyAi(
 				ok: false,
 				message:
 					response.status === 429
-						? "Quá nhiều câu hỏi. Thử lại sau ít phút. / Too many questions; try again shortly."
-						: "Không nhận được câu trả lời. / No answer received.",
+						? request.locale === "vi"
+							? "Quá nhiều câu hỏi. Thử lại sau ít phút."
+							: "Too many questions; try again shortly."
+						: request.locale === "vi"
+							? "Không nhận được câu trả lời."
+							: "No answer received.",
 			};
 		const body: unknown = await response.json();
 		const answer = readStudyAiAnswer(isRecord(body) ? body.data : null);
 		if (!answer)
 			return {
 				ok: false,
-				message: "Phản hồi không hợp lệ. / Invalid response.",
+				message:
+					request.locale === "vi"
+						? "Phản hồi không hợp lệ."
+						: "Invalid response.",
 			};
 		const warnings = [...answer.warnings];
 		const redactionNote = studyAiRedactionWarning(
@@ -706,8 +713,8 @@ export async function askStudyAi(
 					: "A centre is private, so centres were kept local; the answer uses selected wards (and consented finance) only."
 				: hasCatalogueOnly
 					? request.locale === "vi"
-						? "Có mốc công khai chưa gắn mã POI nên danh sách tâm không được gửi để giữ đúng nhãn A/B; kết quả chỉ tính theo địa bàn đã chọn (và số liệu tài chính nếu đồng ý)."
-						: "A public landmark has no POI id, so centres were kept local to preserve A/B labels; the answer uses selected wards (and consented finance) only."
+						? "Có mốc công khai chưa gắn dữ liệu địa điểm nên danh sách tâm không được gửi để giữ đúng thứ tự A/B; kết quả chỉ tính theo địa bàn đã chọn (và số liệu tài chính nếu đồng ý)."
+						: "A public landmark is not linked to a place entry, so centres were kept local to preserve A/B ordering; the answer uses selected wards (and consented finance) only."
 					: null;
 			if (
 				omittedNote &&
@@ -734,7 +741,7 @@ export async function askStudyAi(
 		}
 		return {
 			ok: false,
-			message: "Mất kết nối. / Connection lost.",
+			message: request.locale === "vi" ? "Mất kết nối." : "Connection lost.",
 		};
 	} finally {
 		if (timer !== undefined) clearTimeout(timer);

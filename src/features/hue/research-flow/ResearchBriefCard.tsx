@@ -70,7 +70,7 @@ const copy: Record<Locale, Copy> = {
 		constraints: "Costs and capacity (optional)",
 		rentCost: "Monthly rent (₫)",
 		otherFixedCost: "Other fixed costs / month (₫)",
-		fixedCost: "Total fixed cost (₫, fallback)",
+		fixedCost: "Total fixed cost (₫, when not split)",
 		fixedCostHint:
 			"When rent and other fixed costs are entered separately, they are kept distinct and never double-counted with total fixed cost.",
 		variableCost: "Variable cost per order (₫)",

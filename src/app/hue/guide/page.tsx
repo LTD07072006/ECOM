@@ -9,14 +9,14 @@ export async function generateMetadata(): Promise<Metadata> {
 	const { locale } = await getI18n();
 	if (locale === "vi")
 		return {
-			title: "Hướng dẫn Huế V5",
+			title: "Hướng dẫn sử dụng · Bản đồ Huế",
 			description:
-				"Hướng dẫn từng bước sáu trang Huế V5: bản đồ, địa bàn, khách hàng, mặt bằng A/B/C, Tìm Top 5, PDF nâng cao, thực địa và bản sắc Huế; phạm vi, điểm số, dữ liệu, quyền riêng tư và xử lý sự cố.",
+				"Hướng dẫn từng bước sáu trang Bản đồ Huế: bản đồ, địa bàn, khách hàng, mặt bằng A/B/C, Tìm Top 5, PDF nâng cao, thực địa và bản sắc Huế; phạm vi, điểm số, dữ liệu, quyền riêng tư và xử lý sự cố.",
 		};
 	return {
-		title: "Huế V5 guide",
+		title: "Huế Map User Guide",
 		description:
-			"Step-by-step guide to the six Huế V5 pages: map, areas, customers, A/B/C sites, Find Top 5, advanced PDF, fieldwork and heritage; scope, scores, data, privacy and troubleshooting.",
+			"Step-by-step guide to the six Huế Map pages: map, areas, customers, A/B/C sites, Find Top 5, advanced PDF, fieldwork and heritage; scope, scores, data, privacy and troubleshooting.",
 	};
 }
 

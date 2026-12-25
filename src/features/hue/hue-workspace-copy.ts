@@ -168,7 +168,7 @@ const vi: WorkspaceCopy = {
 	files: {
 		ready: "{count} đối tượng",
 		failed: "Lỗi: {message}",
-		failedShape: "Tệp không phải FeatureCollection",
+		failedShape: "Định dạng tệp dữ liệu bản đồ không hợp lệ",
 		failedNetwork: "Không tải được tệp",
 		loading: "Đang tải…",
 		retry: "Thử lại",
@@ -283,7 +283,7 @@ const vi: WorkspaceCopy = {
 					label: "CDLA-Permissive-2.0",
 					href: "/hue/CDLA-Permissive-2.0.txt",
 				},
-				". Tệp kết hợp vẫn phát hành theo ODbL 1.0; bản trích độc lập nằm ở data/hue/places.json.",
+				". Tệp kết hợp vẫn phát hành theo ODbL 1.0.",
 			],
 			[
 				{ label: "Phương pháp và độ phủ", href: "/hue/OSM.md" },
@@ -299,7 +299,7 @@ const vi: WorkspaceCopy = {
 		off: "Nhãn bổ sung: tắt",
 		toggleAria: "Bật hoặc tắt nhãn lớp dữ liệu bổ sung",
 		overlayNote:
-			"Chỉ bật/tắt nhãn bổ sung của các lớp dữ liệu ECOM (phường/xã, POI, doanh nghiệp, đường, số nhà); không ảnh hưởng chữ vẽ sẵn trong nền raster VIETMAP.",
+			"Chỉ bật/tắt nhãn bổ sung của các lớp dữ liệu phân tích (phường/xã, POI, doanh nghiệp, đường, số nhà); không ảnh hưởng chữ vẽ sẵn trong nền raster VIETMAP.",
 	},
 	basemapMenu: {
 		label: "Nguồn nền",
@@ -320,7 +320,7 @@ const vi: WorkspaceCopy = {
 			},
 			local: {
 				name: "Nền nội bộ",
-				description: "Ranh giới phường, xã và đường nội bộ (MapLibre)",
+				description: "Ranh giới phường, xã và đường nội bộ",
 			},
 		},
 		unavailable: {
@@ -334,7 +334,8 @@ const vi: WorkspaceCopy = {
 		items: {
 			original: {
 				label: "Nguyên bản",
-				description: "Chỉ hiển thị nền VIETMAP nguyên gốc, ẩn lớp phủ ECOM.",
+				description:
+					"Chỉ hiển thị nền VIETMAP nguyên gốc, ẩn lớp dữ liệu phân tích.",
 			},
 			explore: {
 				label: "Khám phá",
@@ -398,7 +399,7 @@ const en: WorkspaceCopy = {
 	files: {
 		ready: "{count} features",
 		failed: "Error: {message}",
-		failedShape: "The file is not a FeatureCollection",
+		failedShape: "The map data file format is invalid",
 		failedNetwork: "The file could not be loaded",
 		loading: "Loading…",
 		retry: "Retry",
@@ -512,7 +513,7 @@ const en: WorkspaceCopy = {
 					label: "CDLA-Permissive-2.0",
 					href: "/hue/CDLA-Permissive-2.0.txt",
 				},
-				". The combined file stays under ODbL 1.0; the standalone extract is data/hue/places.json.",
+				". The combined file stays under ODbL 1.0.",
 			],
 			[
 				{ label: "Method and coverage", href: "/hue/OSM.md" },
@@ -526,9 +527,9 @@ const en: WorkspaceCopy = {
 	labels: {
 		on: "Extra labels: on",
 		off: "Extra labels: off",
-		toggleAria: "Turn ECOM overlay labels on or off",
+		toggleAria: "Turn analysis overlay labels on or off",
 		overlayNote:
-			"Toggles ECOM vector overlay labels (wards, POIs, companies, roads, house numbers) only; text baked into VIETMAP raster tiles stays unchanged.",
+			"Toggles analysis overlay labels (wards, POIs, companies, roads, house numbers) only; text baked into VIETMAP raster tiles stays unchanged.",
 	},
 	basemapMenu: {
 		label: "Basemap source",
@@ -550,7 +551,7 @@ const en: WorkspaceCopy = {
 			},
 			local: {
 				name: "Local basemap",
-				description: "Built-in wards and street geometry (MapLibre)",
+				description: "Built-in wards and street geometry",
 			},
 		},
 		unavailable: {
@@ -564,7 +565,7 @@ const en: WorkspaceCopy = {
 		items: {
 			original: {
 				label: "Original",
-				description: "Clean VIETMAP basemap with ECOM overlays hidden.",
+				description: "Clean VIETMAP basemap with analysis overlays hidden.",
 			},
 			explore: {
 				label: "Explore",

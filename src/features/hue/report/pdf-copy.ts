@@ -35,7 +35,7 @@ const vi = {
 	priorityLeader: "{letter} · {name} — {score}/100",
 	priorityTop: "Thứ tự đề xuất #{rank} · {name} — {score}/100",
 	priorityTie:
-		"Đồng hạng: {letters} — cần khảo sát thực địa trước khi kết luận.",
+		"Đồng hạng: {letters}. Cần khảo sát thực địa trước khi kết luận.",
 	priorityNone: "Chưa đủ dữ liệu để đề xuất vị trí khảo sát.",
 	limitationTitle: "Hạn chế chính",
 	limitationThin: "Mẫu mỏng: {names} có dưới 10 POI cùng ngành trong vòng.",
@@ -59,9 +59,9 @@ const vi = {
 	topEmpty:
 		"Không có mốc nào đạt ngưỡng chấm điểm. Hãy mở rộng phạm vi hoặc tải lớp dữ liệu còn thiếu rồi chạy lại.",
 	topDiversityOn:
-		"Thứ tự đề xuất · khoảng cách tối thiểu {meters} m giữa các tâm (min(250 m, bán kính / 2)).",
+		"Thứ tự đề xuất · khoảng cách tối thiểu {meters} m giữa các tâm (tối thiểu 250 m hoặc nửa bán kính, lấy mức nhỏ hơn).",
 	topDiversityOff: "Thứ tự theo điểm thuần (không lọc khoảng cách).",
-	topTieNote: "Đồng hạng trong 1e-6: {ranks}. Thứ tự hiển thị ổn định theo ID.",
+	topTieNote: "Đồng hạng (chênh lệch không đáng kể): {ranks}.",
 	topCandidateScope:
 		"Nguồn ứng viên: POI có tên đã công bố. Quét {examined} POI; chấm {scored}/{valid} mốc hợp lệ; {eligible} có điểm; {skipped} bỏ qua.",
 	topRejected: "Lý do loại: {reasons}.",
@@ -144,11 +144,11 @@ const vi = {
 		"{status} · {metric} · vị trí {location} / tài chính {finance}. {note}",
 	conclusion: "Kết luận và phương pháp",
 	orderingTop:
-		"Xếp giảm dần theo scoreRaw; chỉ làm tròn khi hiển thị; đồng hạng khi chênh lệch ≤ 1e-6, thứ tự ổn định theo ID.",
+		"Xếp theo điểm gốc chưa làm tròn; đồng hạng khi chênh lệch không đáng kể.",
 	orderingDiversity:
-		"Quy tắc đa dạng vị trí giữ khoảng cách tối thiểu min(250 m, bán kính / 2) giữa các tâm đã nhận, tách khỏi công thức chấm điểm.",
+		"Quy tắc đa dạng vị trí giữ khoảng cách tối thiểu 250 m hoặc nửa bán kính (lấy mức nhỏ hơn) giữa các tâm đã nhận, tách khỏi công thức chấm điểm.",
 	orderingComparison:
-		"Thứ tự so sánh dùng đúng cấu hình Compare; không tính lại phân vị theo các điểm thắng cuộc.",
+		"Thứ tự so sánh dùng đúng cấu hình đang chọn; không tính lại phân vị theo các điểm thắng cuộc.",
 	fieldChecks:
 		"Chỉ phục vụ khảo sát ban đầu. Cần kiểm tra lối vào, giá thuê, lưu lượng thực địa; không suy đoán doanh thu, mặt tiền, giá thuê hoặc lượng khách.",
 	methodTitle: "Phụ lục phương pháp",
@@ -169,17 +169,17 @@ const vi = {
 		"Báo cáo không dùng ảnh nền nhà cung cấp; bản đồ là vector nội bộ từ dữ liệu dự án.",
 		"Không cộng các vòng chồng lấn thành tổng khách hàng.",
 	],
-	limitThinSites: "Hạn mức mẫu mỏng: {names}.",
+	limitThinSites: "Các điểm mẫu mỏng: {names}.",
 	limitTopCounts:
 		"Ứng viên: {valid} hợp lệ / {scored} đã chấm / {eligible} có điểm / {skipped} bỏ qua.",
 	limitRejected: "Đã loại: {reasons}.",
 	sourcesTitle: "Nguồn, giấy phép và ghi công",
-	fontCredit: "Phông chữ: Be Vietnam Pro · SIL OFL 1.1 (nhúng subset).",
+	fontCredit: "Phông chữ: Be Vietnam Pro · SIL OFL 1.1.",
 	yes: "Có",
 	no: "Không",
 	none: "Không có",
-	researchAddonOption: "Phụ lục nghiên cứu 6 tiêu chí (A1–A6)",
-	researchAppendixTitle: "Phụ lục nghiên cứu 6 tiêu chí (A1–A6)",
+	researchAddonOption: "Phụ lục nghiên cứu 6 tiêu chí",
+	researchAppendixTitle: "Phụ lục nghiên cứu 6 tiêu chí",
 	researchQuestionsTitle: "1. Sáu câu hỏi quyết định",
 	researchEvidenceTitle: "2. Bảng bằng chứng bốn trụ cột",
 	researchEvidenceEmpty: "Chưa có dòng bằng chứng.",
@@ -195,12 +195,12 @@ const vi = {
 	researchDecisionsEmpty: "Chưa có quyết định ứng viên.",
 	researchShortlistSummary:
 		"Rút gọn: {keep} giữ · {defer} tạm hoãn · {reject} loại",
-	researchDeferAll: "Tất cả tạm hoãn (defer all)",
+	researchDeferAll: "Tạm hoãn tất cả phương án",
 	researchDecisionCols: [
 		"Vị trí",
 		"Hạng GIS",
 		"Hành động",
-		"Kết luận & mã lý do",
+		"Kết luận & lý do",
 		"Bước tiếp theo",
 	] as readonly string[],
 	researchShortlistLabels: {
@@ -210,7 +210,7 @@ const vi = {
 	} as Record<string, string>,
 	researchVerificationTitle: "4. Chất lượng xác minh, hạn chế & ngày dữ liệu",
 	researchVerificationLine:
-		"Xác minh: {verified} đã xác minh · {pending} chờ · {disputed} tranh chấp — {note}",
+		"Xác minh: {verified} đã xác minh · {pending} chờ · {disputed} mâu thuẫn. {note}",
 	researchDataDatesLabel: "Ngày dữ liệu (tách biệt với ngày xuất {exportDate})",
 	researchDataDatesEmpty: "Chưa ghi nhận ngày dữ liệu.",
 	researchHistoryTitle: "5. So sánh trước/sau & theo dõi kết quả",
@@ -233,7 +233,7 @@ const vi = {
 	researchOutcomeCols: [
 		"Vị trí / kỳ",
 		"Trạng thái",
-		"Đơn hàng 0",
+		"Ghi nhận 0 đơn",
 		"Giả định cần rà soát",
 	] as readonly string[],
 	researchOutcomeStatuses: {
@@ -342,9 +342,9 @@ const en: typeof vi = {
 	topEmpty:
 		"No place reached the scoring threshold. Widen the scope or load the missing data layer, then run again.",
 	topDiversityOn:
-		"Recommended order · minimum spacing {meters} m between centres (min(250 m, radius / 2)).",
+		"Recommended order · minimum spacing {meters} m between centres (minimum 250 m or half the radius, whichever is smaller).",
 	topDiversityOff: "Pure score order (no spacing filter).",
-	topTieNote: "Tied within 1e-6: {ranks}. Display order is stable by ID.",
+	topTieNote: "Tied (negligible score difference): {ranks}.",
 	topCandidateScope:
 		"Candidate source: published named POIs. Scanned {examined} POIs; evaluated {scored}/{valid} valid places; {eligible} scored; {skipped} skipped.",
 	topRejected: "Rejected reasons: {reasons}.",
@@ -427,11 +427,11 @@ const en: typeof vi = {
 		"{status} · {metric} · location {location} / finance {finance}. {note}",
 	conclusion: "Conclusion and method",
 	orderingTop:
-		"Sorted by descending scoreRaw; rounded for display only; ties within 1e-6 keep stable ID order.",
+		"Sorted by unrounded score; tied when the score difference is negligible.",
 	orderingDiversity:
-		"The spacing rule keeps at least min(250 m, radius / 2) between accepted centres, separate from scoring.",
+		"The spacing rule keeps at least 250 m or half the radius (whichever is smaller) between accepted centres, separate from scoring.",
 	orderingComparison:
-		"Comparison order uses the exact Compare configuration; percentiles are not recomputed on winners.",
+		"Comparison order uses the exact selected configuration; percentiles are not recomputed on winners.",
 	fieldChecks:
 		"For an initial survey only. Check entrances, rent and actual footfall in person; infer no revenue, frontage, rent or footfall.",
 	methodTitle: "Method appendix",
@@ -457,12 +457,12 @@ const en: typeof vi = {
 		"Candidates: {valid} valid / {scored} scored / {eligible} with score / {skipped} skipped.",
 	limitRejected: "Rejected: {reasons}.",
 	sourcesTitle: "Sources, licences and credits",
-	fontCredit: "Font: Be Vietnam Pro · SIL OFL 1.1 (subset embedded).",
+	fontCredit: "Font: Be Vietnam Pro · SIL OFL 1.1.",
 	yes: "Yes",
 	no: "No",
 	none: "None",
-	researchAddonOption: "Six-criteria research appendix (A1–A6)",
-	researchAppendixTitle: "Six-criteria research appendix (A1–A6)",
+	researchAddonOption: "Six-criteria research appendix",
+	researchAppendixTitle: "Six-criteria research appendix",
 	researchQuestionsTitle: "1. Six decision questions",
 	researchEvidenceTitle: "2. Four-pillar evidence table",
 	researchEvidenceEmpty: "No evidence rows yet.",
@@ -483,7 +483,7 @@ const en: typeof vi = {
 		"Site",
 		"GIS rank",
 		"Action",
-		"Conclusion & reason codes",
+		"Conclusion & reasons",
 		"Next action",
 	] as readonly string[],
 	researchShortlistLabels: {
@@ -517,7 +517,7 @@ const en: typeof vi = {
 	researchOutcomeCols: [
 		"Site / period",
 		"Status",
-		"Zero order",
+		"Zero orders recorded",
 		"Assumptions to review",
 	] as readonly string[],
 	researchOutcomeStatuses: {

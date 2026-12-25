@@ -319,8 +319,10 @@ export function SiteMarkets({
 															<tr>
 																<th>{vi ? "Nhóm" : "Group"}</th>
 																<th>n (%)</th>
-																<th>{vi ? "TV chi (đ)" : "Med. spend"}</th>
-																<th>{vi ? "TV WTP (đ)" : "Med. WTP"}</th>
+																<th>
+																	{vi ? "Trung vị chi (đ)" : "Med. spend"}
+																</th>
+																<th>{vi ? "Trung vị WTP (đ)" : "Med. WTP"}</th>
 															</tr>
 														</thead>
 														<tbody>

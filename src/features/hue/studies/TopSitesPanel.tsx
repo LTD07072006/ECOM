@@ -72,8 +72,7 @@ const copy = {
 		counts:
 			"{valid} ứng viên hợp lệ · đã chấm {scored} · có điểm {eligible} · chọn {selected}",
 		skipped: "Bỏ qua {count} mốc vì quá gần mốc đã chọn.",
-		runMeta: "{dataVersion} · {formulaVersion} · {wardName}",
-		rank: "Hạng",
+		runMeta: "Phạm vi: {wardName}",
 		select: "Chọn so sánh",
 		locate: "Định vị",
 		details: "Chi tiết",
@@ -115,11 +114,11 @@ const copy = {
 		runFailed: "Lần tìm bị lỗi. Thử lại.",
 		stale: "Đầu vào đã đổi; kết quả cũ không còn hiệu lực.",
 		openPdf: "Tải PDF từ kết quả này",
-		rawV2: "v2 gốc",
+		rawV2: "điểm thô",
 		smoothedNote:
-			"Điểm xếp hạng đã làm trơn thận trọng Empirical-Bayes (lower-tail, k = 5, prior ≤ 20%); ưu tiên điểm tin cậy cao.",
+			"Điểm xếp hạng đã được điều chỉnh thận trọng để tránh ưu tiên sai các điểm thiếu dữ liệu tham khảo.",
 		lowEvidenceTitle:
-			"Vị trí bằng chứng mỏng — xếp riêng để tránh thiên lệch thiếu dữ liệu OSM ({count})",
+			"Vị trí bằng chứng mỏng: xếp riêng để tránh thiên lệch thiếu dữ liệu OSM ({count})",
 		lowEvidenceNote:
 			"Các điểm này có điểm hợp lệ nhưng ít hơn 5 POI cùng ngành hoặc ít hơn 10 POI tham chiếu trong vòng, nên được tách riêng khỏi Top 5 chính thay vì trộn lẫn.",
 		noQualifiedButLow:
@@ -164,8 +163,7 @@ const copy = {
 		counts:
 			"{valid} valid candidates · {scored} scored · {eligible} with a score · {selected} selected",
 		skipped: "{count} sites skipped for being too close to an accepted one.",
-		runMeta: "{dataVersion} · {formulaVersion} · {wardName}",
-		rank: "Rank",
+		runMeta: "Scope: {wardName}",
 		select: "Select for comparison",
 		locate: "Locate",
 		details: "Details",
@@ -207,11 +205,11 @@ const copy = {
 		runFailed: "The search failed. Try again.",
 		stale: "Inputs changed; the old result no longer applies.",
 		openPdf: "Download PDF from these results",
-		rawV2: "raw v2",
+		rawV2: "unadjusted",
 		smoothedNote:
-			"Ranking score uses conservative lower-tail Empirical-Bayes smoothing (k = 5, prior ≤ 20%); high-confidence sites are prioritized.",
+			"Ranking scores are adjusted conservatively to avoid over-ranking sites with sparse reference data.",
 		lowEvidenceTitle:
-			"Low-evidence sites — ranked separately to avoid OSM blind-spot bias ({count})",
+			"Low-evidence sites: ranked separately to avoid OSM blind-spot bias ({count})",
 		lowEvidenceNote:
 			"These scored candidates have fewer than 5 recorded same-industry POIs or fewer than 10 reference POIs in the circle, so they are separated from the main Top 5.",
 		noQualifiedButLow:
@@ -263,11 +261,39 @@ function fill(template: string, values: Record<string, string>): string {
 	return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 }
 
-function reasonList(run: TopRun): string {
+function formatTopReason(reason: string, locale: "vi" | "en"): string {
+	const vi = locale === "vi";
+	if (reason === "axis:access:unloaded")
+		return vi
+			? "chưa tải lớp đường để tính Tiếp cận"
+			: "road layer not loaded for Access";
+	if (reason === "axis:demand:unloaded" || reason === "missing:wards")
+		return vi
+			? "chưa tải lớp phường/xã để tính Nhu cầu"
+			: "ward layer not loaded for Demand";
+	if (reason === "axis:competition:unloaded" || reason === "missing:pois")
+		return vi
+			? "chưa tải lớp địa điểm để tính Cạnh tranh"
+			: "place layer not loaded for Competition";
+	if (reason === "missing:roads")
+		return vi ? "chưa tải lớp đường" : "road layer not loaded";
+	if (reason === "missing:companies")
+		return vi ? "chưa tải lớp cơ sở mẫu" : "sample business layer not loaded";
+	if (reason.startsWith("missing:")) {
+		const rest = reason.slice("missing:".length);
+		return vi ? `thiếu dữ liệu (${rest})` : `missing data (${rest})`;
+	}
+	if (reason.startsWith("reason:")) {
+		return reason.slice("reason:".length).replaceAll("_", " ");
+	}
+	return reason;
+}
+
+function reasonList(run: TopRun, locale: "vi" | "en"): string {
 	return (
 		Object.entries(run.rejected)
 			.filter(([, count]) => count > 0)
-			.map(([reason, count]) => `${reason} (${count})`)
+			.map(([reason, count]) => `${formatTopReason(reason, locale)} (${count})`)
 			.join(", ") || "—"
 	);
 }
@@ -276,6 +302,7 @@ function axisLead(
 	site: TopSite,
 	weights: Pillars,
 	text: PanelCopy,
+	locale: "vi" | "en",
 ): string | null {
 	const percentiles = site.result.percentiles;
 	if (!percentiles) return null;
@@ -285,8 +312,20 @@ function axisLead(
 		if (percentiles[axis] * weights[axis] > percentiles[best] * weights[best])
 			best = axis;
 	}
+	const axisLabels: Record<(typeof axes)[number], string> =
+		locale === "vi"
+			? {
+					demand: "Nhu cầu",
+					competition: "Cạnh tranh",
+					access: "Tiếp cận đường",
+				}
+			: {
+					demand: "Demand",
+					competition: "Competition",
+					access: "Road access",
+				};
 	return fill(text.axisLead, {
-		axis: best,
+		axis: axisLabels[best],
 		value: percentiles[best].toFixed(1),
 	});
 }
@@ -700,13 +739,8 @@ export function TopSitesPanel({
 							</p>
 							<p className="hue-hint">
 								{fill(text.runMeta, {
-									dataVersion: run_.dataVersion,
-									formulaVersion: run_.formulaVersion,
 									wardName: run_.wardName || text.city,
 								})}
-								{run_.rankingFormulaVersion
-									? ` · ${run_.rankingFormulaVersion}`
-									: ""}
 							</p>
 							{run_.rankingFormulaVersion ? (
 								<p className="hue-hint">{text.smoothedNote}</p>
@@ -720,13 +754,13 @@ export function TopSitesPanel({
 										: `${fill(text.none, {
 												valid: String(run_.valid),
 												scored: String(run_.scored),
-											})} ${text.empty} ${reasonList(run_)}`}
+											})} ${text.empty} ${reasonList(run_, locale)}`}
 								</p>
 							) : run_.sites.length < TOP_SITE_LIMIT ? (
 								<p className="hue-hint">
 									{fill(text.few, {
 										count: String(run_.sites.length),
-										reasons: reasonList(run_),
+										reasons: reasonList(run_, locale),
 									})}
 								</p>
 							) : null}
@@ -863,17 +897,14 @@ export function TopSitesPanel({
 														<p>
 															{text.notRental} {text.verify}
 														</p>
-														{result.reason ? (
-															<p>
-																{fill(text.missing, { reason: result.reason })}
-															</p>
-														) : null}
 													</div>
 												);
 											})()}
 											{result.reason ? (
 												<span className="top-warning">
-													{fill(text.missing, { reason: result.reason })}
+													{fill(text.missing, {
+														reason: formatTopReason(result.reason, locale),
+													})}
 												</span>
 											) : null}
 											<div className="study-actions">
@@ -930,7 +961,9 @@ export function TopSitesPanel({
 													<p>
 														{text.axes}:{" "}
 														{result.percentiles
-															? `demand ${result.percentiles.demand.toFixed(1)} · competition ${result.percentiles.competition.toFixed(1)} · access ${result.percentiles.access.toFixed(1)}`
+															? locale === "vi"
+																? `Nhu cầu ${result.percentiles.demand.toFixed(1)} · Cạnh tranh ${result.percentiles.competition.toFixed(1)} · Tiếp cận ${result.percentiles.access.toFixed(1)}`
+																: `Demand ${result.percentiles.demand.toFixed(1)} · Competition ${result.percentiles.competition.toFixed(1)} · Access ${result.percentiles.access.toFixed(1)}`
 															: "—"}
 													</p>
 													<p>
@@ -943,7 +976,8 @@ export function TopSitesPanel({
 															: "—"}
 													</p>
 													<p>
-														{text.why}: {axisLead(site, weights, text) ?? "—"}
+														{text.why}:{" "}
+														{axisLead(site, weights, text, locale) ?? "—"}
 													</p>
 													<p>
 														{confidenceTierLabel(confidence.tier, locale)} (

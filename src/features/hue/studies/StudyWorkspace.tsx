@@ -236,7 +236,18 @@ export function Study({
 					{vi
 						? "Thiếu lớp dữ liệu, không đọc số thiếu là 0"
 						: "Missing layers; missing counts are not zeros"}
-					: {errors.join(", ")}{" "}
+					:{" "}
+					{errors
+						.map((layer) => {
+							const labels: Record<string, [string, string]> = {
+								wards: ["ranh giới phường/xã", "ward boundaries"],
+								pois: ["địa điểm (POI)", "POIs"],
+								companies: ["cơ sở mẫu", "sample establishments"],
+								roads: ["mạng lưới đường", "road network"],
+							};
+							return labels[layer]?.[vi ? 0 : 1] ?? layer;
+						})
+						.join(", ")}{" "}
 					<button
 						type="button"
 						onClick={() =>

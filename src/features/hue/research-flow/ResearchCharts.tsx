@@ -235,7 +235,7 @@ export function WtpDemandCurveChart({
 						>
 							{isEn
 								? `Peak rev: ${formatVndCompact(peak.priceVnd, locale)}`
-								: `Đỉnh DT: ${formatVndCompact(peak.priceVnd, locale)}`}
+								: `Đỉnh doanh thu: ${formatVndCompact(peak.priceVnd, locale)}`}
 						</text>
 					</g>
 				) : null}

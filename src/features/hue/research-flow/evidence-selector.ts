@@ -614,14 +614,24 @@ function buildReconciliationObservationsFromRecords(
 		}
 		const isVerified = isFieldVerifiedPriceObservation(row);
 		const channelLabel = row.channel === "app" ? "app" : "tại quán";
+		const verificationMethodLabels: Record<string, string> = {
+			on_site_menu: "menu tại quán",
+			receipt: "hóa đơn",
+			photo_board: "ảnh bảng giá",
+			public_menu: "menu công khai",
+		};
+		const verificationLabel =
+			(row.verificationMethod
+				? verificationMethodLabels[row.verificationMethod]
+				: undefined) ?? "đã kiểm tra thực địa";
 		const priceLabel = `${new Intl.NumberFormat("vi-VN").format(row.regularPriceVnd)} đ (${row.servingSize}, ${channelLabel})`;
 		items.push({
 			id: `recon-price-${row.id}`,
-			claim: `Giá ${row.shopName.trim()} — ${row.itemName.trim()} (${row.servingSize}, ${channelLabel})`,
+			claim: `Giá ${row.shopName.trim()}: ${row.itemName.trim()} (${row.servingSize}, ${channelLabel})`,
 			mapBasis,
 			fieldObservation: isVerified
-				? `${priceLabel} [${row.verificationMethod}]`
-				: `${priceLabel} [menu công khai, chưa xác minh thực địa]`,
+				? `${priceLabel} (${verificationLabel})`
+				: `${priceLabel} (menu công khai, chưa xác minh thực địa)`,
 			observedAt: toVnDateOnly(row.observedAt),
 			status: isVerified ? "match" : "unverifiable",
 			nextAction: isVerified

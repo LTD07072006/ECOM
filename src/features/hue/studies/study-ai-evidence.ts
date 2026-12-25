@@ -371,7 +371,7 @@ function limitsFor(locale: Locale, totals: StudyAiTotals): string[] {
 	const shared = sharedDefinitions[locale];
 	return locale === "vi"
 		? [
-				`Phép đếm dùng ảnh chụp công bố: ${n.format(totals.pois)} POI (${n.format(totals.namedPois)} có tên); ${n.format(totals.companySample)} cơ sở thuộc mẫu (chưa xác minh), ${n.format(totals.companyReview)} dòng chờ rà soát không tính; ${n.format(totals.wards)} đơn vị hành chính.`,
+				`Phép đếm dùng dữ liệu công bố: ${n.format(totals.pois)} POI (${n.format(totals.namedPois)} có tên); ${n.format(totals.companySample)} cơ sở thuộc mẫu (chưa xác minh), ${n.format(totals.companyReview)} dòng chờ rà soát không tính; ${n.format(totals.wards)} đơn vị hành chính.`,
 				shared.poi,
 				shared.sample,
 				shared.legalEntity,
@@ -620,20 +620,20 @@ export type StudyReplyReason =
 
 const replyNotice: Record<StudyReplyReason, Record<Locale, string>> = {
 	"no-consent": {
-		vi: "Chưa đồng ý gửi bảng tổng hợp cho nhà cung cấp AI, nên câu trả lời dưới đây do quy tắc tính tại máy chủ.",
-		en: "You have not agreed to send the summary to an AI provider, so the server's rule table answered below.",
+		vi: "Chưa đồng ý gửi bảng tổng hợp cho nhà cung cấp AI, nên câu trả lời dưới đây được tổng hợp trực tiếp từ dữ liệu công bố.",
+		en: "You have not agreed to send the summary to an AI provider, so the answer below summarizes the published data directly.",
 	},
 	unavailable: {
-		vi: "Trợ lý AI chưa được cấu hình, nên câu trả lời dưới đây do quy tắc tính tại máy chủ.",
-		en: "No AI provider is configured, so the server's rule table answered below.",
+		vi: "Trợ lý AI chưa được cấu hình, nên câu trả lời dưới đây được tổng hợp trực tiếp từ dữ liệu công bố.",
+		en: "No AI provider is configured, so the answer below summarizes the published data directly.",
 	},
 	outage: {
-		vi: "Không kết nối được dịch vụ AI, nên câu trả lời dưới đây do quy tắc tính tại máy chủ.",
-		en: "The AI service did not answer, so the server's rule table answered below.",
+		vi: "Không kết nối được dịch vụ AI, nên câu trả lời dưới đây được tổng hợp trực tiếp từ dữ liệu công bố.",
+		en: "The AI service did not answer, so the answer below summarizes the published data directly.",
 	},
 	invalid: {
-		vi: "Câu trả lời của mô hình không khớp bằng chứng (số, phạm vi hoặc nguồn) nên đã bị loại; bảng quy tắc thay thế.",
-		en: "The model answer did not match the evidence (numbers, scope or sources), so it was rejected and the rule table stands in.",
+		vi: "Câu trả lời của mô hình không khớp bằng chứng (số, phạm vi hoặc nguồn) nên đã bị loại; phần dưới đây tổng hợp trực tiếp từ dữ liệu công bố.",
+		en: "The model answer did not match the evidence (numbers, scope or sources), so it was rejected; the summary below comes directly from the published data.",
 	},
 };
 
@@ -667,10 +667,10 @@ export function composeStudyReply(
 	if (evidence.centers.length > 0) {
 		const centers = evidence.centers.map((center) => {
 			const where = center.name
-				? `${center.name}${center.publicId ? `, ${center.publicId}` : ""}`
+				? center.name
 				: vi
 					? "điểm tự chọn"
-					: "a taken point";
+					: "a custom point";
 			return vi
 				? `Tâm ${center.label} (${where}), bán kính ${n.format(center.radiusKm)} km: ${n.format(center.pois)} POI tính cả mốc, ${n.format(center.industry)} ${evidence.industryLabel}, ${n.format(center.companies)} cơ sở thuộc mẫu (chưa xác minh)`
 				: `Centre ${center.label} (${where}), ${n.format(center.radiusKm)} km radius: ${n.format(center.pois)} POIs including the anchor, ${n.format(center.industry)} ${evidence.industryLabel}, ${n.format(center.companies)} sample establishments (unverified)`;

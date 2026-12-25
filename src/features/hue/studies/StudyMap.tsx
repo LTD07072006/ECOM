@@ -1,4 +1,5 @@
 "use client";
+import "../hue-attribution.css";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../../lib/i18n/provider";
 import {
@@ -236,10 +237,6 @@ export const StudyMap = memo(function StudyMap({
 		},
 		[stylePreset],
 	);
-	const showEngineBadge =
-		Boolean(engineBadge) &&
-		mapStatus !== "unsupported" &&
-		mapStatus !== "error";
 	const draggable = !!onMovePin;
 	const lastFocus = useRef<string | null>(null);
 	const lastRadiusFit = useRef<{
@@ -483,36 +480,7 @@ export const StudyMap = memo(function StudyMap({
 					onMapReady?.(m);
 				}}
 				pointMode={pointMode}
-			>
-				{showEngineBadge ? (
-					<div
-						className="study-engine-badge"
-						role="status"
-						aria-live="polite"
-						style={{
-							position: "absolute",
-							insetBlockEnd: "0.5rem",
-							insetInlineEnd: "0.5rem",
-							zIndex: 3,
-							pointerEvents: "none",
-							maxInlineSize: "calc(100% - 1rem)",
-							padding: "0.2rem 0.55rem",
-							borderRadius: "999px",
-							background: "rgba(20, 45, 67, 0.86)",
-							color: "#ffffff",
-							fontSize: "0.72rem",
-							fontWeight: 600,
-							lineHeight: 1.3,
-							whiteSpace: "nowrap",
-							overflow: "hidden",
-							textOverflow: "ellipsis",
-							boxShadow: "0 1px 4px rgba(15, 23, 42, 0.25)",
-						}}
-					>
-						{engineBadge}
-					</div>
-				) : null}
-			</HueMap>
+			/>
 		</div>
 	);
 });

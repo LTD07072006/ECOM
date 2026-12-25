@@ -165,19 +165,16 @@ test.describe("Huế desktop 1366x768", () => {
 		});
 	}
 
-	test("the map tools never cover the credits or the basemap logo", async ({
+	test("the map tools never cover the readout or credits link", async ({
 		page,
 	}) => {
 		await openHue(page);
 		await expect(
-			page.locator(".hue-map .maplibregl-ctrl-logo").first(),
-		).toBeVisible({
-			timeout: 20_000,
-		});
+			page.locator(
+				".hue-map .maplibregl-ctrl-logo, .hue-map .mapboxgl-ctrl-logo",
+			),
+		).toBeHidden();
 		const credits = await creditBoxes(page);
-		expect(
-			credits.filter((item) => item.label === "logo").length,
-		).toBeGreaterThan(0);
 		await expect(
 			page.locator('footer.site-footer a[href="/credits"]'),
 		).toBeAttached();
@@ -318,20 +315,17 @@ test.describe("Huế mobile 390x844", () => {
 		await expect(sheet.locator(".hue-detail-bar")).toContainText(/\S/);
 	});
 
-	test("the map tools stay clear of the credits and the basemap logo", async ({
+	test("the map tools stay clear of the readout and hide vendor logos", async ({
 		page,
 	}) => {
 		await openHue(page);
-		await expect(page.locator(".hue-map .maplibregl-ctrl-logo")).toBeVisible({
-			timeout: 20000,
-		});
+		await expect(page.locator(".hue-map .maplibregl-ctrl-logo")).toBeHidden();
 		const summary = page.locator(".hue-toolbox > summary");
 		await expect(summary).toBeVisible();
 		await summary.click();
 		const panel = page.locator(".hue-tools-panel");
 		await expect(panel).toBeVisible();
 		const boxes = await creditBoxes(page);
-		expect(boxes.length).toBeGreaterThan(0);
 		for (const { label, box } of boxes)
 			expect(
 				overlaps(await panel.boundingBox(), box),

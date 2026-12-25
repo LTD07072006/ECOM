@@ -703,7 +703,8 @@ describe("ExportPdf dialog", () => {
 		expect(html).toContain("Download advanced PDF");
 		expect(html).toContain("Report title");
 		expect(html).toContain("Method appendix");
-		expect(html).toContain("Six-criteria research appendix (A1–A6)");
+		expect(html).toContain("Six-criteria research appendix");
+		expect(html).not.toContain("A1–A6");
 		expect(html).not.toContain("Phụ lục A1–A6");
 		expect(html).toContain("The road layer is not loaded");
 		expect(html).toContain("The POI layer is not loaded");

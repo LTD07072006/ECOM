@@ -7,8 +7,8 @@
 export type Locale = "vi" | "en";
 
 export const MACRO_CONTEXT_DISCLAIMER: Record<Locale, string> = {
-	vi: "Bối cảnh vĩ mô cấp thành phố/cụm trường chỉ để tham khảo khi đọc kết quả — không thay đổi điểm site-score v2 và không suy ra doanh thu hay lưu lượng ở cấp phường hoặc từng điểm.",
-	en: "City-level macro and campus context is for reference only — it does not alter site-score v2 and must not be extrapolated into ward-level or site-level revenue or footfall.",
+	vi: "Bối cảnh vĩ mô cấp thành phố và cụm trường chỉ dùng để tham khảo khi đọc kết quả, không thay đổi điểm sàng lọc mặt bằng và không suy ra doanh thu hay lưu lượng ở cấp phường hoặc từng điểm.",
+	en: "City-level macro and campus context is for reference only; it does not alter the site screening score and must not be extrapolated into ward-level or site-level revenue or footfall.",
 };
 
 export type HueCampusPoiRef = {

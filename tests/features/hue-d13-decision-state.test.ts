@@ -263,7 +263,7 @@ describe("D13 shared decision derivation — 0 / 1 / 2 / 3 states", () => {
 		});
 		expect(roadsMissing.decisionStatus).toBe("blocked_missing_layer");
 		expect(roadsMissing.primaryAction).toContain("lớp đường");
-		expect(roadsMissing.primaryAction).toContain("tải hoặc thử lại");
+		expect(roadsMissing.primaryAction).toMatch(/tải hoặc thử lại/i);
 		expect(roadsMissing.primaryAction).not.toContain("Hoãn");
 		expect(
 			buildSixQuestions({

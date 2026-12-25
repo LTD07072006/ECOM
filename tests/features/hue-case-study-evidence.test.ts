@@ -168,14 +168,14 @@ describe("Hue case study structured evidence data (P1-01 & P1-02)", () => {
 		expect(textVi).toContain("BỘ 8 CÂU HỎI KHẢO SÁT SƠ CẤP MẪU");
 		expect(textVi).toContain("1.");
 		expect(textVi).toContain("8.");
-		expect(textVi).toContain("near_35k");
-		expect(textVi).toContain("walk_25k");
+		expect(textVi).toContain("Quán cách 3 phút · 35.000đ");
+		expect(textVi).toContain("Quán cách 10 phút · 25.000đ");
 
 		const textEn = buildPrimarySurveyQuestionnaireText("en");
 		expect(textEn).toContain("SAMPLE 8-QUESTION PRIMARY SURVEY");
 		expect(textEn).toContain("1.");
 		expect(textEn).toContain("8.");
-		expect(textEn).toContain("willingnessToPayVnd");
+		expect(textEn).toContain("willingness to pay (WTP)");
 	});
 });
 
@@ -194,7 +194,10 @@ describe("CaseStudyEvidenceSection rendering (VI & EN, collapsed <details>)", ()
 		expect(htmlVi).toContain("Highlands Coffee");
 		expect(htmlVi).toContain("Lam Cafè");
 		expect(htmlVi).toContain("TTTM Quảng Điền");
-		expect(htmlVi).toContain("P1-02");
+		expect(htmlVi).toContain(
+			"Bằng chứng nghiên cứu điển hình: Cà phê Thuận Hóa",
+		);
+		expect(htmlVi).not.toContain("P1-02");
 		expect(htmlVi).not.toContain("src/features/");
 		expect(htmlVi).not.toContain("11c3a96");
 
@@ -224,9 +227,9 @@ describe("CaseStudyEvidenceSection rendering (VI & EN, collapsed <details>)", ()
 		expect(htmlVi).toContain('data-testid="primary-survey-kit"');
 		expect(htmlVi).toContain('data-testid="copy-questionnaire-btn"');
 		expect(htmlVi).toContain("Chưa thu thập");
-		expect(htmlVi).toContain("WTP — mức sẵn lòng chi trả");
+		expect(htmlVi).toContain("Mức sẵn lòng chi trả (WTP)");
 		expect(htmlVi).toContain("Bộ 8 câu hỏi khảo sát sơ cấp mẫu");
-		expect(htmlVi).toContain("Sao chép bộ câu hỏi (Copy questionnaire)");
+		expect(htmlVi).toContain("Sao chép bộ câu hỏi");
 		expect(htmlVi).not.toContain("src/features/");
 		expect(htmlVi).not.toContain("11c3a96");
 
@@ -240,7 +243,7 @@ describe("CaseStudyEvidenceSection rendering (VI & EN, collapsed <details>)", ()
 		expect(htmlEn).toContain("40,000");
 		expect(htmlEn).toContain('data-testid="primary-survey-kit"');
 		expect(htmlEn).toContain("Not collected");
-		expect(htmlEn).toContain("WTP — willingness to pay");
+		expect(htmlEn).toContain("Willingness to pay (WTP)");
 		expect(htmlEn).toContain("Sample 8-Question Primary Survey");
 		expect(htmlEn).toContain("Copy questionnaire");
 	});
@@ -262,7 +265,7 @@ describe("CaseStudyEvidenceSection rendering (VI & EN, collapsed <details>)", ()
 		expect(htmlVi).toContain('data-testid="primary-survey-kit"');
 		expect(htmlVi).toContain("Giá thuê được chủ mặt bằng xác nhận");
 		expect(htmlVi).toContain("Chưa thu thập");
-		expect(htmlVi).toContain("Copy questionnaire");
+		expect(htmlVi).toContain("Sao chép bộ câu hỏi");
 
 		const htmlEn = renderToStaticMarkup(
 			createElement(CaseStudyEvidenceSection, {

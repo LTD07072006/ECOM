@@ -500,7 +500,7 @@ export function buildSixQuestions(
 			number: 1,
 			question: titles.where_first,
 			answer: vi
-				? "Chưa chọn điểm A hoặc B — hãy chọn điểm A hoặc nạp cặp A/B mẫu để bắt đầu so sánh."
+				? "Chưa chọn điểm A hoặc B. Hãy chọn điểm A hoặc nạp cặp A/B mẫu để bắt đầu so sánh."
 				: "No site A or B selected — choose site A or load the sample A/B pair to start comparing.",
 			detail:
 				comparisonIncluded === false && topLeaderName
@@ -522,7 +522,7 @@ export function buildSixQuestions(
 			number: 1,
 			question: titles.where_first,
 			answer: vi
-				? `Đánh giá riêng điểm ${singleLabel || "A"}${singleCondition ? `: ${singleCondition}` : "."} Gợi ý thêm điểm B để so sánh — chưa tuyên bố thắng và chưa xếp hạng đôi.`
+				? `Đánh giá riêng điểm ${singleLabel || "A"}${singleCondition ? `: ${singleCondition}` : "."} Gợi ý thêm điểm B để so sánh (chưa tuyên bố thắng và chưa xếp hạng đôi).`
 				: `Evaluate site ${singleLabel || "A"} on its own${singleCondition ? `: ${singleCondition}` : "."} Add site B to compare — no winner is declared and no two-site ranking yet.`,
 			status: "partial",
 			targetTab:
@@ -552,7 +552,7 @@ export function buildSixQuestions(
 			number: 1,
 			question: titles.where_first,
 			answer: vi
-				? `Thiếu lớp dữ liệu bắt buộc${missingLayersText ? ` (${missingLayersText})` : ""}. Tải hoặc thử lại lớp còn thiếu trước khi xếp hạng — không coi thiếu là 0.`
+				? `Thiếu lớp dữ liệu bắt buộc${missingLayersText ? ` (${missingLayersText})` : ""}. Tải hoặc thử lại lớp còn thiếu trước khi xếp hạng; không coi thiếu là 0.`
 				: `Missing required layers${missingLayersText ? ` (${missingLayersText})` : ""}. Load or retry missing layers before ranking — never treat missing as zero.`,
 			detail:
 				siteEvidence?.topLimitation ??
@@ -575,7 +575,7 @@ export function buildSixQuestions(
 			number: 1,
 			question: titles.where_first,
 			answer: vi
-				? "Bộ trọng số không hợp lệ — chỉnh ba trọng số không âm, tổng 100% trước khi xếp hạng."
+				? "Bộ trọng số không hợp lệ. Chỉnh ba trọng số không âm, tổng 100% trước khi xếp hạng."
 				: "Weights are invalid — set three non-negative weights summing to 100% before ranking.",
 			status: "blocked",
 			targetTab: "compare",
@@ -586,7 +586,7 @@ export function buildSixQuestions(
 			number: 1,
 			question: titles.where_first,
 			answer: vi
-				? "Chưa đủ hai điểm hợp lệ để xếp hạng — kiểm tra lớp dữ liệu và đầu vào từng điểm, không coi thiếu là 0."
+				? "Chưa đủ hai điểm hợp lệ để xếp hạng. Kiểm tra lớp dữ liệu và đầu vào từng điểm, không coi thiếu là 0."
 				: "Fewer than two valid scored sites to rank — check each site's layers and inputs; never treat missing as zero.",
 			detail: siteEvidence?.topLimitation,
 			status: "blocked",
@@ -598,7 +598,7 @@ export function buildSixQuestions(
 			number: 1,
 			question: titles.where_first,
 			answer: vi
-				? "Các điểm đang đồng hạng ở cấu hình hiện tại — đổi trọng số, bán kính hoặc khảo sát thực địa trước khi quyết định."
+				? "Các điểm đang đồng hạng ở cấu hình hiện tại. Đổi trọng số, bán kính hoặc khảo sát thực địa trước khi quyết định."
 				: "Sites are tied under the current setup — change weights/radius or field-survey before deciding.",
 			status: "partial",
 			targetTab: "compare",
@@ -637,7 +637,7 @@ export function buildSixQuestions(
 						? `Ưu tiên khảo sát thực địa theo thứ tự ${orderText || siteName || "các điểm"} (chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê). Điều kiện cần bổ sung: ${conditionSummary}.`
 						: `Prioritize fieldwork in this order: ${orderText || siteName || "the sites"} (GIS screening only, not ready to sign a lease). Conditions to add: ${conditionSummary}.`
 					: vi
-						? `Ưu tiên khảo sát thực địa ${orderText || siteName || "các điểm"} trước — chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê mặt bằng.`
+						? `Ưu tiên khảo sát thực địa ${orderText || siteName || "các điểm"} trước (chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê mặt bằng).`
 						: `Prioritize fieldwork at ${orderText || siteName || "the sites"} first — GIS screening only, not ready to sign a lease.`,
 			detail:
 				typeof stabilityRow?.value === "string"
@@ -691,7 +691,7 @@ export function buildSixQuestions(
 	} else if (isCustThinSample) {
 		whoParts.push(
 			vi
-				? `Mẫu mỏng${thinProgress ? ` (${thinProgress})` : ""} — cần thu thập thêm phản hồi hợp lệ.`
+				? `Mẫu mỏng${thinProgress ? ` (${thinProgress})` : ""}. Cần thu thập thêm phản hồi hợp lệ.`
 				: `Thin sample${thinProgress ? ` (${thinProgress})` : ""} — collect more valid responses.`,
 		);
 	} else {
@@ -813,7 +813,7 @@ export function buildSixQuestions(
 	if (sameIndRow?.status === "missing_layer") {
 		compParts.push(
 			vi
-				? "Lớp POI chưa nạp — không coi là 0 đối thủ."
+				? "Lớp POI chưa nạp; không coi là 0 đối thủ."
 				: "POI layer missing — never treat as 0 competitors.",
 		);
 	} else if (sameIndVal !== null) {
@@ -1133,28 +1133,28 @@ export function buildExecutiveSummary(
 				? withoutTrailingPeriod(decision.conditions[0].condition)
 				: null;
 			primaryAction = vi
-				? `Chỉ có điểm ${singleLabel || "A"}: đánh giá riêng${singleCondition ? ` — ${singleCondition}` : ""}. Gợi ý thêm điểm B để so sánh (chưa tuyên bố thắng, chưa xếp hạng đôi).`
+				? `Chỉ có điểm ${singleLabel || "A"}: đánh giá riêng${singleCondition ? ` (${singleCondition})` : ""}. Gợi ý thêm điểm B để so sánh (chưa tuyên bố thắng, chưa xếp hạng đôi).`
 				: `Only site ${singleLabel || "A"} selected: evaluate it on its own${singleCondition ? ` — ${singleCondition}` : ""}. Add site B to compare (no winner declared, no two-site ranking yet).`;
 			break;
 		}
 		case "missing_layers":
 			primaryAction = vi
-				? `Thiếu lớp dữ liệu bắt buộc${missingLayersText ? ` (${missingLayersText})` : ""} — tải hoặc thử lại lớp còn thiếu trước khi xếp hạng; không coi thiếu là 0.`
+				? `Thiếu lớp dữ liệu bắt buộc${missingLayersText ? ` (${missingLayersText})` : ""}. Tải hoặc thử lại lớp còn thiếu trước khi xếp hạng; không coi thiếu là 0.`
 				: `Missing required layers${missingLayersText ? ` (${missingLayersText})` : ""} — load or retry missing layers before ranking; never treat missing as zero.`;
 			break;
 		case "invalid_weights":
 			primaryAction = vi
-				? "Bộ trọng số không hợp lệ — chỉnh ba trọng số không âm, tổng 100% trước khi xếp hạng."
+				? "Bộ trọng số không hợp lệ. Chỉnh ba trọng số không âm, tổng 100% trước khi xếp hạng."
 				: "Weights are invalid — set three non-negative weights summing to 100% before ranking.";
 			break;
 		case "uncomparable":
 			primaryAction = vi
-				? "Chưa đủ hai điểm hợp lệ để xếp hạng — kiểm tra lớp dữ liệu và đầu vào từng điểm, không coi thiếu là 0."
+				? "Chưa đủ hai điểm hợp lệ để xếp hạng. Kiểm tra lớp dữ liệu và đầu vào từng điểm, không coi thiếu là 0."
 				: "Fewer than two valid scored sites to rank — check each site's layers and inputs; never treat missing as zero.";
 			break;
 		case "tie":
 			primaryAction = vi
-				? "Các điểm đang đồng hạng ở cấu hình hiện tại — đổi trọng số, bán kính hoặc khảo sát thực địa trước khi quyết định."
+				? "Các điểm đang đồng hạng ở cấu hình hiện tại. Đổi trọng số, bán kính hoặc khảo sát thực địa trước khi quyết định."
 				: "Sites are tied under the current setup — change weights/radius or field-survey before deciding.";
 			break;
 		case "defer_all":
@@ -1167,7 +1167,7 @@ export function buildExecutiveSummary(
 		case "verified_sufficient":
 			primaryAction = verifiedParts
 				? vi
-					? `Đã kiểm chứng đủ theo quy tắc hiện hành. Chọn: ${verifiedParts.selected.join(", ") || "—"}; loại: ${verifiedParts.rejected.join(", ") || "không"}. Lý do chọn/loại theo quy tắc hiện hành; rủi ro: ${verifiedParts.risks} Giả định: ${verifiedParts.assumptions} Bước tiếp theo: ${verifiedParts.nextStep} Điều kiện xem xét lại: ${verifiedParts.reconsider}`
+					? `Đã kiểm chứng đủ theo quy tắc hiện hành. Chọn: ${verifiedParts.selected.join(", ") || "—"}; loại: ${verifiedParts.rejected.join(", ") || "không"}. Lý do chọn/loại, rủi ro: ${verifiedParts.risks} Giả định: ${verifiedParts.assumptions} Bước tiếp theo: ${verifiedParts.nextStep} Điều kiện xem xét lại: ${verifiedParts.reconsider}`
 					: `Verified under the current rules. Selected: ${verifiedParts.selected.join(", ") || "—"}; rejected: ${verifiedParts.rejected.join(", ") || "none"}. Reasons follow the current rules. Risks: ${verifiedParts.risks} Assumptions: ${verifiedParts.assumptions} Next step: ${verifiedParts.nextStep} Reconsider when: ${verifiedParts.reconsider}`
 				: vi
 					? "Đã kiểm chứng đủ theo quy tắc hiện hành."

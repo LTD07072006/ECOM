@@ -131,7 +131,7 @@ export function VerificationPanel({
 			<div className="rf-verify-header">
 				<div>
 					<div className="rf-verify-kicker">
-						{isVi ? "A5 · KIỂM CHỨNG" : "A5 · VERIFICATION"}
+						{isVi ? "KIỂM CHỨNG ĐỊA ĐIỂM" : "VERIFICATION"}
 					</div>
 					<h2 id={titleId}>
 						{isVi ? "Đánh giá" : "Evaluation"}{" "}

@@ -197,10 +197,10 @@ describe("workspace copy", () => {
 
 	test("localises a load failure without hiding the HTTP status", () => {
 		expect(failureText(workspaceCopy.vi, failureCodes.shape)).toBe(
-			"Tệp không phải FeatureCollection",
+			"Định dạng tệp dữ liệu bản đồ không hợp lệ",
 		);
 		expect(failureText(workspaceCopy.en, failureCodes.shape)).toBe(
-			"The file is not a FeatureCollection",
+			"The map data file format is invalid",
 		);
 		expect(failureText(workspaceCopy.en, failureCodes.network)).toBe(
 			"The file could not be loaded",

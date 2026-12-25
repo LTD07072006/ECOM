@@ -150,10 +150,10 @@ function evaluationConditions(
 		conditions.push(
 			finite(capacity) && finite(breakEven)
 				? vi
-					? `Công suất tối đa ${formatNumber(capacity, locale)} thấp hơn ngưỡng hòa vốn ${formatNumber(breakEven, locale)} đơn/ngày — đàm phán giảm giá thuê hoặc tăng công suất.`
+					? `Công suất tối đa ${formatNumber(capacity, locale)} thấp hơn ngưỡng hòa vốn ${formatNumber(breakEven, locale)} đơn/ngày. Đàm phán giảm giá thuê hoặc tăng công suất.`
 					: `Max capacity ${formatNumber(capacity, locale)} is below break-even ${formatNumber(breakEven, locale)} orders/day — negotiate lower rent or raise capacity.`
 				: vi
-					? "Công suất thấp hơn ngưỡng hòa vốn — giảm chi phí cố định hoặc tăng công suất trước khi xem xét lại."
+					? "Công suất thấp hơn ngưỡng hòa vốn. Giảm chi phí cố định hoặc tăng công suất trước khi xem xét lại."
 					: "Capacity is below break-even — reduce fixed costs or raise capacity before reconsidering.",
 		);
 		return conditions;
@@ -169,19 +169,19 @@ function evaluationConditions(
 		} else if (reasonCodes.includes("access_constraint")) {
 			conditions.push(
 				vi
-					? "Lối vào không phù hợp — kiểm tra lại tuyến tiếp cận thực tế."
+					? "Lối vào không phù hợp. Kiểm tra lại tuyến tiếp cận thực tế."
 					: "Entrance access is unsuitable — verify the actual approach on site.",
 			);
 		} else if (reasonCodes.includes("demand_below_break_even")) {
 			conditions.push(
 				vi
-					? "Nhu cầu dự kiến thấp hơn ngưỡng hòa vốn — xác minh lại cầu và giá thuê."
+					? "Nhu cầu dự kiến thấp hơn ngưỡng hòa vốn. Xác minh lại cầu và giá thuê."
 					: "Projected demand is below break-even — re-verify demand and rent.",
 			);
 		} else {
 			conditions.push(
 				vi
-					? "Ràng buộc vận hành chưa đạt — bổ sung hoặc điều chỉnh điều kiện trước khi xem xét lại."
+					? "Ràng buộc vận hành chưa đạt. Bổ sung hoặc điều chỉnh điều kiện trước khi xem xét lại."
 					: "Operating constraints are unmet — add or adjust conditions before reconsidering.",
 			);
 		}
@@ -191,7 +191,7 @@ function evaluationConditions(
 	if (evaluation.feasibilityStatus === "unranked_missing_data") {
 		conditions.push(
 			vi
-				? "Thiếu lớp dữ liệu bắt buộc — tải đủ lớp đường/POI và thử lại trước khi xếp hạng."
+				? "Thiếu lớp dữ liệu bắt buộc. Tải đủ lớp đường/POI và thử lại trước khi xếp hạng."
 				: "Required map layers are missing — load roads/POIs and retry before ranking.",
 		);
 		return conditions;
@@ -201,7 +201,7 @@ function evaluationConditions(
 		if (reasonCodes.includes("invalid_scenario")) {
 			conditions.push(
 				vi
-					? "Đầu vào tài chính không hợp lệ — kiểm tra lại giá, chi phí, ngày mở và công suất."
+					? "Đầu vào tài chính không hợp lệ. Kiểm tra lại giá, chi phí, ngày mở và công suất."
 					: "Financial inputs are invalid — check price, costs, open days and capacity.",
 			);
 		} else if (reasonCodes.includes("missing_capacity_or_confirmed_rent")) {
@@ -233,7 +233,7 @@ function evaluationConditions(
 		if (conditions.length === 0) {
 			conditions.push(
 				vi
-					? "Chưa đủ đầu vào khả thi (giá thuê, công suất, khảo sát) — bổ sung trước khi kết luận."
+					? "Chưa đủ đầu vào khả thi (giá thuê, công suất, khảo sát). Bổ sung trước khi kết luận."
 					: "Insufficient feasibility inputs (rent, capacity, survey) — add before concluding.",
 			);
 		}
@@ -283,7 +283,7 @@ function evaluationConditions(
 	// Unknown legacy status: say what is missing instead of guessing a verdict.
 	conditions.push(
 		vi
-			? "Trạng thái đánh giá chưa xác định — kiểm tra lại dữ liệu đầu vào."
+			? "Trạng thái đánh giá chưa xác định. Kiểm tra lại dữ liệu đầu vào."
 			: "Evaluation status is undetermined — check the input data.",
 	);
 	return conditions;

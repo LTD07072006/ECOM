@@ -45,7 +45,7 @@ const COPY = {
 		lede: "Lịch Festival theo ngày đã công bố, niên đại và hiện trạng từng công trình di sản, thông tin tham chiếu bảo tồn cho điểm đang chọn, và bảng tính một ngày áo dài theo ngân sách cùng quỹ thời gian của bạn.",
 		checkedOn: (date: string) => `Đối chiếu nguồn lần cuối: ${date}.`,
 		source: "Nguồn",
-		festivalHeading: "BS-03 · Huế theo mùa lễ hội",
+		festivalHeading: "Huế theo mùa lễ hội",
 		festivalLede:
 			"Khoảng ngày của chương trình Festival Huế 2026 lấy từ kế hoạch và phụ lục chương trình của UBND thành phố Huế. Văn bản nêu ngày, không nêu giờ diễn, nên giờ bắt đầu và kết thúc để trống chứ không được điền thay.",
 		from: "Từ ngày",
@@ -87,7 +87,7 @@ const COPY = {
 			`Cả ${count} lễ hội đã công bố đều đã kết thúc; lịch mùa sau chưa có nguồn.`,
 		organizer: "Đơn vị tổ chức",
 		venue: "Địa điểm",
-		timelineHeading: "HUE-26–29 · Dòng thời gian di sản",
+		timelineHeading: "Dòng thời gian di sản",
 		timelineLede:
 			"Chọn mốc thời gian, triều vua, phong cách kiến trúc và hiện trạng bảo tồn để lọc danh mục công trình. Mỗi mục ghi nguồn riêng; công trình chưa có nguồn phân loại không được gán nhãn.",
 		period: "Mốc thời gian",
@@ -111,7 +111,7 @@ const COPY = {
 		agency: "Cơ quan quản lý",
 		fees: "Biểu phí tham quan công bố",
 		listingTitle: "Ghi danh cấp quần thể",
-		conservationHeading: "HUE-30 · Vùng bảo tồn cho điểm đang chọn",
+		conservationHeading: "Vùng bảo tồn cho điểm đang chọn",
 		conservationLede:
 			"Khoảng cách dưới đây là đường chim bay tới điểm di tích gần nhất có trong dữ liệu. Đây không phải khoảng cách tới ranh giới vùng bảo vệ, và không phải kết luận về quyền xây dựng.",
 		conservationNoSelection:
@@ -132,7 +132,7 @@ const COPY = {
 		save: "Lưu điểm đang chọn vào sổ tay",
 		saved: "Đã gửi điểm đang chọn vào sổ tay địa phương.",
 		noSelection: "Chọn một điểm trên bản đồ trước khi lưu.",
-		aodaiHeading: "HUE-40 · Một ngày áo dài trong ngân sách và quỹ thời gian",
+		aodaiHeading: "Một ngày áo dài trong ngân sách và quỹ thời gian",
 		aodaiLede:
 			"Bảng tính theo số bạn nhập: chưa có bảng giá thuê áo, may đo hay phí chụp ảnh nào được công bố trong nguồn đã đọc, nên mọi khoản tiền đều do bạn điền và tiền cọc luôn được tách khỏi phí dịch vụ.",
 		startAt: "Giờ nhận áo",
@@ -173,7 +173,7 @@ const COPY = {
 		demoNote:
 			"Thời lượng và ngân sách khởi tạo là giá trị mẫu để bạn sửa, không phải số liệu nguồn.",
 		limits:
-			"Lịch, niên đại và hiện trạng công trình ở đây chỉ gồm những gì đã đọc được từ nguồn công khai, không đồng nghĩa với toàn bộ di tích của Huế. Bộ dữ liệu bản đồ là ảnh chụp OSM 03/12/2026 và chưa có đa giác vùng bảo vệ.",
+			"Lịch, niên đại và hiện trạng công trình ở đây chỉ gồm những gì đã đọc được từ nguồn công khai, không đồng nghĩa với toàn bộ di tích của Huế. Bộ dữ liệu bản đồ là dữ liệu trích từ OpenStreetMap ngày 03/12/2026 và chưa có đa giác vùng bảo vệ.",
 		methodology: "Nguồn, cách tính và giới hạn",
 		method: [
 			[
@@ -219,7 +219,7 @@ const COPY = {
 		lede: "The Festival calendar by published dates, the dates and conservation state of each monument, a conservation reference for the selected point, and an áo dài day planner against your own budget and hours.",
 		checkedOn: (date: string) => `Sources last compared: ${date}.`,
 		source: "Source",
-		festivalHeading: "BS-03 · Huế through its festival seasons",
+		festivalHeading: "Huế through its festival seasons",
 		festivalLede:
 			"The Festival Huế 2026 date ranges come from the city's plan and its programme appendix. The documents give dates and no clock times, so start and end times stay empty rather than filled in.",
 		from: "From",
@@ -260,7 +260,7 @@ const COPY = {
 			`All ${count} published events have ended; no next-season calendar is sourced yet.`,
 		organizer: "Organiser",
 		venue: "Venue",
-		timelineHeading: "HUE-26–29 · Heritage timeline",
+		timelineHeading: "Heritage timeline",
 		timelineLede:
 			"Filter the catalogue by period, reign, architectural style and conservation state. Every row cites its own source; a monument with no sourced classification is left unlabelled.",
 		period: "Period",
@@ -284,7 +284,7 @@ const COPY = {
 		agency: "Managing body",
 		fees: "Published visitor fees",
 		listingTitle: "Complex-level inscription",
-		conservationHeading: "HUE-30 · Conservation zone for the selected point",
+		conservationHeading: "Conservation zone for the selected point",
 		conservationLede:
 			"The distance below is a straight line to the nearest monument point in the data. It is not a distance to a protection boundary, and it is not a finding about building rights.",
 		conservationNoSelection:
@@ -305,7 +305,7 @@ const COPY = {
 		save: "Save the selection to the notebook",
 		saved: "The selection was handed to the local notebook.",
 		noSelection: "Select a point on the map before saving.",
-		aodaiHeading: "HUE-40 · An áo dài day inside your budget and hours",
+		aodaiHeading: "An áo dài day inside your budget and hours",
 		aodaiLede:
 			"Arithmetic on the figures you type: no hire, tailoring or photography price list was published in the sources read, so every amount is yours, and the deposit is always reported apart from the service cost.",
 		startAt: "Pick-up time",

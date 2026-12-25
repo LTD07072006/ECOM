@@ -168,22 +168,28 @@ const QUESTIONS_EN_MAP: Readonly<Record<ReportQuestionKeyVi, string>> = {
 const DEFAULT_LIMITATIONS_VI = [
 	"Mẫu mỏng",
 	"Cơ sở mẫu chưa xác minh",
-	"Cắt sông",
-	"Lưu cục bộ",
+	"Vòng khảo sát cắt sông",
+	"Chỉ lưu trên thiết bị này",
 ] as const;
 
 const DEFAULT_LIMITATIONS_EN = [
 	"Thin sample",
 	"Sample businesses are unverified",
-	"River crossing cut",
+	"Survey circle crosses river",
 	"Local-only storage",
 ] as const;
 
-function sanitizePublicText(value: string): string {
+function sanitizePublicText(value: string, locale: Locale = "en"): string {
 	return value
-		.replace(/\bGPS\b/gi, "[redacted]")
-		.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted-email]")
-		.replace(/\b(?:\+84|0)\d{8,10}\b/g, "[redacted-phone]")
+		.replace(/\bGPS\b/gi, locale === "vi" ? "[đã ẩn]" : "[redacted]")
+		.replace(
+			/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,
+			locale === "vi" ? "[đã ẩn email]" : "[redacted-email]",
+		)
+		.replace(
+			/\b(?:\+84|0)\d{8,10}\b/g,
+			locale === "vi" ? "[đã ẩn SĐT]" : "[redacted-phone]",
+		)
 		.trim();
 }
 
@@ -384,11 +390,19 @@ export function buildResearchReportAddon(
 	});
 
 	const latestWeightVersion = input.weightVersions?.at(-1) ?? null;
+	const latestWeightDate = latestWeightVersion?.savedAt
+		? latestWeightVersion.savedAt.slice(0, 10)
+		: null;
 	const weightVersionNote = latestWeightVersion
 		? sanitizePublicText(
-				locale === "en"
-					? `Version ${latestWeightVersion.versionId}`
-					: `Phiên bản ${latestWeightVersion.versionId}`,
+				latestWeightDate
+					? locale === "en"
+						? `Weights saved ${latestWeightDate}`
+						: `Trọng số lưu ngày ${latestWeightDate}`
+					: locale === "en"
+						? "Saved weight configuration"
+						: "Cấu hình trọng số đã lưu",
+				locale,
 			)
 		: null;
 
@@ -420,7 +434,9 @@ export function buildResearchReportAddon(
 		limitations: Object.freeze([
 			...new Set([
 				...defaultLimitations,
-				...(input.limitations ?? []).map(sanitizePublicText),
+				...(input.limitations ?? []).map((item) =>
+					sanitizePublicText(item, locale),
+				),
 			]),
 		]),
 		historyDiff:

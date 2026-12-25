@@ -82,15 +82,15 @@ describe("study ai widget", () => {
 		// The unchecked state still asks: `POST /api/hue/study-ai` answers from the
 		// rule table without a provider call (`aiUsed: false`). The label has to
 		// carry that, so an unlocked button never reads as a consented AI ask.
-		expect(studyAiAskLabel("vi", false)).toBe("Hỏi (chỉ bảng quy tắc)");
+		expect(studyAiAskLabel("vi", false)).toBe("Xem tóm tắt dữ liệu");
 		expect(studyAiAskLabel("vi", true)).toBe("Hỏi Trợ lý AI");
-		expect(studyAiAskLabel("en", false)).toBe("Ask (rule table only)");
+		expect(studyAiAskLabel("en", false)).toBe("Summarize data only");
 		expect(studyAiAskLabel("en", true)).toBe("Ask the AI assistant");
 		const vi = renderToStaticMarkup(
 			createElement(StudyAI, { ...props, page: "compare" as const }),
 		);
 		// Server markup is the untouched, unchecked state.
-		expect(vi).toContain("Hỏi (chỉ bảng quy tắc)");
+		expect(vi).toContain("Xem tóm tắt dữ liệu");
 		expect(vi).not.toContain("Hỏi Trợ lý AI");
 	});
 
@@ -146,7 +146,7 @@ describe("study ai widget", () => {
 			}),
 		);
 		expect(markup).not.toContain("Có tâm riêng");
-		expect(markup).toContain("chưa gắn mã POI");
+		expect(markup).toContain("chưa gắn dữ liệu địa điểm");
 	});
 
 	test("HueAiDrawer renders a discoverable floating launcher in both locales", () => {

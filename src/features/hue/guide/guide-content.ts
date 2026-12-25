@@ -54,15 +54,15 @@ export type GuideSection = {
 };
 
 export const guideMeta = {
-	eyebrow: ["Hướng dẫn sử dụng · V5", "User guide · V5"] as Bilingual,
-	title: ["Hướng dẫn Huế V5", "Huế V5 guide"] as Bilingual,
+	eyebrow: ["Hướng dẫn sử dụng", "User guide"] as Bilingual,
+	title: ["Hướng dẫn sử dụng · Bản đồ Huế", "Huế Map User Guide"] as Bilingual,
 	lede: [
-		"Sáu trang và hai quy trình V5: xem bản đồ, chọn địa bàn, đếm khách hàng, so sánh A/B/C, tìm Top 5, xuất PDF nâng cao, rồi mang kết quả sang Thực địa hoặc tra cứu Bản sắc Huế.",
-		"Six routes and two V5 workflows: read the map, pick areas, count customers, compare A/B/C, find the Top 5, export an advanced PDF, then carry the result to Fieldwork or browse Huế heritage.",
+		"Sáu trang và hai quy trình chính: xem bản đồ, chọn địa bàn, đếm khách hàng, so sánh A/B/C, tìm Top 5, xuất PDF nâng cao, rồi mang kết quả sang Thực địa hoặc tra cứu Bản sắc Huế.",
+		"Six routes and two core workflows: read the map, pick areas, count customers, compare A/B/C, find the Top 5, export an advanced PDF, then carry the result to Fieldwork or browse Huế heritage.",
 	] as Bilingual,
 	note: [
-		"Nội dung bám theo nhãn và luồng thao tác trong mã nguồn hiện tại. Số liệu chỉ hiện khi lớp dữ liệu tải xong; ô thiếu ghi “Chưa có số liệu”, “Chưa tải dữ liệu”, “—”, hoặc “Chưa có dữ liệu” trong báo cáo — không phải 0.",
-		"This guide follows the labels and flows in the current source. Figures appear only after their layer loads; a missing field reads “No data”, “Not loaded yet”, “—”, or “No data yet” in a report — never 0.",
+		"Nội dung bám theo nhãn và luồng thao tác trên giao diện hiện tại. Số liệu chỉ hiện khi lớp dữ liệu tải xong; ô thiếu ghi “Chưa có số liệu”, “Chưa tải dữ liệu”, “—”, hoặc “Chưa có dữ liệu” trong báo cáo, không phải 0.",
+		"This guide follows the labels and flows in the current interface. Figures appear only after their layer loads; a missing field reads “No data”, “Not loaded yet”, “—”, or “No data yet” in a report, never 0.",
 	] as Bilingual,
 	tocTitle: ["Mục lục", "Contents"] as Bilingual,
 	tocLabel: ["Mục lục hướng dẫn Huế", "Huế guide contents"] as Bilingual,
@@ -71,8 +71,8 @@ export const guideMeta = {
 	linksLabel: ["Mở tiếp", "Open next"] as Bilingual,
 	quickLinksLabel: ["Đường dẫn nhanh", "Quick links"] as Bilingual,
 	footer: [
-		"Trang hướng dẫn thuộc giao diện V5, nằm ngoài sáu trang nghiên cứu. Dữ liệu và bản đồ chỉ dùng cho sàng lọc ban đầu; luôn khảo sát thực địa trước khi cam kết.",
-		"This guide is part of the V5 interface and sits outside the six study routes. Data and maps support initial screening only; always verify on site before committing.",
+		"Trang hướng dẫn nằm ngoài sáu trang nghiên cứu. Dữ liệu và bản đồ chỉ dùng cho sàng lọc ban đầu; luôn khảo sát thực địa trước khi cam kết.",
+		"This guide sits outside the six study routes. Data and maps support initial screening only; always verify on site before committing.",
 	] as Bilingual,
 } as const;
 
@@ -139,8 +139,8 @@ export const guideSections: readonly GuideSection[] = [
 		nav: ["Bắt đầu nhanh", "Quick start"],
 		title: ["Bắt đầu nhanh trong 5 phút", "Quick start in 5 minutes"],
 		lede: [
-			"Đây là vòng thao tác chính của bản V5: chọn cà phê, bán kính 500 m và phạm vi, tìm tối đa 5 điểm, chọn 2–3 điểm đưa vào A/B/C, xuất PDF rồi chuyển sang Thực địa.",
-			"This is the main V5 loop: choose coffee, a 500 m radius and a scope, find up to five sites, send two or three into A/B/C, export the PDF and continue to Fieldwork.",
+			"Đây là vòng thao tác chính: chọn cà phê, bán kính 500 m và phạm vi, tìm tối đa 5 điểm, chọn 2–3 điểm đưa vào A/B/C, xuất PDF rồi chuyển sang Thực địa.",
+			"This is the main loop: choose coffee, a 500 m radius and a scope, find up to five sites, send two or three into A/B/C, export the PDF and continue to Fieldwork.",
 		],
 		blocks: [
 			{
@@ -239,8 +239,8 @@ export const guideSections: readonly GuideSection[] = [
 		kicker: ["Trang 1/6", "Route 1/6"],
 		nav: ["Bản đồ Huế", "Huế map"],
 		title: [
-			"Bản đồ Huế — tra cứu, tìm kiếm và đo đạc",
-			"Huế map — find, read and measure",
+			"Bản đồ Huế: tra cứu, tìm kiếm và đo đạc",
+			"Huế map: find, read and measure",
 		],
 		lede: [
 			"Trang /hue mở bằng bản đồ toàn thành phố, thanh tìm kiếm và nút “Lớp (…/6)”. Đây là nơi tra cứu dữ liệu nền trước khi phân tích.",
@@ -320,8 +320,8 @@ export const guideSections: readonly GuideSection[] = [
 							"Change basemap, display mode and labels",
 						],
 						text: [
-							"Trong “Nguồn nền” chọn “VIETMAP”, “WeMap” hoặc “Nền nội bộ”. Với VIETMAP, chọn chế độ “Nguyên bản”, “Khám phá” hoặc “Phân tích” và bấm “Khôi phục mặc định” nếu cần. Trên khung bản đồ dùng “Đổi nền bản đồ”, các lựa chọn “Sáng”, “Tối”, “3D” (nhãn có thể là “Nền: WeMap” hoặc “Nền: tối giản” tùy nền), nút “Nhãn: bật/tắt” và “Nhãn bổ sung: bật/tắt”. Nút “Nhãn bổ sung” chỉ bật/tắt nhãn lớp ECOM, không sửa chữ vẽ sẵn trong nền raster VIETMAP.",
-							"Under “Basemap source” choose “VIETMAP”, “WeMap” or “Local basemap”. For VIETMAP pick “Original”, “Explore” or “Analysis” and “Reset defaults” if needed. On the map frame use “Change the basemap”, “Light”, “Dark”, “3D” (labels may read “Basemap: WeMap” or “Basemap: plain”), “Labels: on/off” and “Extra labels: on/off”. The extra-labels switch only toggles ECOM overlay labels; it never changes text baked into VIETMAP raster tiles.",
+							"Trong “Nguồn nền” chọn “VIETMAP”, “WeMap” hoặc “Nền nội bộ”. Với VIETMAP, chọn chế độ “Nguyên bản”, “Khám phá” hoặc “Phân tích” và bấm “Khôi phục mặc định” nếu cần. Trên khung bản đồ dùng “Đổi nền bản đồ”, các lựa chọn “Sáng”, “Tối”, “3D” (nhãn có thể là “Nền: WeMap” hoặc “Nền: tối giản” tùy nền), nút “Nhãn: bật/tắt” và “Nhãn bổ sung: bật/tắt”. Nút “Nhãn bổ sung” chỉ bật/tắt nhãn của lớp dữ liệu phân tích, không thay đổi chữ có sẵn trên bản đồ nền VIETMAP.",
+							"Under “Basemap source” choose “VIETMAP”, “WeMap” or “Local basemap”. For VIETMAP pick “Original”, “Explore” or “Analysis” and “Reset defaults” if needed. On the map frame use “Change the basemap”, “Light”, “Dark”, “3D” (labels may read “Basemap: WeMap” or “Basemap: plain”), “Labels: on/off” and “Extra labels: on/off”. The extra-labels switch only toggles analysis overlay labels; it never changes text baked into VIETMAP basemap tiles.",
 						],
 						controls: [
 							["Nguồn nền", "Basemap source"],
@@ -371,7 +371,7 @@ export const guideSections: readonly GuideSection[] = [
 					"Pinned points are screening coordinates",
 				],
 				text: [
-					"Điểm trên bản đồ là vị trí sàng lọc tham chiếu, không xác nhận mặt bằng đang cho thuê, lối vào hay giá thuê thực tế. Số POI và cơ sở mẫu là điểm đã ghi trong ảnh chụp dữ liệu, không phải số cơ sở đang mở.",
+					"Điểm trên bản đồ là vị trí sàng lọc tham chiếu, không xác nhận mặt bằng đang cho thuê, lối vào hay giá thuê thực tế. Số POI và cơ sở mẫu là điểm đã ghi trong bộ dữ liệu công bố, không phải số cơ sở đang mở.",
 					"Map points are reference screening coordinates, not confirmation of premises for rent, entrances or actual rent. POI and sample-business figures are points recorded in the data snapshot, not the number of businesses trading today.",
 				],
 			},
@@ -391,8 +391,8 @@ export const guideSections: readonly GuideSection[] = [
 		kicker: ["Trang 2/6", "Route 2/6"],
 		nav: ["Địa bàn", "Areas"],
 		title: [
-			"Địa bàn — xếp hạng 40 phường, xã",
-			"Areas — rank the 40 wards and communes",
+			"Địa bàn: xếp hạng 40 phường, xã",
+			"Areas: rank the 40 wards and communes",
 		],
 		lede: [
 			"Atlas tô một “Chỉ tiêu tô màu” mỗi lần trên 40 đơn vị hành chính đã công bố. Đổi giữa số tuyệt đối và mật độ để thấy đơn vị nào rơi khỏi nhóm dẫn đầu.",
@@ -422,8 +422,8 @@ export const guideSections: readonly GuideSection[] = [
 							"Read the legend and missing areas",
 						],
 						text: [
-							"Năm lớp màu chia theo phân vị trên các đơn vị đang giữ; khoảng trong chú giải là giá trị thật của lớp, không phải thang chia đều. “Vùng thiếu dữ liệu” liệt kê đơn vị chưa có số liệu cho chỉ tiêu đang chọn — “không phải giá trị 0”. “Chưa ghi nhận trong mẫu” nghĩa là ảnh chụp không có điểm, không khẳng định ngoài thực địa không có dịch vụ.",
-							"The five colour classes split by rank across kept units; the range in the legend is the class's real value range, not an equal-value scale. “Units without a figure” lists units with no value for the active metric — “not a measured zero”. “Not recorded in sample” means no point in the snapshot, never proof the service is absent on the ground.",
+							"Năm lớp màu chia theo phân vị trên các đơn vị đang giữ; khoảng trong chú giải là giá trị thật của lớp, không phải thang chia đều. “Vùng thiếu dữ liệu” liệt kê đơn vị chưa có số liệu cho chỉ tiêu đang chọn, “không phải giá trị 0”. “Chưa ghi nhận trong mẫu” nghĩa là bộ dữ liệu công bố không có điểm, không khẳng định ngoài thực địa không có dịch vụ.",
+							"The five colour classes split by rank across kept units; the range in the legend is the class's real value range, not an equal-value scale. “Units without a figure” lists units with no value for the active metric, “not a measured zero”. “Not recorded in sample” means no point in the published dataset, never proof the service is absent on the ground.",
 						],
 						controls: [
 							["Chú giải", "Legend"],
@@ -477,13 +477,13 @@ export const guideSections: readonly GuideSection[] = [
 							"The two Hương banks and service coverage",
 						],
 						text: [
-							"Khối “Hai bờ sông Hương” chia “Bờ Bắc” và “Bờ Nam” theo quy ước nghiên cứu hai phường mỗi bờ, không phải ranh giới công bố hay cách gán bờ cho từng điểm. Khối “Độ phủ và lỗ hổng dịch vụ” đếm trên các đơn vị còn giữ sau điều kiện loại trừ; nhóm không có điểm là lỗ hổng của ảnh chụp, không phải bằng chứng nơi đó không có dịch vụ.",
-							"“The two banks of the Hương” splits “North bank” and “South bank” by the research proxy of two wards per bank — not a published boundary or per-point bank assignment. “Coverage and service gaps” counts over units still kept after exclusions; a group with no point is a gap in the snapshot, not proof the place has no such service.",
+							"Khối “Hai bờ sông Hương” chia “Bờ Bắc” và “Bờ Nam” theo quy ước nghiên cứu hai phường mỗi bờ, không phải ranh giới công bố hay cách gán bờ cho từng điểm. Khối “Độ phủ và khoảng trống dịch vụ” đếm trên các đơn vị còn giữ sau điều kiện loại trừ; nhóm không có điểm là khoảng trống dữ liệu, không phải bằng chứng nơi đó không có dịch vụ.",
+							"“The two banks of the Hương” splits “North bank” and “South bank” by the research proxy of two wards per bank — not a published boundary or per-point bank assignment. “Coverage and service gaps” counts over units still kept after exclusions; a group with no point is a data gap, not proof the place has no such service.",
 						],
 						controls: [
 							["Bờ Bắc", "North bank"],
 							["Bờ Nam", "South bank"],
-							["Độ phủ và lỗ hổng dịch vụ", "Coverage and service gaps"],
+							["Độ phủ và khoảng trống dịch vụ", "Coverage and service gaps"],
 						] as const,
 					},
 				],
@@ -508,8 +508,8 @@ export const guideSections: readonly GuideSection[] = [
 		kicker: ["Trang 3/6", "Route 3/6"],
 		nav: ["Khách hàng", "Customers"],
 		title: [
-			"Khách hàng — đếm hai vòng bán kính",
-			"Customers — count two circles",
+			"Khách hàng: đếm hai vòng bán kính",
+			"Customers: count two circles",
 		],
 		lede: [
 			"Trang Khách hàng so hai tâm khảo sát A/B: chọn ngành đối thủ, bán kính, lớp điểm trên bản đồ rồi đọc bảng đếm và khoảng trống dịch vụ. Mọi số là điểm ghi nhận trong vòng tròn, không phải số khách hay lưu lượng.",
@@ -639,8 +639,8 @@ export const guideSections: readonly GuideSection[] = [
 		kicker: ["Trang 4/6", "Route 4/6"],
 		nav: ["Mặt bằng & A/B/C", "Sites & A/B/C"],
 		title: [
-			"Mặt bằng — so sánh A/B/C trên một cấu hình",
-			"Sites — compare A/B/C on one setup",
+			"Mặt bằng: so sánh A/B/C trên một cấu hình",
+			"Sites: compare A/B/C on one setup",
 		],
 		lede: [
 			"Mặt bằng là bảng điều khiển trung tâm: chọn ngành, chế độ vùng đếm, bán kính và trọng số, chọn tối đa ba điểm A/B/C, rồi đọc kết luận, ma trận độ nhạy, tài chính tự nhập và xuất báo cáo. Tối đa ba điểm; truyền năm điểm vào bảng so sánh sẽ mất hai điểm cuối, nên hãy dùng Top 5 rồi chọn 2–3 điểm.",
@@ -791,7 +791,7 @@ export const guideSections: readonly GuideSection[] = [
 	},
 	{
 		id: "top5",
-		kicker: ["Quy trình V5", "V5 workflow"],
+		kicker: ["Quy trình chính", "Core workflow"],
 		nav: ["Tìm Top 5", "Find Top 5"],
 		title: ["Tìm Top 5 vị trí khảo sát", "Find the Top 5 survey sites"],
 		lede: [
@@ -922,7 +922,7 @@ export const guideSections: readonly GuideSection[] = [
 	},
 	{
 		id: "pdf",
-		kicker: ["Quy trình V5", "V5 workflow"],
+		kicker: ["Quy trình chính", "Core workflow"],
 		nav: ["Xuất PDF nâng cao", "Advanced PDF export"],
 		title: ["Xuất báo cáo PDF nâng cao", "Export the advanced PDF report"],
 		lede: [
@@ -1018,8 +1018,8 @@ export const guideSections: readonly GuideSection[] = [
 		kicker: ["Trang 5/6", "Route 5/6"],
 		nav: ["Thực địa", "Fieldwork"],
 		title: [
-			"Thực địa — tuyến tiếp cận và phiếu khảo sát",
-			"Fieldwork — access routes and survey sheet",
+			"Thực địa: tuyến tiếp cận và phiếu khảo sát",
+			"Fieldwork: access routes and survey sheet",
 		],
 		lede: [
 			"Thực địa dựng hành lang cầu, thứ tự điểm dừng, phép đo tọa độ và phiếu kiểm tra tại chỗ. Phiếu nằm trên thiết bị này; không có gì được gửi đi trừ khi bạn đồng ý và bấm tính tuyến.",
@@ -1164,8 +1164,8 @@ export const guideSections: readonly GuideSection[] = [
 		kicker: ["Trang 6/6", "Route 6/6"],
 		nav: ["Bản sắc Huế", "Huế heritage"],
 		title: [
-			"Bản sắc Huế — địa danh, mùa vụ và thủ tục",
-			"Huế heritage — sights, seasons and procedures",
+			"Bản sắc Huế: địa danh, mùa vụ và thủ tục",
+			"Huế heritage: sights, seasons and procedures",
 		],
 		lede: [
 			"Trang /hue/heritage là bản đồ địa danh kèm bảng công cụ nghiên cứu: phân tích quanh điểm, lịch 12 tháng, làng nghề & ẩm thực, tư liệu & hỗ trợ và trợ lý AI. Mọi số đếm đều nêu rõ nhóm và phạm vi.",
@@ -1275,7 +1275,7 @@ export const guideSections: readonly GuideSection[] = [
 			"Common controls and shortcuts",
 		],
 		lede: [
-			"Bảng tra nhanh các nút và phím tắt đang có trong mã nguồn. Mọi nút đều dùng được bằng bàn phím và có nhãn trợ năng.",
+			"Bảng tra nhanh các nút và phím tắt đang có trên giao diện. Mọi nút đều dùng được bằng bàn phím và có nhãn trợ năng.",
 			"A quick reference to the buttons and keys the source actually implements. Every control works from the keyboard and carries an accessible label.",
 		],
 		blocks: [
@@ -1524,7 +1524,7 @@ export const guideSections: readonly GuideSection[] = [
 							"The AI assistant has its own consent",
 						],
 						text: [
-							"Trong phần “Trợ lý AI”, câu hỏi chỉ được gửi tới nhà cung cấp AI khi bạn tích ô đồng ý; chưa tích thì câu trả lời đến từ bảng quy tắc phía máy chủ và không gửi tới nhà cung cấp AI. Khi đồng ý, yêu cầu gồm câu hỏi và số liệu tài chính đã nhập nếu có; không gửi tâm riêng, ghi chú, câu trả lời khảo sát, điện thoại hay email. Chỉ khớp đúng điểm công khai; không nhập thông tin cá nhân. Kết quả vẫn là phân tích sàng lọc, không phải tư vấn pháp lý hay dự báo.",
+							"Trong phần “Trợ lý AI”, câu hỏi chỉ được gửi tới nhà cung cấp AI khi bạn tích ô đồng ý; chưa tích thì câu trả lời được tổng hợp trực tiếp từ dữ liệu công bố và không gửi tới nhà cung cấp AI. Khi đồng ý, yêu cầu gồm câu hỏi và số liệu tài chính đã nhập nếu có; không gửi tâm riêng, ghi chú, câu trả lời khảo sát, điện thoại hay email. Chỉ khớp đúng điểm công khai; không nhập thông tin cá nhân. Kết quả vẫn là phân tích sàng lọc, không phải tư vấn pháp lý hay dự báo.",
 							"In the “AI assistant”, a question reaches the AI provider only after you tick consent; without it the answer comes from the server rule table and is not sent to the provider. With consent the request includes your question and entered financial figures if any; private centres, notes, survey answers, phone numbers and emails are not sent. Only exact public points are matched; do not type personal details. Outputs remain screening analysis, not legal advice or forecasts.",
 						],
 					},
@@ -1629,8 +1629,8 @@ export const guideSections: readonly GuideSection[] = [
 							"Basemap failed or will not switch",
 						],
 						text: [
-							"WeMap hoặc VIETMAP lỗi sẽ tự chuyển về nền nội bộ MapLibre kèm thông báo và nút “Thử lại”, “Thử WeMap”, “Thử VIETMAP”; nền “Nền nội bộ” vẫn vẽ đủ đường, phường và tên phố. Nếu Google Maps lỗi, bỏ tích “Bật nền Google Maps” rồi tích lại để thử; hộp ghi “Nền Google không tải được. Bản đồ giữ WeMap hoặc MapLibre; bỏ chọn rồi chọn lại để thử lại.” Trên trang Bản đồ Huế, “Nhãn bổ sung” chỉ đổi lớp ECOM, không đổi chữ trên nền raster VIETMAP.",
-							"A failed WeMap or VIETMAP basemap falls back to the local MapLibre basemap with a message and “Retry”, “Try WeMap” or “Try VIETMAP”; “Local basemap” still draws roads, wards and street names. If Google Maps fails, clear “Turn on the Google Maps basemap” and tick it again; the note reads “The Google basemap could not load. The map keeps WeMap or MapLibre; clear the box and tick it again to retry.” On the Huế map, “Extra labels” toggles ECOM overlays only and never edits raster tile text.",
+							"WeMap hoặc VIETMAP lỗi sẽ tự chuyển về nền nội bộ MapLibre kèm thông báo và nút “Thử lại”, “Thử WeMap”, “Thử VIETMAP”; nền “Nền nội bộ” vẫn vẽ đủ đường, phường và tên phố. Nếu Google Maps lỗi, bỏ tích “Bật nền Google Maps” rồi tích lại để thử; hộp ghi “Nền Google không tải được. Bản đồ giữ WeMap hoặc MapLibre; bỏ chọn rồi chọn lại để thử lại.” Trên trang Bản đồ Huế, “Nhãn bổ sung” chỉ đổi nhãn lớp dữ liệu phân tích, không đổi chữ trên nền raster VIETMAP.",
+							"A failed WeMap or VIETMAP basemap falls back to the local MapLibre basemap with a message and “Retry”, “Try WeMap” or “Try VIETMAP”; “Local basemap” still draws roads, wards and street names. If Google Maps fails, clear “Turn on the Google Maps basemap” and tick it again; the note reads “The Google basemap could not load. The map keeps WeMap or MapLibre; clear the box and tick it again to retry.” On the Huế map, “Extra labels” toggles analysis overlay labels only and never edits raster tile text.",
 						],
 					},
 					{
@@ -1649,7 +1649,7 @@ export const guideSections: readonly GuideSection[] = [
 							"Missing consent or no survey aggregate",
 						],
 						text: [
-							"Khách hàng báo “Chưa có đồng ý lưu cục bộ nên không tổng hợp gì.” → bật đồng ý lưu cục bộ trong ngăn Thu thập sơ cấp trước. Nếu đã đồng ý mà vẫn chưa thấy số, kiểm tra thông báo phạm vi: cần chọn ít nhất một phường hoặc một tâm, quan sát đã xác minh và đủ cỡ mẫu tối thiểu cho mỗi nhóm món (“Chỉ có … quan sát hợp lệ… Không hiển thị số tổng hợp.”). Trong Trợ lý AI, chưa tích đồng ý thì chỉ nhận câu trả lời từ bảng quy tắc; Thực địa cần tích đồng ý trước khi “Tính tuyến” gửi dữ liệu.",
+							"Khách hàng báo “Chưa có đồng ý lưu cục bộ nên không tổng hợp gì.” → bật đồng ý lưu cục bộ trong ngăn Thu thập sơ cấp trước. Nếu đã đồng ý mà vẫn chưa thấy số, kiểm tra thông báo phạm vi: cần chọn ít nhất một phường hoặc một tâm, quan sát đã xác minh và đủ cỡ mẫu tối thiểu cho mỗi nhóm món (“Chỉ có … quan sát hợp lệ… Không hiển thị số tổng hợp.”). Trong Trợ lý AI, chưa tích đồng ý thì chỉ nhận phần tổng hợp trực tiếp từ dữ liệu công bố; Thực địa cần tích đồng ý trước khi “Tính tuyến” gửi dữ liệu.",
 							"Customers says “No local-storage consent, so nothing is aggregated.” → give consent in the Primary Survey drawer first. If consent is on but no figures appear, check the scope messages: pick at least one ward or centre, use verified observations and meet the minimum sample per dish group (“Only … verified observations inside this scope… No aggregate is shown.”). In the AI assistant, without consent you get a rule-table answer only; Fieldwork requires consent before “Get the route” sends data.",
 						],
 					},

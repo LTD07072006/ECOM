@@ -752,7 +752,7 @@ export function computeLowBaseHighScenarios(
 		base,
 		high,
 		disclaimer:
-			"Kịch bản Thấp/Cơ sở/Cao do người dùng tự nhập — không phải khoảng tin cậy thống kê.",
+			"Kịch bản Thấp/Cơ sở/Cao do người dùng tự nhập (không phải khoảng tin cậy thống kê).",
 	};
 }
 
@@ -818,7 +818,7 @@ export function evaluatePeriodTrend(
 			delta,
 			percentChange,
 			isSustainedTrend: false,
-			note: "Chỉ có 2 kỳ so sánh — đây là mức thay đổi giữa 2 kỳ, chưa phải xu hướng dài hạn.",
+			note: "Chỉ có 2 kỳ so sánh: đây là mức thay đổi giữa 2 kỳ, chưa phải xu hướng dài hạn.",
 		};
 	}
 	return {

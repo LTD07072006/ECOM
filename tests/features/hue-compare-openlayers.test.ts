@@ -433,12 +433,7 @@ describe("OpenLayersCompareMap & Compare SSR integration and zero default Google
 		expect(htmlVi).not.toContain("hue-map-credits");
 		expect(htmlVi).not.toContain("<details");
 		expect(htmlVi).toContain('class="ol-compare-bottom-dock"');
-		expect(htmlVi).toContain('data-testid="hue-map-attribution"');
-		expect(htmlVi).toContain('data-basemap="satellite"');
-		expect(htmlVi).toContain(
-			'href="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer"',
-		);
-		expect(htmlVi).toContain("Tiles © Esri · Maxar, Earthstar Geographics");
+		expect(htmlVi).not.toContain('data-testid="hue-map-attribution"');
 		expect(htmlVi).not.toContain("maps.googleapis.com");
 
 		const htmlEn = renderToStaticMarkup(
@@ -467,9 +462,7 @@ describe("OpenLayersCompareMap & Compare SSR integration and zero default Google
 		expect(htmlEn).toContain("Cursor:");
 		expect(htmlEn).not.toContain("hue-map-credits");
 		expect(htmlEn).not.toContain("<details");
-		expect(htmlEn).toContain('data-testid="hue-map-attribution"');
-		expect(htmlEn).toContain('data-basemap="satellite"');
-		expect(htmlEn).toContain("Tiles © Esri · Maxar, Earthstar Geographics");
+		expect(htmlEn).not.toContain('data-testid="hue-map-attribution"');
 		expect(htmlEn).not.toContain("maps.googleapis.com");
 	});
 

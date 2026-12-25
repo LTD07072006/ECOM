@@ -73,15 +73,15 @@ const copy: Record<Locale, Copy> = {
 		questionLabel: "Câu hỏi về phạm vi đang chọn",
 		placeholder: "Ví dụ: B có bao nhiêu quán cà phê trong 500 m?",
 		ask: "Hỏi Trợ lý AI",
-		askRules: "Hỏi (chỉ bảng quy tắc)",
+		askRules: "Xem tóm tắt dữ liệu",
 		consentHint:
-			"Chưa tích đồng ý: câu hỏi chỉ được trả lời bằng bảng quy tắc trên máy chủ, không gửi tới nhà cung cấp AI.",
+			"Chưa tích đồng ý: câu hỏi chỉ được tổng hợp trực tiếp từ dữ liệu công bố, không gửi tới nhà cung cấp AI.",
 		asking: "Đang hỏi…",
 		suggestions: "Gợi ý câu hỏi",
 		error: "Chưa hỏi được",
 		tooShort: "Nhập một câu hỏi ngắn trước khi hỏi.",
 		fromModel: "Trả lời từ mô hình",
-		fromRules: "Trả lời từ bảng quy tắc",
+		fromRules: "Tổng hợp từ dữ liệu công bố",
 		warnings: "Lưu ý",
 		gaps: "Còn thiếu",
 		missing: "Chưa có tâm hoặc số liệu cho mục này.",
@@ -97,9 +97,9 @@ const copy: Record<Locale, Copy> = {
 		staleScope:
 			"Câu trả lời này dựa trên phạm vi trước đó. Hỏi lại để cập nhật theo phạm vi đang chọn.",
 		privateScope:
-			"Có tâm riêng. Không gửi bất kỳ tâm nào để tránh nhầm A/B. AI chỉ nhận địa bàn và số liệu tài chính nếu đồng ý.",
+			"Có tâm riêng nên không gửi danh sách tâm để giữ đúng thứ tự A/B. Trợ lý chỉ nhận địa bàn và số liệu tài chính nếu đồng ý.",
 		catalogueOnlyScope:
-			"Có mốc công khai chưa gắn mã POI nên không gửi danh sách tâm để tránh nhầm nhãn A/B. Trợ lý chỉ nhận địa bàn đã chọn (và số liệu tài chính nếu đồng ý).",
+			"Có mốc công khai chưa gắn dữ liệu địa điểm nên không gửi danh sách tâm để giữ đúng thứ tự A/B. Trợ lý chỉ nhận địa bàn đã chọn (và số liệu tài chính nếu đồng ý).",
 		scopeHeading: "Phạm vi phường gửi cho trợ lý",
 		scopeSelected: "Phường đang xem",
 		scopeCompare: "Nhóm so sánh",
@@ -118,15 +118,15 @@ const copy: Record<Locale, Copy> = {
 		questionLabel: "Question about the selected scope",
 		placeholder: "For example: how many cafés does B have within 500 m?",
 		ask: "Ask the AI assistant",
-		askRules: "Ask (rule table only)",
+		askRules: "Summarize data only",
 		consentHint:
-			"No consent ticked: the question is answered by the server's rule table only and is not sent to the AI provider.",
+			"No consent ticked: the question is answered directly from the published data without contacting the AI provider.",
 		asking: "Asking…",
 		suggestions: "Suggested questions",
 		error: "Could not ask",
 		tooShort: "Type a short question before asking.",
 		fromModel: "Answered by the model",
-		fromRules: "Answered by the rule table",
+		fromRules: "Summarized from published data",
 		warnings: "Notes",
 		gaps: "Still missing",
 		missing: "No centre or figures for this item yet.",
@@ -142,9 +142,9 @@ const copy: Record<Locale, Copy> = {
 		staleScope:
 			"This answer reflects an earlier scope. Ask again to refresh for the current scope.",
 		privateScope:
-			"A center is private. All centers stay local to preserve A/B labels. AI can use wards and consented finance only.",
+			"A center is private. All centers stay local to preserve A/B ordering. AI can use wards and consented finance only.",
 		catalogueOnlyScope:
-			"A public landmark has no POI id, so centres stay local to preserve A/B labels. The assistant uses selected wards (and consented finance) only.",
+			"A public landmark is not linked to a place entry, so centres stay local to preserve A/B ordering. The assistant uses selected wards (and consented finance) only.",
 		scopeHeading: "Ward scope sent to the assistant",
 		scopeSelected: "Selected ward",
 		scopeCompare: "Compare group",
@@ -654,7 +654,7 @@ export function StudyAI({
 										{evidence.centers.map((center) => (
 											<Row
 												key={center.label}
-												label={`${center.label} · ${center.name ?? (resolvedLocale === "vi" ? "điểm tự chọn" : "taken point")} · ${format.format(center.radiusKm)} km`}
+												label={`${center.label} · ${center.name ?? (resolvedLocale === "vi" ? "điểm tự chọn" : "custom point")} · ${format.format(center.radiusKm)} km`}
 												value={`${format.format(center.pois)} POI · ${format.format(center.industry)} ${evidence.industryLabel} · ${format.format(center.companies)} ${resolvedLocale === "vi" ? "cơ sở thuộc mẫu (chưa xác minh)" : "sample establishments (unverified)"}`}
 											/>
 										))}
@@ -674,8 +674,8 @@ export function StudyAI({
 													value={
 														line.breakEvenOrdersPerDay === null
 															? resolvedLocale === "vi"
-																? "dừng: thiếu đầu vào hoặc mẫu số không dương"
-																: "stopped: inputs missing or a denominator is not positive"
+																? "chưa đủ dữ liệu hợp lệ (cần giá bán > biến phí và số ngày mở 1–31)"
+																: "incomplete inputs (need price > variable cost and 1–31 opening days)"
 															: `${format.format(line.breakEvenOrdersPerDay)} ${resolvedLocale === "vi" ? "đơn/ngày" : "orders/day"} · ${resolvedLocale === "vi" ? "thuê tối đa" : "rent ceiling"} ${format.format(line.rentCeiling ?? 0)}`
 													}
 												/>

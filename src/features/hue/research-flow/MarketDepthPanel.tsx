@@ -447,7 +447,7 @@ function MarketScenario({
 						onClick={syncFromBrief}
 					>
 						{isVi
-							? "Đồng bộ giá & công suất từ Brief"
+							? "Đồng bộ giá & công suất từ đề cương"
 							: "Sync price & capacity"}
 					</button>
 				)}

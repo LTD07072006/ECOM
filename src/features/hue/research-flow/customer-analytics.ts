@@ -285,13 +285,13 @@ export function formatTradeoffChoiceLabel(
 		const price = formatVndShort(preset.nearPriceVnd, locale);
 		return locale === "en"
 			? `Closer (${preset.nearMinutes}m walk) — ${price}`
-			: `Gần (${preset.nearMinutes} phút) — ${price}`;
+			: `Gần (${preset.nearMinutes} phút): ${price}`;
 	}
 	if (choice === "walk_25k") {
 		const price = formatVndShort(preset.walkPriceVnd, locale);
 		return locale === "en"
 			? `Walk further (${preset.walkMinutes}m) — ${price}`
-			: `Đi xa hơn (${preset.walkMinutes} phút) — ${price}`;
+			: `Đi xa hơn (${preset.walkMinutes} phút): ${price}`;
 	}
 	return locale === "en" ? "Neither / unsure" : "Không chọn bên nào";
 }

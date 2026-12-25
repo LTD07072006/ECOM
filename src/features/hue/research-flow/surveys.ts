@@ -364,7 +364,7 @@ export const INTERVIEW_GUIDE_VI: InterviewGuide = {
 	fieldProtocol:
 		"Khảo sát tại chỗ: đứng đúng mốc quan sát, hỏi ngắn gọn tối đa 60 giây, ghi rõ cả số người được hỏi lẫn số phiếu hợp lệ.",
 	remoteProtocol:
-		"Phỏng vấn từ xa: chọn nguồn remote_interview, hỏi cùng bộ 4 câu và ghi lại phương pháp chọn mẫu để tránh thiên lệch.",
+		"Phỏng vấn từ xa: chọn nguồn phỏng vấn từ xa, hỏi cùng bộ 4 câu và ghi lại phương pháp chọn mẫu để tránh thiên lệch.",
 	questions: [
 		{
 			id: "q1",
@@ -382,7 +382,7 @@ export const INTERVIEW_GUIDE_VI: InterviewGuide = {
 			id: "q3",
 			question: "Lần mua gần nhất bạn trả bao nhiêu tiền và mua qua kênh nào?",
 			fieldMapping: "recentSpendVnd / channel",
-			note: "Tách rõ mua tại quán (in_store) và đặt qua ứng dụng (app).",
+			note: "Tách rõ mua tại quán và đặt qua ứng dụng.",
 		},
 		{
 			id: "q4",
@@ -401,7 +401,7 @@ export const INTERVIEW_GUIDE_EN: InterviewGuide = {
 	fieldProtocol:
 		"On-site survey: stand at the logged landmark, keep each interview under 60 seconds, and record both asked and valid counts.",
 	remoteProtocol:
-		"Remote interview: tag sourceType as remote_interview, use the exact same 4 questions, and document the sampling method.",
+		"Remote interview: select the remote interview source, use the exact same 4 questions, and document the sampling method.",
 	questions: [
 		{
 			id: "q1",
@@ -419,7 +419,7 @@ export const INTERVIEW_GUIDE_EN: InterviewGuide = {
 			id: "q3",
 			question: "How much did you spend last time and through which channel?",
 			fieldMapping: "recentSpendVnd / channel",
-			note: "Separate in-store purchases (in_store) from app orders (app).",
+			note: "Separate in-store purchases from app orders.",
 		},
 		{
 			id: "q4",

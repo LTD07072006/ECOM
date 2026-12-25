@@ -55,8 +55,8 @@ import { wardNames } from "./roads";
 const COPY = {
 	vi: {
 		heading: "Ẩm thực Huế · khảo sát giá và món",
-		lede: "Tra cứu quán theo từng món, ghi giá đã khảo sát và so sánh trong cùng một khẩu phần. Tên quán khớp với món chỉ là ứng viên theo tên OSM — chưa xác minh.",
-		storyHeading: "BS-01 · Một món, một địa danh",
+		lede: "Tra cứu quán theo từng món, ghi giá đã khảo sát và so sánh trong cùng một khẩu phần. Tên quán khớp với món chỉ là ứng viên theo tên trên OpenStreetMap, chưa xác minh.",
+		storyHeading: "Một món, một địa danh",
 		storyBody:
 			"Cổng du lịch Huế gắn cơm hến với Cồn Hến, làng nằm trên cồn giữa sông Hương. Bài giới thiệu kể cách làm món và nhắc bún bò, bánh, chè cùng ẩm thực chay, cung đình; không bài nào xác nhận thực đơn của từng quán.",
 		storyCaveat:
@@ -141,7 +141,7 @@ const COPY = {
 			evidence: "Cần một bằng chứng cụ thể trước khi lưu.",
 			consent: "Cần đồng ý lưu cục bộ trước khi lưu.",
 		},
-		statsHeading: "HUE-33 · Giá theo món, khẩu phần và ngày",
+		statsHeading: "Giá theo món, khẩu phần và ngày",
 		statsHint:
 			"Chỉ gộp các quan sát cùng món, cùng khẩu phần và cùng đơn vị. Cỡ mẫu, ngày và đơn vị luôn hiển thị.",
 		colDish: "Món",
@@ -155,13 +155,13 @@ const COPY = {
 		wardsHeading: "So sánh theo phường, xã",
 		wardsHint: "Chỉ so sánh trong cùng một dòng món, khẩu phần và đơn vị.",
 		colWard: "Phường, xã",
-		chayHeading: "HUE-34 · Lớp ăn chay",
+		chayHeading: "Lớp ăn chay",
 		chayHint:
 			"Cơ sở chỉ mở ngày chay được tách khỏi cơ sở mở hàng ngày. Chưa có chuyển đổi ngày âm lịch, nên không suy ra rằm hay mùng một.",
 		chayKind: "Loại",
 		chayDaysCol: "Lịch mở cửa",
 		chayPlaces: "Số cơ sở",
-		brandHeading: "HUE-35 · Quán lâu đời và thương hiệu bản địa",
+		brandHeading: "Quán lâu đời và thương hiệu bản địa",
 		brandHint:
 			"Mốc cơ sở tự công bố và mốc có tài liệu độc lập được ghi khác nhau.",
 		colPlace: "Cơ sở",
@@ -177,7 +177,7 @@ const COPY = {
 	en: {
 		heading: "Huế food · dish and price survey",
 		lede: "Look venues up dish by dish, record a surveyed price and compare it inside one portion. A venue whose OSM name matches a dish is a candidate only, not a confirmed menu.",
-		storyHeading: "BS-01 · One dish, one place",
+		storyHeading: "One dish, one place",
 		storyBody:
 			"The Huế tourism portal ties clam rice to Cồn Hến, the islet village in the Perfume river. Its article explains how the dish is made and names bún bò, bánh, chè, vegetarian and court food; neither article confirms any single venue's menu.",
 		storyCaveat:
@@ -262,7 +262,7 @@ const COPY = {
 			evidence: "An observation needs one concrete piece of evidence.",
 			consent: "Consent to keep it locally is required before saving.",
 		},
-		statsHeading: "HUE-33 · Price by dish, portion and date",
+		statsHeading: "Price by dish, portion and date",
 		statsHint:
 			"Only observations with the same dish, portion and unit are pooled. Sample size, dates and unit always show.",
 		colDish: "Dish",
@@ -276,13 +276,13 @@ const COPY = {
 		wardsHeading: "Compared by ward",
 		wardsHint: "Only within the same dish, portion and unit row.",
 		colWard: "Ward",
-		chayHeading: "HUE-34 · Vegetarian layer",
+		chayHeading: "Vegetarian layer",
 		chayHint:
 			"Venues that open on vegetarian days only are kept apart from every-day ones. No solar-to-lunar conversion exists here, so no rằm or mùng một is claimed.",
 		chayKind: "Kind",
 		chayDaysCol: "Opening pattern",
 		chayPlaces: "Venues",
-		brandHeading: "HUE-35 · Long-standing venues and local brands",
+		brandHeading: "Long-standing venues and local brands",
 		brandHint:
 			"A founding year the venue claims and one an independent document records are labelled apart.",
 		colPlace: "Venue",

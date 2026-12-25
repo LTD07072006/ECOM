@@ -482,7 +482,9 @@ function buildTerritoryRows(
 		method: vi
 			? "mật độ phường × diện tích vòng"
 			: "ward density × circle area",
-		formula: "(pop_ward / area_ward) × area_overlap",
+		formula: vi
+			? "(Dân số phường / Diện tích phường) × Diện tích phần giao"
+			: "(Ward population / Ward area) × Overlap area",
 		inputs: popInputs,
 		formulaVersion: scope.formulaVersion ?? null,
 	});
@@ -693,7 +695,7 @@ function buildCompetitorPriceRows(
 			status,
 			caveat: !poisLoaded
 				? vi
-					? "Lớp POI chưa được nạp — không được coi là 0 đối thủ."
+					? "Lớp POI chưa được nạp, không được coi là 0 đối thủ."
 					: "POI layer not loaded — never treat as 0 competitors."
 				: valid === 0 && !allowThin
 					? vi
@@ -790,7 +792,7 @@ function buildCompetitorPriceRows(
 				? "Lớp cơ sở mẫu chưa được nạp."
 				: "Sample establishments layer is not loaded."
 			: vi
-				? "Cơ sở kinh doanh mẫu có tọa độ — chưa xác minh pháp nhân hay tình trạng hoạt động thực tế."
+				? "Cơ sở kinh doanh mẫu có tọa độ, chưa xác minh pháp nhân hay tình trạng hoạt động thực tế."
 				: "Sample establishments with coordinates — legal entity status not verified.",
 	});
 
@@ -950,7 +952,7 @@ function buildCompetitorPriceRows(
 			sampleSize: null,
 			status: "scenario",
 			caveat: vi
-				? "Kịch bản giả định — không phải giá đã quan sát ngoài thị trường."
+				? "Kịch bản giả định, không phải giá đã quan sát ngoài thị trường."
 				: "Assumed scenario value — not a market observation.",
 		});
 	}
@@ -1162,7 +1164,7 @@ function buildOperationsRows(
 						: "Daily serving capacity not entered."
 					: capacityShortfall !== null && breakEven !== null
 						? vi
-							? `Công suất tối đa (${formatNumber(maxOrders, locale)} đơn/ngày) thấp hơn ngưỡng hòa vốn (${formatNumber(breakEven, locale)} đơn/ngày), thiếu ${formatNumber(capacityShortfall, locale)} đơn/ngày — tạm hoãn phương án này.`
+							? `Công suất tối đa (${formatNumber(maxOrders, locale)} đơn/ngày) thấp hơn ngưỡng hòa vốn (${formatNumber(breakEven, locale)} đơn/ngày), thiếu ${formatNumber(capacityShortfall, locale)} đơn/ngày; tạm hoãn phương án này.`
 							: `Max capacity (${formatNumber(maxOrders, locale)} orders/day) is below break-even (${formatNumber(breakEven, locale)} orders/day), short by ${formatNumber(capacityShortfall, locale)} orders/day — defer this option.`
 						: vi
 							? "Kịch bản vận hành; vượt công suất hòa vốn không đồng nghĩa đảm bảo đủ khách."
@@ -1199,7 +1201,9 @@ function buildOperationsRows(
 		sampleSize: validConfigs,
 		formula:
 			wins !== null && validConfigs !== null && validConfigs > 0
-				? "wins / validConfigs"
+				? vi
+					? "Số cấu hình dẫn đầu / Tổng số cấu hình hợp lệ"
+					: "Leading configs / Valid configs"
 				: null,
 		inputs:
 			wins !== null && validConfigs !== null && validConfigs > 0
@@ -1270,14 +1274,20 @@ function buildSiteHeadline(
 	if (!poisLoaded && !blockers.includes("pois")) blockers.push("pois");
 	if (!roadsLoaded && !blockers.includes("roads")) blockers.push("roads");
 
+	const blockerLabels = blockers.map((blocker) => {
+		if (blocker === "pois") return vi ? "lớp POI" : "POI layer";
+		if (blocker === "roads") return vi ? "lớp đường" : "road layer";
+		return blocker;
+	});
+
 	if (blockers.length > 0 || scoreRaw === null) {
 		return {
 			headline: vi
 				? `${name}: Chưa đủ dữ liệu bắt buộc để xếp hạng hoặc công bố điểm dẫn đầu.`
 				: `${name}: Missing required layers to rank or declare a leader.`,
 			topLimitation: vi
-				? `Thiếu dữ liệu: ${blockers.join(", ") || "điểm tổng hợp"}.`
-				: `Missing data: ${blockers.join(", ") || "composite score"}.`,
+				? `Thiếu dữ liệu: ${blockerLabels.join(", ") || "điểm tổng hợp"}.`
+				: `Missing data: ${blockerLabels.join(", ") || "composite score"}.`,
 			nextAction: vi
 				? "Nạp đầy đủ lớp đường và POI trước khi so sánh xếp hạng."
 				: "Load required road and POI layers before comparing ranks.",
@@ -1299,7 +1309,7 @@ function buildSiteHeadline(
 		const shortfall = Math.ceil(breakEven - capacity);
 		return {
 			headline: vi
-				? `${name}: Công suất tối đa (${formatNumber(capacity, locale)} đơn/ngày) thấp hơn ngưỡng hòa vốn (${formatNumber(breakEven, locale)} đơn/ngày) — tạm hoãn.`
+				? `${name}: Công suất tối đa (${formatNumber(capacity, locale)} đơn/ngày) thấp hơn ngưỡng hòa vốn (${formatNumber(breakEven, locale)} đơn/ngày). Tạm hoãn.`
 				: `${name}: Max capacity (${formatNumber(capacity, locale)} orders/day) is below break-even (${formatNumber(breakEven, locale)} orders/day) — deferred.`,
 			topLimitation: vi
 				? `Công suất tối đa (${formatNumber(capacity, locale)} đơn/ngày) thấp hơn ngưỡng hòa vốn (${formatNumber(breakEven, locale)} đơn/ngày), thiếu ${formatNumber(shortfall, locale)} đơn/ngày.`
@@ -1332,7 +1342,7 @@ function buildSiteHeadline(
 			: "Scope changed; prior observations were excluded from this assessment."
 		: thinSample
 			? vi
-				? "Mẫu cạnh tranh mỏng — cần kiểm chứng các quán đang mở thực tế."
+				? "Mẫu cạnh tranh mỏng. Cần kiểm chứng các quán đang mở thực tế."
 				: "Thin competitor sample — verify live open competitors on site."
 			: !hasRent || !hasTraffic
 				? vi

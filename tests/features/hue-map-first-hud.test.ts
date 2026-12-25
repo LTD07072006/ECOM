@@ -473,37 +473,12 @@ describe("§2 the map frame renders its compact chrome", () => {
 		expect(markup).toContain("hue-tools");
 	});
 
-	test("inline credits stay off the map while compact attribution renders visibly and hueMapCredits keeps every licence for /credits", () => {
+	test("inline credits and floating attribution stay off the map while hueMapCredits keeps every licence for /credits", () => {
 		const markup = renderMap();
 		expect(markup).not.toContain('class="hue-map-credits"');
 		expect(markup).not.toContain("hue-map-credit-hint");
 		expect(markup).not.toContain("<details");
-		expect(markup).toContain('data-testid="hue-map-attribution"');
-		expect(markup).toContain('data-basemap="local"');
-		expect(markup).toContain('href="https://www.openstreetmap.org/copyright"');
-		expect(markup).toContain('href="/credits"');
-		const ofmMarkup = renderToStaticMarkup(
-			createElement(
-				Provider,
-				{ locale: "en" as Locale },
-				createElement(HueMap, {
-					data: { pois: { type: "FeatureCollection", features: [] } },
-					visible,
-					selection: null,
-					onSelect: () => undefined,
-					extraCredits: [
-						{
-							label:
-								"Vector basemap: OpenFreeMap · © OpenStreetMap contributors",
-							href: "https://openfreemap.org/",
-						},
-					],
-				}),
-			),
-		);
-		expect(ofmMarkup).toContain('data-basemap="openfreemap"');
-		expect(ofmMarkup).toContain('href="https://openfreemap.org"');
-		expect(ofmMarkup).toContain('href="https://www.openmaptiles.org"');
+		expect(markup).not.toContain('data-testid="hue-map-attribution"');
 		const credits = hueMapCredits({
 			locale: "vi",
 			engine: "maplibre",

@@ -11,7 +11,7 @@ import {
 } from "react";
 import type { Locale } from "../../../lib/i18n/locale";
 import { formatDecimal, toUtm48N } from "../coordinates";
-import { HueBasemapAttribution } from "../HueBasemapAttribution";
+import "../hue-attribution.css";
 import type { HueRoute } from "../hue-routing";
 import { colors, type Data, type Selection } from "../model";
 import { type Coordinates, distanceKm, pointProperties } from "../points";
@@ -1814,16 +1814,6 @@ export function LeafletFieldworkMap({
 				) : (
 					<div ref={containerRef} className="fieldwork-leaflet-canvas" />
 				)}
-				<HueBasemapAttribution
-					provider={
-						engine === "wemap"
-							? wemapStatus === "ready"
-								? "wemap"
-								: "local"
-							: basemap
-					}
-					locale={locale}
-				/>
 			</div>
 		</div>
 	);

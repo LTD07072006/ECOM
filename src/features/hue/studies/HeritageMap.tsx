@@ -1,5 +1,6 @@
 "use client";
 
+import "../hue-attribution.css";
 import type { BBox } from "geojson";
 import type { StyleSpecification } from "maplibre-gl";
 import Image from "next/image";
@@ -8,7 +9,6 @@ import { createPortal } from "react-dom";
 import type { Locale } from "../../../lib/i18n/locale";
 import { hueCoDoPalette } from "../hue-map-palette";
 import {
-	hueLocalContextAttribution,
 	hueLocalContextLayerIds,
 	hueLocalContextLayers,
 	hueLocalContextSourceIds,
@@ -1817,17 +1817,6 @@ export function HeritageMap({
 			</div>
 		) : null;
 
-	const attribution = {
-		ariaLabel: copy.attributionLabel,
-		data:
-			activeSource === "codoco"
-				? hueLocalContextAttribution[locale]
-				: copy.attributionData,
-		engine: copy.attributionEngine,
-		wemap: copy.attributionWemap,
-		credits: copy.attributionCredits,
-	};
-
 	const activeLabel =
 		activeSource === "wemap" ? copy.sourceWemap2d : copy.sourceCurrent;
 	const weMapReason = copy.sourceWemapNoConfig;
@@ -2050,59 +2039,6 @@ export function HeritageMap({
 					</button>
 				))}
 			</dialog>
-			<aside
-				className={styles.attribution}
-				data-testid="hue-map-attribution"
-				data-basemap={activeSource === "wemap" ? "wemap" : "local"}
-				aria-label={attribution.ariaLabel}
-			>
-				<a
-					href="https://www.openstreetmap.org/copyright"
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					{attribution.data}
-				</a>
-				{activeSource === "wemap" ? (
-					<a
-						href="https://docs.wemap.asia/web-sdk"
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						{attribution.wemap}
-					</a>
-				) : (
-					<a
-						href="https://maplibre.org/"
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						{attribution.engine}
-					</a>
-				)}
-				<a href="/credits">{attribution.credits}</a>
-				<details className={styles.moreCredits}>
-					<summary>{locale === "vi" ? "Thêm" : "More"}</summary>
-					<div>
-						{activeSource === "codoco" && mode === "3d" && (
-							<>
-								<span>{copy.landmarkApprox}</span>
-								<span>
-									{locale === "vi"
-										? "Chiều cao mô phỏng: 3,2 m mỗi tầng"
-										: "Estimated height: 3.2 m per floor"}
-								</span>
-							</>
-						)}
-						<a href="/privacy/inquiries">
-							{locale === "vi" ? "Quyền riêng tư" : "Privacy"}
-						</a>
-						<a href="/inquiries/status">
-							{locale === "vi" ? "Tra cứu yêu cầu" : "Request status"}
-						</a>
-					</div>
-				</details>
-			</aside>
 		</div>
 	);
 }

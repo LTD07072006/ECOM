@@ -105,7 +105,7 @@ const copy = {
 		placeFirstNote:
 			"Bấm vị trí bạn muốn khảo sát. Có thể nạp A/B mẫu minh họa thay thế; không có tâm nào được tự chọn.",
 		loadExamplesNote:
-			"Hai mốc công khai trong tệp POI, dùng để so sánh; không phải mặt bằng đang cho thuê.",
+			"Hai mốc công khai từ dữ liệu địa điểm, dùng để so sánh; không phải mặt bằng đang cho thuê.",
 		armPick: "Đặt tâm bằng cách bấm bản đồ",
 		armPickActive: "Đang chờ bấm trên bản đồ để đặt tâm.",
 		armPickCancel: "Hủy đặt tâm",
@@ -137,7 +137,7 @@ const copy = {
 			lodging: string,
 			sum: string,
 		) =>
-			`${label} — kiểm tra khử trùng lưu trú: ${industry} + ${lodging} = ${sum} điểm lưu trú (không trùng ID).`,
+			`${label}: kiểm tra trùng lặp lưu trú ${industry} + ${lodging} = ${sum} điểm (không trùng).`,
 		thCenter: "Tâm",
 		thRadius: "Bán kính",
 		thArea: "Diện tích",
@@ -149,7 +149,7 @@ const copy = {
 			`Dữ liệu thưa: dưới ${count} điểm cùng ngành trong vòng, chưa đủ để kết luận cạnh tranh thấp.`,
 		gapsHeading: "Khoảng trống dịch vụ trong vòng",
 		gapsNote:
-			"0 nghĩa là không có điểm nào của ngành đó được ghi trong vòng — không chứng minh ngành vắng trên thực địa. Ô trống là thiếu lớp POI.",
+			"0 nghĩa là không có điểm nào của ngành đó được ghi trong vòng (không chứng minh ngành vắng trên thực địa). Ô trống là thiếu lớp POI.",
 		gapsCriterion:
 			"Mỗi hàng ở bảng này đếm theo quy tắc đối thủ chung: mã loại OSM, hoặc phân loại thị trường du lịch. Vì vậy “Trường học” ở đây chỉ là mã OSM school, còn cột “Trường học” ở bảng đếm phía trên tính cả nhóm POI giáo dục (đại học, cao đẳng, mẫu giáo, thư viện…). Hai số khác nhau là do hai cách lọc, không phải mâu thuẫn.",
 		gapMissing: "Thiếu lớp",
@@ -188,12 +188,12 @@ const copy = {
 		samplesWindowSingle: (day: string) =>
 			`Quan sát ngày ${day}. Cỡ mẫu và thời điểm quan sát không phải nhu cầu thị trường, cũng không phải tần suất bán.`,
 		engineBadge: {
-			loading: "MapLibre GL · Đang nối OpenFreeMap…",
-			openfreemap: "MapLibre GL · Nền vector OpenFreeMap",
-			fallback: "MapLibre GL · Nền Huế cục bộ (không cần khóa)",
+			loading: "Đang nối nền OpenFreeMap…",
+			openfreemap: "Nền vector OpenFreeMap",
+			fallback: "Nền Huế nội bộ",
 			unavailable: "Bản đồ WebGL tạm tắt · dữ liệu bảng vẫn sẵn sàng",
 		},
-		engineWemap: "WeMap SDK · Nền WeMap",
+		engineWemap: "Nền WeMap",
 		retryOpenFreeMap: "Thử lại nền OpenFreeMap",
 		isochroneLegend: "Vùng tiếp cận từ tâm A",
 		isochroneToggleLabel: "Hiện vùng tiếp cận",
@@ -285,7 +285,7 @@ const copy = {
 			lodging: string,
 			sum: string,
 		) =>
-			`${label} — lodging deduplication check: ${industry} + ${lodging} = ${sum} lodging points (disjoint IDs).`,
+			`${label}: lodging check ${industry} + ${lodging} = ${sum} points (no duplicates).`,
 		thCenter: "Centre",
 		thRadius: "Radius",
 		thArea: "Area",
@@ -297,7 +297,7 @@ const copy = {
 			`Sparse data: fewer than ${count} same-industry points inside the circle, not enough to call competition low.`,
 		gapsHeading: "Service gaps inside the circle",
 		gapsNote:
-			"A zero means no point of that industry is recorded in the circle — it does not prove the industry is absent on the ground. An empty cell is a missing POI layer.",
+			"A zero means no point of that industry is recorded in the circle (it does not prove the industry is absent on the ground). An empty cell is a missing POI layer.",
 		gapsCriterion:
 			"Every row here follows the shared competitor rule: an OSM kind code, or the tourism market category. So “Schools” here is the OSM school kind only, while the “Schools” column in the count table above counts the whole education POI group (universities, colleges, kindergartens, libraries…). The two figures differ by filter, not by contradiction.",
 		gapMissing: "Missing layer",
@@ -336,12 +336,12 @@ const copy = {
 		samplesWindowSingle: (day: string) =>
 			`Observed on ${day}. Sample size and observation date are not market demand, nor a sales frequency.`,
 		engineBadge: {
-			loading: "MapLibre GL · Connecting OpenFreeMap…",
-			openfreemap: "MapLibre GL · OpenFreeMap vector tiles",
-			fallback: "MapLibre GL · Local Huế fallback (key-free)",
+			loading: "Connecting OpenFreeMap…",
+			openfreemap: "OpenFreeMap vector tiles",
+			fallback: "Local Huế basemap",
 			unavailable: "WebGL map unavailable · table data remains ready",
 		},
-		engineWemap: "WeMap SDK · WeMap basemap",
+		engineWemap: "WeMap basemap",
 		retryOpenFreeMap: "Retry OpenFreeMap",
 		isochroneLegend: "Catchment from A",
 		isochroneToggleLabel: "Show catchment",
@@ -455,8 +455,6 @@ export function Customers({
 		useState<StudyStyleStatus>("loading");
 	const [styleRetry, setStyleRetry] = useState(0);
 	const [activeBasemap, setActiveBasemap] = useState<BasemapSource>("local");
-	const engineLabel =
-		activeBasemap === "wemap" ? c.engineWemap : c.engineBadge[basemapStatus];
 	const [isochroneEnabled, setIsochroneEnabled] = useState(true);
 	const [costing, setCosting] = useState<HueIsochroneCosting>("auto");
 	const [remoteIsochrone, setRemoteIsochrone] =
@@ -928,7 +926,6 @@ export function Customers({
 						styleRetryKey={styleRetry}
 						onStyleStatusChange={setBasemapStatus}
 						onActiveBasemapChange={setActiveBasemap}
-						engineBadge={engineLabel}
 						fallbackHref="#hue-customers-counts"
 						isochroneGeoJson={activeIsochrone?.geojson ?? null}
 						centers={centers}
@@ -1066,22 +1063,13 @@ export function Customers({
 												? "Điểm POI ghi nhận trong vòng tròn; độ phủ thấp cần kiểm chứng lưu lượng khách thực tế."
 												: "Recorded POIs inside the circle; low coverage requires checking actual visitor traffic."
 											: locale === "vi"
-												? "Thiếu lớp POI — chưa thể đếm."
-												: "POI layer missing — unable to count."}
+												? "Thiếu lớp POI, chưa thể đếm."
+												: "POI layer missing, unable to count."}
 									</p>
 								</article>
 							);
 						})}
 					</section>
-					<p
-						className="hue-customers-engine-badge"
-						role="status"
-						data-basemap-preset="openfreemap"
-						data-basemap-state={basemapStatus}
-						data-map-source={activeBasemap}
-					>
-						{engineLabel}
-					</p>
 					{basemapStatus === "fallback" && activeBasemap !== "wemap" ? (
 						<button
 							type="button"

@@ -328,8 +328,8 @@ export const sights: readonly Sight[] = [
 		},
 		facts: [
 			{
-				vi: "Lớp POI đã phát hành không có điểm này; toạ độ lấy từ đối tượng OSM ghi name=Kỳ Đài, man_made=tower.",
-				en: "The published POI layer has no such point; the coordinates come from the OSM object tagged name=Kỳ Đài, man_made=tower.",
+				vi: "Lớp POI đã phát hành không có điểm này; toạ độ lấy từ đối tượng OSM của Kỳ Đài.",
+				en: "The published POI layer has no such point; the coordinates come from the OSM object for Kỳ Đài.",
 				source: 0,
 			},
 			{
@@ -632,8 +632,8 @@ export const sights: readonly Sight[] = [
 		},
 		facts: [
 			{
-				vi: "OSM ghi historic=monument, tourism=attraction, name:en=Royal Tomb of Khai Dinh, wikidata=Q7818621.",
-				en: "OSM tags historic=monument, tourism=attraction, name:en=Royal Tomb of Khai Dinh, wikidata=Q7818621.",
+				vi: "OSM ghi nhận đây là tượng đài và điểm tham quan (Royal Tomb of Khai Dinh, Wikidata Q7818621).",
+				en: "OSM records it as a monument and attraction (Royal Tomb of Khai Dinh, Wikidata Q7818621).",
 				source: 0,
 			},
 			{
@@ -677,8 +677,8 @@ export const sights: readonly Sight[] = [
 				source: 0,
 			},
 			{
-				vi: "OSM ghi historic=tomb, name Lăng Tự Đức (Tomb of Tu Duc).",
-				en: "OSM tags historic=tomb, name Lăng Tự Đức (Tomb of Tu Duc).",
+				vi: "OSM ghi nhận đây là khu lăng mộ với tên Lăng Tự Đức (Tomb of Tu Duc).",
+				en: "OSM records it as a tomb named Lăng Tự Đức (Tomb of Tu Duc).",
 				source: 0,
 			},
 			{
@@ -723,8 +723,8 @@ export const sights: readonly Sight[] = [
 				source: 1,
 			},
 			{
-				vi: "Lớp POI đã phát hành có điểm way/161714451 với verification=representative: điểm nằm trong vùng chợ, không phải cổng hay lối vào.",
-				en: "The published POI layer holds way/161714451 with verification=representative: the point sits inside the market area, not at a gate or entrance.",
+				vi: "Lớp POI đã phát hành có điểm way/161714451 đại diện cho vùng chợ, không phải cổng hay lối vào.",
+				en: "The published POI layer holds way/161714451 as a representative point inside the market area, not at a gate or entrance.",
 				source: 0,
 			},
 		],
@@ -744,8 +744,8 @@ export const sights: readonly Sight[] = [
 		photo: huyenKhongPhoto,
 		facts: [
 			{
-				vi: "OSM ghi node/5614454822 là place_of_worship, religion=buddhist, name:vi “Chùa Huyền Không Sơn Thượng”.",
-				en: "OSM tags node/5614454822 as place_of_worship, religion=buddhist, name:vi “Chùa Huyền Không Sơn Thượng”.",
+				vi: "OSM ghi node/5614454822 là nơi thờ tự Phật giáo mang tên tiếng Việt “Chùa Huyền Không Sơn Thượng”.",
+				en: "OSM records node/5614454822 as a Buddhist place of worship named “Chùa Huyền Không Sơn Thượng”.",
 				source: 0,
 			},
 			{
@@ -754,8 +754,8 @@ export const sights: readonly Sight[] = [
 				source: 0,
 			},
 			{
-				vi: "Còn một điểm trùng tên node/5621121121 (name:en “Huyen Khong Son Thuong - Theravada Pagoda”); mục này chỉ neo vào node/5614454822.",
-				en: "A same-named node/5621121121 (name:en “Huyen Khong Son Thuong - Theravada Pagoda”) also exists; this record anchors on node/5614454822 only.",
+				vi: "Còn một điểm trùng tên node/5621121121 (tên tiếng Anh “Huyen Khong Son Thuong - Theravada Pagoda”); mục này chỉ neo vào node/5614454822.",
+				en: "A same-named node/5621121121 (“Huyen Khong Son Thuong - Theravada Pagoda”) also exists; this record anchors on node/5614454822 only.",
 				source: 0,
 			},
 			{
@@ -789,8 +789,8 @@ export const sights: readonly Sight[] = [
 		photo: phuCamPhoto,
 		facts: [
 			{
-				vi: "OSM ghi way/118792054 là building=cathedral, denomination=roman_catholic, name “Nhà Thờ Phủ Cam”, name:en “Immaculate Heart of Mary Cathedral”, địa chỉ 1 Đoàn Hữu Trưng.",
-				en: "OSM tags way/118792054 as building=cathedral, denomination=roman_catholic, name “Nhà Thờ Phủ Cam”, name:en “Immaculate Heart of Mary Cathedral”, at 1 Đoàn Hữu Trưng.",
+				vi: "OSM ghi way/118792054 là nhà thờ Công giáo mang tên “Nhà Thờ Phủ Cam” (tên tiếng Anh “Immaculate Heart of Mary Cathedral”), địa chỉ 1 Đoàn Hữu Trưng.",
+				en: "OSM records way/118792054 as a Roman Catholic cathedral named “Nhà Thờ Phủ Cam” (“Immaculate Heart of Mary Cathedral”), at 1 Đoàn Hữu Trưng.",
 				source: 0,
 			},
 			{
@@ -821,13 +821,13 @@ export const sights: readonly Sight[] = [
 		photo: gaHuePhoto,
 		facts: [
 			{
-				vi: "OSM ghi way/175063593 là building=train_station với name:vi “Ga Huế”, name:en “Hue Railway Station” và kiến trúc thuộc địa Pháp.",
-				en: "OSM tags way/175063593 as building=train_station with name:vi “Ga Huế”, name:en “Hue Railway Station” and French colonial architecture.",
+				vi: "OSM ghi way/175063593 là nhà ga mang tên “Ga Huế” (“Hue Railway Station”), kiến trúc thuộc địa Pháp.",
+				en: "OSM records way/175063593 as a railway station named “Ga Huế” (“Hue Railway Station”) with French colonial architecture.",
 				source: 0,
 			},
 			{
-				vi: "Lớp POI đã phát hành không có ga này, nên mục chỉ nằm trong lớp khám phá (discoveryOnly), không vào lớp phân tích.",
-				en: "The published POI layer has no such station, so this record stays in the discovery layer (discoveryOnly) and never enters the analysis layers.",
+				vi: "Lớp POI đã phát hành không có ga này, nên mục chỉ nằm trong lớp khám phá, không vào lớp phân tích.",
+				en: "The published POI layer has no such station, so this record stays in the discovery layer and never enters the analysis layers.",
 				source: 0,
 			},
 			{
@@ -858,18 +858,18 @@ export const sights: readonly Sight[] = [
 		photo: doiVongCanhPhoto,
 		facts: [
 			{
-				vi: "OSM ghi way/1075018793 là landuse=forest, attraction=tourism, name:vi “Đồi Vọng Cảnh”.",
-				en: "OSM tags way/1075018793 as landuse=forest, attraction=tourism, name:vi “Đồi Vọng Cảnh”.",
+				vi: "OSM ghi way/1075018793 là rừng và điểm tham quan du lịch mang tên “Đồi Vọng Cảnh”.",
+				en: "OSM records way/1075018793 as forest land and a tourist attraction named “Đồi Vọng Cảnh”.",
 				source: 0,
 			},
 			{
-				vi: "Lớp POI đã phát hành không có đồi này, nên mục chỉ nằm trong lớp khám phá (discoveryOnly), không vào lớp phân tích.",
-				en: "The published POI layer has no such hill, so this record stays in the discovery layer (discoveryOnly) and never enters the analysis layers.",
+				vi: "Lớp POI đã phát hành không có đồi này, nên mục chỉ nằm trong lớp khám phá, không vào lớp phân tích.",
+				en: "The published POI layer has no such hill, so this record stays in the discovery layer and never enters the analysis layers.",
 				source: 0,
 			},
 			{
-				vi: "Không phải khách sạn “Vọng cảnh” (node/4247558393, tourism=hotel) — điểm duy nhất trong lớp POI mang tên gần giống.",
-				en: "Not the “Vọng cảnh” hotel (node/4247558393, tourism=hotel), the only POI row whose name comes close.",
+				vi: "Không phải khách sạn “Vọng cảnh” (node/4247558393), điểm duy nhất trong lớp POI mang tên gần giống.",
+				en: "Not the “Vọng cảnh” hotel (node/4247558393), the only POI row whose name comes close.",
 				source: 1,
 			},
 			{
@@ -895,8 +895,8 @@ export const sights: readonly Sight[] = [
 		photo: phaTamGiangPhoto,
 		facts: [
 			{
-				vi: "OSM ghi node/5285085021 với name “Phá Tam Giang”, tourism=attraction; lớp POI xếp điểm vào Phường Phong Quảng.",
-				en: "OSM tags node/5285085021 with name “Phá Tam Giang”, tourism=attraction; the POI layer places the point in Phong Quảng ward.",
+				vi: "OSM ghi node/5285085021 là điểm tham quan mang tên “Phá Tam Giang”; lớp POI xếp điểm vào Phường Phong Quảng.",
+				en: "OSM records node/5285085021 as an attraction named “Phá Tam Giang”; the POI layer places the point in Phong Quảng ward.",
 				source: 0,
 			},
 			{
@@ -905,8 +905,8 @@ export const sights: readonly Sight[] = [
 				source: 0,
 			},
 			{
-				vi: "Còn một điểm khác node/6181892185 (“Tam giang lagoon”, tourism=viewpoint) ở toạ độ khác; mục này neo vào node/5285085021.",
-				en: "Another row node/6181892185 (“Tam giang lagoon”, tourism=viewpoint) sits at a different point; this record anchors on node/5285085021.",
+				vi: "Còn một điểm khác node/6181892185 (“Tam giang lagoon”, điểm ngắm cảnh) ở toạ độ khác; mục này neo vào node/5285085021.",
+				en: "Another row node/6181892185 (“Tam giang lagoon”, viewpoint) sits at a different point; this record anchors on node/5285085021.",
 				source: 1,
 			},
 			{
@@ -932,13 +932,13 @@ export const sights: readonly Sight[] = [
 		photo: minhMangPhoto,
 		facts: [
 			{
-				vi: "Lớp POI đã phát hành không có điểm nào cho lăng này; toạ độ là tâm vùng của đối tượng OSM relation/18005955, ghi historic=tomb và tomb=mausoleum.",
-				en: "The published POI layer holds no point for this tomb; the coordinates are the centre of the OSM area relation/18005955, tagged historic=tomb and tomb=mausoleum.",
+				vi: "Lớp POI đã phát hành không có điểm nào cho lăng này; toạ độ là tâm vùng của đối tượng OSM relation/18005955 (khu lăng mộ).",
+				en: "The published POI layer holds no point for this tomb; the coordinates are the centre of the OSM area relation/18005955 (mausoleum).",
 				source: 0,
 			},
 			{
-				vi: "OSM còn ghi alt_name=Hiếu Lăng, name:zh=孝陵 và name:en “Tomb of Minh Mang”; thẻ này dùng tên tiếng Việt và để tên gốc ở đây.",
-				en: "OSM also records alt_name=Hiếu Lăng, name:zh=孝陵 and name:en “Tomb of Minh Mang”; this card uses the Vietnamese name and keeps the source names here.",
+				vi: "OSM còn ghi tên khác là Hiếu Lăng, tên chữ Hán 孝陵 và tên tiếng Anh “Tomb of Minh Mang”; thẻ này dùng tên tiếng Việt và để tên gốc ở đây.",
+				en: "OSM also records the alternative name Hiếu Lăng, Chinese name 孝陵 and English name “Tomb of Minh Mang”; this card uses the Vietnamese name and keeps the source names here.",
 				source: 0,
 			},
 			{
@@ -960,18 +960,18 @@ export const sights: readonly Sight[] = [
 		photo: anDinhPhoto,
 		facts: [
 			{
-				vi: "Lớp POI đã phát hành không có cung này; toạ độ là tâm toà nhà way/1172897446, OSM ghi historic=castle, castle_type=palace và building:architecture=french_colonial.",
-				en: "The published POI layer holds no row for this palace; the coordinates are the centre of the building way/1172897446, tagged historic=castle, castle_type=palace and building:architecture=french_colonial.",
+				vi: "Lớp POI đã phát hành không có cung này; toạ độ là tâm toà nhà way/1172897446, được OSM ghi nhận là cung điện theo kiến trúc thuộc địa Pháp.",
+				en: "The published POI layer holds no row for this palace; the coordinates are the centre of the building way/1172897446, recorded in OSM as a French-colonial palace.",
 				source: 0,
 			},
 			{
-				vi: "OSM ghi địa chỉ 179 Phan Đình Phùng và liên kết wikidata Q10751137, wikipedia vi:Cung An Định.",
-				en: "OSM records the address 179 Phan Đình Phùng and links wikidata Q10751137, wikipedia vi:Cung An Định.",
+				vi: "OSM ghi địa chỉ 179 Phan Đình Phùng và liên kết Wikidata Q10751137, Wikipedia vi:Cung An Định.",
+				en: "OSM records the address 179 Phan Đình Phùng and links Wikidata Q10751137, Wikipedia vi:Cung An Định.",
 				source: 0,
 			},
 			{
-				vi: "Một đối tượng trùng tên way/1172894104 là khuôn viên có area=yes và charge=50000; mục này chỉ neo vào toà nhà way/1172897446.",
-				en: "A same-named object way/1172894104 is the grounds with area=yes and charge=50000; this record anchors on the building way/1172897446 only.",
+				vi: "Một đối tượng trùng tên way/1172894104 là khuôn viên (có ghi nhận phí tham quan 50.000đ trên OSM); mục này chỉ neo vào toà nhà way/1172897446.",
+				en: "A same-named object way/1172894104 represents the grounds (listing a 50,000 VND fee on OSM); this record anchors on the building way/1172897446 only.",
 				source: 0,
 			},
 			{
@@ -993,8 +993,8 @@ export const sights: readonly Sight[] = [
 		photo: honChenPhoto,
 		facts: [
 			{
-				vi: "Lớp POI đã phát hành không có điện này; toạ độ là tâm toà nhà way/1075014568, OSM chỉ ghi building=temple cùng tên Điện Hòn Chén, không có thẻ historic.",
-				en: "The published POI layer holds no row for this temple; the coordinates are the centre of the building way/1075014568, which OSM tags only with building=temple and the name Điện Hòn Chén, no historic tag.",
+				vi: "Lớp POI đã phát hành không có điện này; toạ độ là tâm toà nhà way/1075014568, được OSM ghi nhận là đền thờ mang tên Điện Hòn Chén (chưa có nhãn di tích lịch sử).",
+				en: "The published POI layer holds no row for this temple; the coordinates are the centre of the building way/1075014568, recorded in OSM as a temple named Điện Hòn Chén without a historic tag.",
 				source: 0,
 			},
 			{
@@ -1021,13 +1021,13 @@ export const sights: readonly Sight[] = [
 		photo: dongKhanhPhoto,
 		facts: [
 			{
-				vi: "Lớp POI đã phát hành không có điểm nào cho lăng này; toạ độ là tâm vùng của đối tượng OSM relation/17953191, ghi historic=tomb và tomb=mausoleum.",
-				en: "The published POI layer holds no point for this tomb; the coordinates are the centre of the OSM area relation/17953191, tagged historic=tomb and tomb=mausoleum.",
+				vi: "Lớp POI đã phát hành không có điểm nào cho lăng này; toạ độ là tâm vùng của đối tượng OSM relation/17953191 (khu lăng mộ).",
+				en: "The published POI layer holds no point for this tomb; the coordinates are the centre of the OSM area relation/17953191 (mausoleum).",
 				source: 0,
 			},
 			{
-				vi: "OSM còn ghi alt_name=Tư Lăng, name:zh=思陵 và fee=yes; đây là thẻ dữ liệu OSM, không phải mức phí đã xác minh.",
-				en: "OSM also records alt_name=Tư Lăng, name:zh=思陵 and fee=yes; that is the OSM data tag, not a verified charge.",
+				vi: "OSM còn ghi tên khác là Tư Lăng, tên chữ Hán 思陵 và có thu phí; đây là thông tin từ OSM, không phải mức phí đã xác minh.",
+				en: "OSM also records the alternative name Tư Lăng, Chinese name 思陵 and notes an entry fee; that comes from OSM and is not a verified charge.",
 				source: 0,
 			},
 			{

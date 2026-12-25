@@ -897,13 +897,13 @@ describe("VIETMAP basemap engine routing, credits and /hue/atlas UI", () => {
 
 		const viWemap = renderAtlas("vi", true);
 		expect(viWemap).toContain('data-atlas-engine="wemap"');
-		expect(viWemap).toContain("WeMap SDK");
+		expect(viWemap).toContain("WeMap ·");
 		expect(viWemap).toContain("2D · Phẳng");
 		expect(viWemap).toContain("3D · Khối phường &amp; toà nhà");
 
 		const enFallback = renderAtlas("en", false);
 		expect(enFallback).toContain('data-atlas-engine="maplibre"');
-		expect(enFallback).toContain("MapLibre GL (automatic fallback");
+		expect(enFallback).toContain("Local map ·");
 		expect(enFallback).toContain("2D · Flat");
 		expect(enFallback).toContain("3D · Extruded wards &amp; buildings");
 	});

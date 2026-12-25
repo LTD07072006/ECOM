@@ -98,8 +98,8 @@ function PrimarySurveyKitBlock({ locale }: { locale: Locale }) {
 
 			<h3>
 				{vi
-					? "5 khoảng trống khảo sát sơ cấp (Chưa thu thập — 0 phiếu giả)"
-					: "5 Primary Survey Gaps (Not collected — 0 fabricated responses)"}
+					? "5 khoảng trống khảo sát sơ cấp (chưa thu thập)"
+					: "5 Primary Survey Gaps (Not collected)"}
 			</h3>
 			<div className="study-table">
 				<table>
@@ -130,13 +130,13 @@ function PrimarySurveyKitBlock({ locale }: { locale: Locale }) {
 
 			<h3>
 				{vi
-					? "Bộ 8 câu hỏi khảo sát sơ cấp mẫu (khớp schema app)"
-					: "Sample 8-Question Primary Survey (Matches App Schema)"}
+					? "Bộ 8 câu hỏi khảo sát sơ cấp mẫu (khớp biểu mẫu nhập liệu)"
+					: "Sample 8-Question Primary Survey (Matches App Form)"}
 			</h3>
 			<p className="hue-hint">
 				{vi
-					? "Chỉ là công cụ chuẩn bị để thu thập dữ liệu thật (Google Form / phỏng vấn tại chỗ) — hiện giữ nguyên 0 phiếu sơ cấp, không có dữ liệu giả."
-					: "Template only to support real data collection (Google Form / on-site interview) — currently 0 primary responses, zero fabricated data."}
+					? "Đây là bộ câu hỏi mẫu để thu thập dữ liệu thật (Google Form hoặc phỏng vấn tại chỗ). Hiện chưa có phiếu khảo sát sơ cấp nào được thu thập."
+					: "Template only to support real data collection (Google Form or on-site interview). Currently no primary survey responses have been collected."}
 			</p>
 			<p>
 				<button
@@ -150,14 +150,14 @@ function PrimarySurveyKitBlock({ locale }: { locale: Locale }) {
 							? "Đã sao chép bộ 8 câu hỏi"
 							: "Copied 8-question template"
 						: vi
-							? "Sao chép bộ câu hỏi (Copy questionnaire)"
+							? "Sao chép bộ câu hỏi"
 							: "Copy questionnaire"}
 				</button>{" "}
 				{copyState === "error" ? (
 					<span className="hue-hint" role="status">
 						{vi
-							? "Trình duyệt chặn clipboard — hãy chọn và sao chép thủ công danh sách bên dưới."
-							: "Clipboard unavailable — select and copy the list below manually."}
+							? "Trình duyệt chặn clipboard. Hãy chọn và sao chép thủ công danh sách bên dưới."
+							: "Clipboard unavailable. Select and copy the list below manually."}
 					</span>
 				) : null}
 			</p>
@@ -165,9 +165,7 @@ function PrimarySurveyKitBlock({ locale }: { locale: Locale }) {
 				{PRIMARY_SURVEY_QUESTIONNAIRE.map((item) => (
 					<li key={item.id}>
 						<strong>{item.question[locale]}</strong>{" "}
-						<span className="hue-hint">
-							({item.answerType[locale]} · <code>{item.fieldMapping}</code>)
-						</span>
+						<span className="hue-hint">({item.answerType[locale]})</span>
 						<br />
 						<span className="hue-hint">
 							{item.options.map((opt) => opt[locale]).join(" · ")}
@@ -196,25 +194,25 @@ export function CaseStudyEvidenceSection({
 	const heading =
 		variant === "compare"
 			? vi
-				? "Bằng chứng Case study Cà phê Thuận Hóa (P1-01 & P1-02)"
-				: "Thuận Hóa Café Case Study Evidence (P1-01 & P1-02)"
+				? "Bằng chứng nghiên cứu điển hình: Cà phê Thuận Hóa"
+				: "Thuận Hóa Café Case Study Evidence"
 			: variant === "customers"
 				? vi
-					? "Khung giá thị trường thứ cấp & minh bạch dữ liệu (P1-01 & P1-02)"
-					: "Secondary Market Price Benchmarks & Transparency (P1-01 & P1-02)"
+					? "Khung giá thị trường thứ cấp và nguồn dữ liệu"
+					: "Secondary Market Price Benchmarks & Transparency"
 				: vi
-					? "Bằng chứng mặt bằng thuê & cảnh báo ngập lụt TP. Huế (P1-01)"
-					: "Verified Rental Listings & Huế Flood Risk Notes (P1-01)";
+					? "Dữ liệu mặt bằng cho thuê và cảnh báo ngập lụt TP. Huế"
+					: "Verified Rental Listings & Huế Flood Risk Notes";
 
 	const summaryText =
 		variant === "compare"
 			? vi
-				? "Mở hồ sơ 3 điểm ứng viên (A/B/C), 15 đối thủ xác minh & 10 điểm đối chiếu P2"
-				: "Expand 3-site summary (A/B/C), 15 verified competitors & 10 P2 remote checks"
+				? "Mở hồ sơ 3 điểm ứng viên (A/B/C), 15 đối thủ xác minh và 10 điểm đối chiếu trực tuyến"
+				: "Expand 3-site summary (A/B/C), 15 verified competitors & 10 remote checks"
 			: variant === "customers"
 				? vi
-					? "Mở khung giá 14 quán theo phân khúc & tuyên bố trung thực P1-02"
-					: "Expand 14-café price benchmarks & P1-02 secondary research disclosure"
+					? "Mở khung giá 14 quán theo phân khúc và ghi chú phương pháp dữ liệu"
+					: "Expand 14-café price benchmarks & secondary research disclosure"
 				: vi
 					? "Mở 6 tin rao mặt bằng thật, lũ lịch sử 10/2025 & checklist 5 câu hỏi chủ nhà"
 					: "Expand 6 verified rental listings, Oct 2025 flood records & 5-question landlord checklist";
@@ -233,8 +231,9 @@ export function CaseStudyEvidenceSection({
 					{CASE_STUDY_META.title[locale]} ·{" "}
 					{vi ? "Ngày kiểm chứng" : "Verified date"}:{" "}
 					{CASE_STUDY_META.checkedDate} ·{" "}
-					{vi ? "Bộ dữ liệu tham chiếu" : "Reference dataset"}:{" "}
-					{CASE_STUDY_META.formulaVersion}
+					{vi
+						? "Phương pháp chấm điểm: Thang điểm chuẩn 3 trụ cột"
+						: "Scoring method: 3-pillar standard scale"}
 				</p>
 
 				{variant === "compare" && (
@@ -246,8 +245,8 @@ export function CaseStudyEvidenceSection({
 
 						<h3>
 							{vi
-								? "1. Tóm tắt 3 vị trí Case study (baseline v2 & chuẩn hóa P1.3)"
-								: "1. Three Case Study Benchmarks (v2 baseline & P1.3 preview)"}
+								? "1. Tóm tắt 3 vị trí điển hình (điểm gốc và điểm chuẩn hóa)"
+								: "1. Three Case Study Benchmarks (base & normalized score)"}
 						</h3>
 						<div className="study-table">
 							<table>
@@ -256,11 +255,13 @@ export function CaseStudyEvidenceSection({
 										<th scope="col">{vi ? "Mã / Quán" : "Code / Venue"}</th>
 										<th scope="col">{vi ? "Địa chỉ" : "Address"}</th>
 										<th scope="col">{vi ? "Bán kính" : "Radius"}</th>
-										<th scope="col">{vi ? "Điểm v2" : "v2 score"}</th>
+										<th scope="col">{vi ? "Điểm gốc" : "Base score"}</th>
 										<th scope="col">D / C / A (%)</th>
 										<th scope="col">{vi ? "Cà phê OSM" : "OSM cafés"}</th>
 										<th scope="col">{vi ? "Cơ sở KD" : "Businesses"}</th>
-										<th scope="col">{vi ? "P1.3 (50/50)" : "P1.3 (50/50)"}</th>
+										<th scope="col">
+											{vi ? "Điểm chuẩn hóa (50/50)" : "Normalized (50/50)"}
+										</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -345,8 +346,8 @@ export function CaseStudyEvidenceSection({
 						<details>
 							<summary>
 								{vi
-									? "3. Đối chiếu 10 điểm xếp hạng GIS bằng dấu vết số từ xa (P2)"
-									: "3. 10 GIS Sites Remote Ground-Truthing Check (P2)"}
+									? "3. Đối chiếu 10 điểm xếp hạng GIS qua dữ liệu công khai trực tuyến"
+									: "3. 10 GIS Sites Remote Ground-Truthing Check"}
 							</summary>
 							<div className="study-table">
 								<table>
@@ -356,7 +357,9 @@ export function CaseStudyEvidenceSection({
 											<th scope="col">{vi ? "Điểm" : "Site"}</th>
 											<th scope="col">{vi ? "Xếp hạng GIS" : "GIS summary"}</th>
 											<th scope="col">
-												{vi ? "Dấu vết số thực tế" : "Digital footprint"}
+												{vi
+													? "Dữ liệu trực tuyến thực tế"
+													: "Digital footprint"}
 											</th>
 											<th scope="col">{vi ? "Kết luận" : "Verdict"}</th>
 											<th scope="col">{vi ? "Nguồn" : "Sources"}</th>
@@ -519,7 +522,9 @@ export function CaseStudyEvidenceSection({
 											{vi ? "Giá tham chiếu" : "Reference rent"}
 										</th>
 										<th scope="col">{vi ? "Đơn giá" : "Unit price"}</th>
-										<th scope="col">{vi ? "Gợi ý P1.1" : "P1.1 input hint"}</th>
+										<th scope="col">
+											{vi ? "Gợi ý mức thuê nhập liệu" : "Rent input hint"}
+										</th>
 									</tr>
 								</thead>
 								<tbody>

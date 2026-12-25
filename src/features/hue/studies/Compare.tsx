@@ -404,32 +404,31 @@ const copy = {
 		whyWardShareLine:
 			"{name} ({code}): {share}% diện tích vòng · mật độ {density}/km²",
 		whyOutsideShare: "Ngoài ranh phường công bố: {share}% (không cộng dân cư)",
-		whyAnchorToggle: "Loại mốc “{name}” ({id}) khỏi số đối thủ tính điểm",
+		whyAnchorToggle: "Loại mốc “{name}” khỏi số đối thủ tính điểm",
 		whyAnchorExcludedStatus:
 			"Đã loại {excluded} mốc khỏi số tính điểm: ghi nhận {matched}, đưa vào tính {counted} (lý do: thay thế cơ sở hiện hữu).",
 		whyBroadGroupRef: "Nhóm rộng tham khảo ({group}): {count}",
-		whyReferenceMeta:
-			"Phiên bản dữ liệu: {dataVersion} · Công thức: {formulaVersion} · Đơn vị tham chiếu: {unit} ({refSize} phường).",
+		whyReferenceMeta: "Đơn vị tham chiếu: {unit} ({refSize} phường).",
 		demandNormTitle: "So sánh chuẩn hóa độc lập nhu cầu (thử nghiệm)",
 		demandNormMeta:
-			"Công thức thử nghiệm: {formula} · n={refSize} phường tham chiếu · tỷ trọng dân cư / cơ sở mẫu.",
+			"So sánh trên n={refSize} phường tham chiếu · tỷ trọng dân cư / cơ sở mẫu.",
 		demandNormNote:
-			"Mô hình v2 (cộng thô dân cư + cơ sở mẫu) vẫn là mặc định. Chế độ thử nghiệm chuẩn hóa riêng bách phân vị dân cư (pPop) và cơ sở mẫu (pSites) trên cùng tập phường tham chiếu. Điểm chỉ phản ánh thứ hạng tương đối trong ảnh chụp dữ liệu đã công bố; không phải doanh thu hay lưu lượng người qua lại.",
+			"Chế độ mặc định (gộp dân cư và cơ sở mẫu) vẫn được giữ nguyên. Chế độ thử nghiệm xếp hạng riêng bách phân vị dân cư và cơ sở mẫu trên cùng tập phường tham chiếu. Điểm chỉ phản ánh thứ hạng tương đối trong dữ liệu công bố; không phải doanh thu hay lưu lượng người qua lại.",
 		demandNormPresetLabel: "Tỷ trọng dân cư / cơ sở mẫu",
 		demandNormColSite: "Điểm",
-		demandNormColPPop: "pPop",
-		demandNormColPSites: "pSites",
-		demandNormColDemandV2: "Nhu cầu v2",
+		demandNormColPPop: "Bách phân vị dân cư",
+		demandNormColPSites: "Bách phân vị cơ sở mẫu",
+		demandNormColDemandV2: "Nhu cầu (mặc định)",
 		demandNormColDemandNorm: "Nhu cầu độc lập",
-		demandNormColScoreV2: "Điểm v2 (mặc định)",
+		demandNormColScoreV2: "Điểm mặc định",
 		demandNormColScoreNorm: "Điểm chuẩn hóa",
 		demandNormColDelta: "Chênh Δ",
 		demandNormSummary:
-			"Mặc định v2: {v2Leader} ({v2Margin}) · Chuẩn hóa độc lập: {normLeader} ({normMargin})",
-		demandNormRankChanged: "Đảo hạng giữa v2 và chuẩn hóa độc lập",
+			"Mặc định: {v2Leader} ({v2Margin}) · Chuẩn hóa độc lập: {normLeader} ({normMargin})",
+		demandNormRankChanged: "Đảo hạng giữa mặc định và chuẩn hóa độc lập",
 		demandNormRankSame: "Giữ nguyên thứ hạng",
 		demandNormSmallMargin:
-			"Chênh nhỏ dưới 1 điểm — nên khảo sát thực địa cả hai điểm đầu bảng trước khi chốt.",
+			"Chênh nhỏ dưới 1 điểm. Nên khảo sát thực địa cả hai điểm đầu bảng trước khi chốt.",
 		demandNormNoLeader: "Đồng hạng / chưa đủ điểm",
 		demandNormInvalidWeights:
 			"Chỉnh ba trọng số chính về đúng tổng 100% để xem so sánh chuẩn hóa độc lập.",
@@ -470,30 +469,30 @@ const copy = {
 		localWalkingToggle: "Đi bộ theo mạng đường cục bộ (OSM)",
 		localWalkingStatusOk: "Mạng đường cục bộ OSM (đi bộ 4,5 km/h)",
 		localWalkingNote:
-			"Tính ngoại tuyến bằng Dijkstra trên đồ thị roads.geojson (4,5 km/h) bám theo đường và cầu, không vượt ngang sông Hương. Không thay thế điểm site-score v2 và không dùng chuẩn bán kính 500 m.",
+			"Tính trực tiếp trên mạng lưới đường phố nội bộ (tốc độ đi bộ 4,5 km/h), đi theo đường và cầu chứ không băng ngang sông Hương. Chỉ dùng tham khảo, không thay thế chỉ số sàng lọc theo bán kính.",
 		localWalkingRoadKm: "Đường tiếp cận",
 		localWalkingBridges: "Cầu đã qua",
 		localWalkingFailed: "Không tạo được vùng đi bộ cục bộ",
-		accessV3Title: "Xem trước Tiếp cận v3 theo chiều dài đường (km)",
+		accessV3Title: "Kiểm tra độ nhạy trục Tiếp cận theo chiều dài đường (km)",
 		accessV3Hint:
-			"So sánh v2 (đếm đoạn đường nhị phân chính + hẻm/dân cư) với v3 (chiều dài km cắt đúng vòng tròn, trọng số theo cấp đường trên mọi lớp đi được). Chỉ để kiểm chứng độ nhạy — KHÔNG thay thế điểm v2.",
-		accessV3VersionNote:
-			"Phiên bản xem trước: {version} · tham chiếu {count} tâm phường.",
-		accessV3AccessV2: "Tiếp cận v2 (%)",
-		accessV3AccessV3: "Tiếp cận v3 (%)",
+			"So sánh cách đếm đoạn đường mặc định với cách tính theo chiều dài đường (km) trong vòng, có trọng số theo cấp đường. Chỉ dùng kiểm tra độ nhạy, không thay thế điểm mặc định.",
+		accessV3VersionNote: "Tham chiếu {count} tâm phường.",
+		accessV3AccessV2: "Tiếp cận mặc định (%)",
+		accessV3AccessV3: "Theo chiều dài đường (%)",
 		accessV3ClippedKm: "Km trong vòng",
-		accessV3ExcludedKm: "Km ngoài v2",
+		accessV3ExcludedKm: "Km ngoài mặc định",
 		accessV3ScoreDelta: "Δ điểm tổng",
-		accessV3RankChanged: "Đổi thứ hạng dẫn đầu (v2: {v2} → v3: {v3})",
+		accessV3RankChanged:
+			"Đổi thứ hạng dẫn đầu (mặc định: {v2} → theo km: {v3})",
 		accessV3RankSame: "Giữ nguyên thứ hạng dẫn đầu ({leader})",
-		dasymetricTitle: "Xem trước phân bổ dân số theo đường & POI (dasymetric)",
+		dasymetricTitle: "Tham khảo phân bổ dân số theo mật độ đường và địa điểm",
 		dasymetricHint:
-			"Bảo toàn tổng dân số từng phường nhưng dồn trọng số vào ô lưới có đường và POI thay vì trải đều tuyệt đối. Chỉ để tham khảo — KHÔNG thay thế điểm v2.",
-		dasymetricVersionNote: "Phiên bản xem trước: {version} · {roads}",
+			"Giữ nguyên tổng dân số từng phường nhưng dồn trọng số vào các ô có đường và địa điểm thay vì trải đều theo diện tích. Chỉ để tham khảo, không thay thế điểm mặc định.",
+		dasymetricVersionNote: "Trạng thái dữ liệu đường: {roads}",
 		dasymetricRoadsLoaded: "đã nạp đường OSM",
-		dasymetricRoadsMissing: "chưa nạp đường (fallback trải đều)",
-		dasymetricUniform: "Trải đều (người)",
-		dasymetricWeighted: "Dasymetric (người)",
+		dasymetricRoadsMissing: "chưa nạp đường (tạm dùng phân bổ đều)",
+		dasymetricUniform: "Phân bổ đều (người)",
+		dasymetricWeighted: "Theo mật độ đường & POI (người)",
 		dasymetricDelta: "Chênh lệch",
 		dasymetricActiveShare: "Tỉ lệ ô hoạt động",
 		campusCalloutTitle: "Cụm Đại học Huế lân cận (bối cảnh vĩ mô)",
@@ -614,14 +613,13 @@ const copy = {
 		radarHint:
 			"Đổi trọng số tận dụng số thô hiện có (không tải lại đường hay dựng lại bản đồ). Radar vẽ bách phân vị theo đúng ngành đang chọn.",
 		percentileCaveat:
-			"Lưu ý: bách phân vị chỉ xếp hạng tương đối trong tập phường tham chiếu của ảnh chụp dữ liệu này — KHÔNG phải dự báo doanh thu, lưu lượng khách hay xác suất thành công.",
+			"Lưu ý: bách phân vị chỉ xếp hạng tương đối trong tập phường tham chiếu của bộ dữ liệu này, KHÔNG phải dự báo doanh thu, lưu lượng khách hay xác suất thành công.",
 		demandPopLabel: "Dân cư ước tính",
 		demandPopUnit: "người",
 		demandSitesLabel: "Cơ sở mẫu",
 		demandSitesUnit: "cơ sở mẫu",
 		demandReviewExcluded: "loại {count} cần duyệt",
-		demandMeta:
-			"Công thức {formula} · bách phân vị midrank trên n={refSize} phường tham chiếu · trọng số {weight}%",
+		demandMeta: "So với {refSize} phường tham chiếu · trọng số {weight}%",
 		matrixCoverageNote:
 			"Số phường tham chiếu theo bán kính: 500 m–2 km có {r500} phường ({total} phường công bố, loại {noPoiCount} phường không có POI: {noPoiNames}). Riêng 250 m còn {r250} phường (loại thêm {noRoadCount} phường không có đoạn đường trong vòng 250 m: {noRoadNames}).",
 		matrixCoverageFallback:
@@ -632,7 +630,7 @@ const copy = {
 		access: "Tiếp cận",
 		weightsSum: "Tổng trọng số phải đúng 100% (hệ thống không tự chia lại).",
 		weightsInvalidWarning:
-			"Trọng số hiện tại không hợp lệ — cần ba số không âm có tổng đúng 100%.",
+			"Trọng số hiện tại không hợp lệ: cần ba số không âm có tổng đúng 100%.",
 		accessTitle: "Hạ tầng đường và tiếp cận",
 		accessHint:
 			"Tách biệt khoảng cách hình học tới tim đường chính gần nhất với số đoạn đường công bố trong vòng.",
@@ -778,7 +776,7 @@ const copy = {
 			"Điểm ba trục = (bách phân vị nhu cầu × w₁ + bách phân vị cạnh tranh × w₂ + bách phân vị tiếp cận × w₃) ÷ 100; bách phân vị là hạng giữa của bộ phường tham chiếu cùng bán kính và đúng ngành đang chọn.",
 			"Điểm sáu tiêu chí = Σ (giá trị chuẩn hóa Min–Max 0–100 × trọng số) ÷ 100, chỉ trên các địa bàn được xếp.",
 			"Đơn hòa vốn mỗi ngày = làm tròn lên [chi phí cố định ÷ (giá − chi phí biến đổi) ÷ ngày mở].",
-			"Ngưỡng vượt A: don_B_de_khong_thap_hon_A = max(0, ceil((du_A + coDinh_B) ÷ (ngayMo_B × bien_B))); don_B_de_vuot_A = max(0, floor(nguong_B) + 1).",
+			"Ngưỡng vượt A: số đơn/ngày của B để hòa với A được tính từ (thặng dư của A + chi phí cố định của B) ÷ (ngày mở × biên lợi nhuận mỗi đơn của B), làm tròn lên; để vượt A thì cộng thêm 1 đơn.",
 			"Dòng tiền tích lũy: Tháng 0 = −fit-out; Tháng t = −fit-out + t × thặng dư tháng; tiền cọc theo dõi tách riêng.",
 		],
 		reportField: "Việc phải kiểm tại thực địa",
@@ -897,32 +895,31 @@ const copy = {
 			"{name} ({code}): {share}% of circle area · density {density}/km²",
 		whyOutsideShare:
 			"Outside published ward boundaries: {share}% (clamped to 0 residents)",
-		whyAnchorToggle: "Exclude anchor “{name}” ({id}) from counted competitors",
+		whyAnchorToggle: "Exclude anchor “{name}” from counted competitors",
 		whyAnchorExcludedStatus:
 			"Excluded {excluded} explicit anchor from counted competitors: {matched} matched, {counted} counted (reason: evaluating replacing existing place).",
 		whyBroadGroupRef: "Broad-group reference ({group}): {count}",
-		whyReferenceMeta:
-			"Data version: {dataVersion} · Formula: {formulaVersion} · Reference unit: {unit} ({refSize} wards).",
+		whyReferenceMeta: "Reference unit: {unit} ({refSize} wards).",
 		demandNormTitle: "Independent demand normalization check (preview)",
 		demandNormMeta:
-			"Preview formula: {formula} · n={refSize} reference wards · resident proxy / sampled sites split.",
+			"Compared across n={refSize} reference wards · resident proxy / sampled sites split.",
 		demandNormNote:
-			"Default v2 (raw-summed residents + sampled sites) remains unchanged. This preview ranks resident density proxy (pPop) and sampled sites (pSites) independently over the same reference wards. Scores reflect relative ranking within the published snapshot only; they never estimate revenue or foot traffic.",
+			"The default mode (combined residents + sampled sites) remains unchanged. This preview ranks the resident density percentile and sampled sites percentile separately over the same reference wards. Scores reflect relative ranking within the published data only; they never estimate revenue or foot traffic.",
 		demandNormPresetLabel: "Resident / sampled-sites split",
 		demandNormColSite: "Site",
-		demandNormColPPop: "pPop",
-		demandNormColPSites: "pSites",
-		demandNormColDemandV2: "Demand v2",
+		demandNormColPPop: "Resident pct.",
+		demandNormColPSites: "Sampled-sites pct.",
+		demandNormColDemandV2: "Demand (default)",
 		demandNormColDemandNorm: "Demand norm",
-		demandNormColScoreV2: "v2 score (default)",
+		demandNormColScoreV2: "Default score",
 		demandNormColScoreNorm: "Normalized score",
 		demandNormColDelta: "Delta Δ",
 		demandNormSummary:
-			"Default v2: {v2Leader} ({v2Margin}) · Independent norm: {normLeader} ({normMargin})",
-		demandNormRankChanged: "Rank flips vs v2",
+			"Default: {v2Leader} ({v2Margin}) · Independent norm: {normLeader} ({normMargin})",
+		demandNormRankChanged: "Rank flips vs default",
 		demandNormRankSame: "Rank unchanged",
 		demandNormSmallMargin:
-			"Small margin under 1 pt — field-survey both leading sites before deciding.",
+			"Small margin under 1 pt. Field-survey both leading sites before deciding.",
 		demandNormNoLeader: "Tie / insufficient score",
 		demandNormInvalidWeights:
 			"Set the three primary weights to sum to exactly 100% to preview independent normalization.",
@@ -962,30 +959,30 @@ const copy = {
 		localWalkingToggle: "Local OSM road-graph walk",
 		localWalkingStatusOk: "Local OSM road-graph (4.5 km/h walk)",
 		localWalkingNote:
-			"Computed offline via Dijkstra on the local roads.geojson graph (4.5 km/h), following streets and bridges without jumping across the Hương River. Does not replace site-score v2 or reuse 500 m radius benchmarks.",
+			"Computed directly on the local street network (4.5 km/h walking speed), following streets and bridges rather than crossing the Hương River. Reference only; does not replace the radius screening score.",
 		localWalkingRoadKm: "Reached road",
 		localWalkingBridges: "Bridges crossed",
 		localWalkingFailed: "Local walking polygon unavailable",
-		accessV3Title: "Access v3 length-weighted preview (km)",
+		accessV3Title: "Road-length Access sensitivity check (km)",
 		accessV3Hint:
-			"Compares v2 (binary major + residential/alley segment count) against v3 (circle-clipped road km weighted by navigable highway class). Sensitivity preview only — does NOT replace v2.",
-		accessV3VersionNote:
-			"Preview version: {version} · {count} reference ward centres.",
-		accessV3AccessV2: "v2 access (%)",
-		accessV3AccessV3: "v3 access (%)",
+			"Compares the default road-segment count with circle-clipped road length (km) weighted by road class. Sensitivity check only; does NOT replace the default score.",
+		accessV3VersionNote: "Reference: {count} ward centres.",
+		accessV3AccessV2: "Default access (%)",
+		accessV3AccessV3: "Road-length access (%)",
 		accessV3ClippedKm: "Clipped km",
-		accessV3ExcludedKm: "Excl. in v2 km",
+		accessV3ExcludedKm: "Outside default km",
 		accessV3ScoreDelta: "Δ total score",
-		accessV3RankChanged: "Leader changed (v2: {v2} → v3: {v3})",
+		accessV3RankChanged:
+			"Leader changed (default: {v2} → length-weighted: {v3})",
 		accessV3RankSame: "Leader unchanged ({leader})",
-		dasymetricTitle: "Dasymetric road/POI population preview",
+		dasymetricTitle: "Population distribution preview by roads & POIs",
 		dasymetricHint:
-			"Conserves each ward's published population while concentrating weight onto grid cells crossed by roads and POIs instead of uniform area spreading. Reference preview only — does NOT replace v2.",
-		dasymetricVersionNote: "Preview version: {version} · {roads}",
+			"Conserves each ward's published population while placing weight on cells with roads and POIs instead of uniform area spreading. Reference only; does NOT replace the default score.",
+		dasymetricVersionNote: "Road layer status: {roads}",
 		dasymetricRoadsLoaded: "OSM roads loaded",
-		dasymetricRoadsMissing: "roads unloaded (uniform fallback)",
+		dasymetricRoadsMissing: "roads unloaded (using uniform spread)",
 		dasymetricUniform: "Uniform (people)",
-		dasymetricWeighted: "Dasymetric (people)",
+		dasymetricWeighted: "Road & POI weighted (people)",
 		dasymetricDelta: "Delta",
 		dasymetricActiveShare: "Active cell share",
 		campusCalloutTitle: "Nearby Hue University clusters (macro context)",
@@ -1106,14 +1103,13 @@ const copy = {
 		radarHint:
 			"Changing weights reuses cached raw pillars without reloading roads or recreating maps. The radar plots percentiles for the exact selected industry.",
 		percentileCaveat:
-			"Caveat: percentiles are relative ranks within this snapshot's reference wards — NOT a revenue, footfall, or success-probability forecast.",
+			"Caveat: percentiles are relative ranks within this dataset's reference wards, NOT a revenue, footfall, or success-probability forecast.",
 		demandPopLabel: "Estimated residents",
 		demandPopUnit: "residents",
 		demandSitesLabel: "Sampled sites",
 		demandSitesUnit: "sampled sites",
 		demandReviewExcluded: "{count} review excluded",
-		demandMeta:
-			"Formula {formula} · midrank percentile vs n={refSize} reference wards · weight {weight}%",
+		demandMeta: "Vs {refSize} reference wards · weight {weight}%",
 		matrixCoverageNote:
 			"Reference wards by radius: 500 m–2 km include {r500} wards ({total} published, excluding {noPoiCount} with no POI in ward: {noPoiNames}). At 250 m, {r250} wards remain (additionally excluding {noRoadCount} with no road segment inside the 250 m circle: {noRoadNames}).",
 		matrixCoverageFallback:
@@ -1125,7 +1121,7 @@ const copy = {
 		weightsSum:
 			"The weights must add up to exactly 100% (never silently renormalized).",
 		weightsInvalidWarning:
-			"Current weights are invalid — enter three non-negative numbers summing to 100%.",
+			"Current weights are invalid: enter three non-negative numbers summing to 100%.",
 		accessTitle: "Road access and connectivity",
 		accessHint:
 			"Separates geometric distance to the nearest major road centerline from published road segment counts inside the circle.",
@@ -1270,7 +1266,7 @@ const copy = {
 			"Score = (demand percentile × w₁ + competition percentile × w₂ + access percentile × w₃) ÷ 100; a percentile is the midrank within the reference wards at the same radius and selected industry.",
 			"The six-criterion area score = Σ (Min–Max normalised value 0–100 × weight) ÷ 100, over ranked areas only.",
 			"Break-even orders a day = ceil [fixed cost ÷ (price − variable cost) ÷ open days].",
-			"Pairwise beat threshold: ordersToMatch = max(0, ceil((surplus_A + fixed_B) ÷ (days_B × margin_B))); ordersToBeat = max(0, floor(threshold_B) + 1).",
+			"Orders to match or beat A: B matches A's monthly surplus at (A's surplus + B's fixed cost) ÷ (B's open days × B's margin per order), rounded up; B beats A with one additional order.",
 			"Cumulative cash flow: Month 0 = −fit-out; Month t = −fit-out + t × monthly surplus; refundable deposit tracked separately.",
 		],
 		reportField: "What fieldwork must check",
@@ -4400,8 +4396,8 @@ export function Compare({
 							}}
 						>
 							{vi
-								? "Nạp Case Study Cà phê Thuận Hóa (3 điểm)"
-								: "Load Thuận Hóa Café Case Study (3 sites)"}
+								? "Nạp bộ mẫu Cà phê Thuận Hóa (3 điểm)"
+								: "Load Thuận Hóa Café Sample (3 sites)"}
 						</button>
 						<button
 							type="button"
@@ -4616,8 +4612,8 @@ export function Compare({
 					}
 				/>{" "}
 				{vi
-					? "Cho phép lưu khảo sát và ảnh chụp quyết định trên thiết bị"
-					: "Allow survey observations and decision snapshots to be saved on this device"}
+					? "Cho phép lưu khảo sát và bản ghi đánh giá trên thiết bị"
+					: "Allow survey observations and evaluation records to be saved on this device"}
 			</label>
 
 			<div className="study-compare-settings">
@@ -5537,19 +5533,16 @@ export function Compare({
 																		</>
 																	) : ex.rawValue !== null ? (
 																		`${number(ex.rawValue, 1)} (${ex.unit})`
+																	) : vi ? (
+																		"Chưa đủ dữ liệu"
 																	) : (
-																		`${ex.status} (${ex.statusReason ?? "—"})`
+																		"Incomplete data"
 																	)}
 																</td>
-																<td>
-																	{ex.spatialScope}
-																	<br />
-																	<small>{ex.formula}</small>
-																</td>
+																<td>{ex.spatialScope}</td>
 																<td>
 																	n={number(ex.sampleSize)} · ref=
-																	{number(ex.referenceSize)} (
-																	{ex.referenceVersion})
+																	{number(ex.referenceSize)}
 																</td>
 																<td>
 																	{ex.percentileRaw !== null
@@ -8531,12 +8524,10 @@ function CompareFinanceAndReport({
 							{analysis.verdict.bullets[locale].join(" ")}
 							{thinSampleWarning}
 						</dd>
-						<dt>{text.reportDataset}</dt>
-						<dd>{analysis.dataVersion || "—"}</dd>
 						<dt>{text.reportVersions}</dt>
 						<dd>
-							{analysis.formulaVersion} · {analysis.referenceUnit} (n=
-							{number(analysis.referenceSize)}) · {analysis.weightsLabel}
+							{analysis.referenceUnit} (n={number(analysis.referenceSize)}) ·{" "}
+							{analysis.weightsLabel}
 						</dd>
 						<dt>{fill(text.reportSnapshot, reportLayers)}</dt>
 						<dd>{fill(text.reportCounts, reportLayers)}</dd>

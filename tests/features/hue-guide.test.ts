@@ -428,8 +428,8 @@ describe("Huế guide content", () => {
 		expect(page).toContain('import "../../styles/read.css";');
 		expect(page).toContain("getI18n");
 		expect(page).toContain("HueGuide");
-		expect(page).toContain("Hướng dẫn Huế V5");
-		expect(page).toContain("Huế V5 guide");
+		expect(page).toContain("Hướng dẫn sử dụng · Bản đồ Huế");
+		expect(page).toContain("Huế Map User Guide");
 
 		const footer = read("src/components/SiteFooter.tsx");
 		expect(footer).toContain('["/hue/guide", "Hướng dẫn", "Guide"]');
@@ -444,8 +444,14 @@ describe("Huế guide content", () => {
 	test("renders accessible bilingual pages with valid anchors and links", () => {
 		for (const locale of ["vi", "en"] as const) {
 			const html = renderToStaticMarkup(createElement(HueGuide, { locale }));
-			const title = locale === "vi" ? "Hướng dẫn Huế V5" : "Huế V5 guide";
-			const otherTitle = locale === "vi" ? "Huế V5 guide" : "Hướng dẫn Huế V5";
+			const title =
+				locale === "vi"
+					? "Hướng dẫn sử dụng · Bản đồ Huế"
+					: "Huế Map User Guide";
+			const otherTitle =
+				locale === "vi"
+					? "Huế Map User Guide"
+					: "Hướng dẫn sử dụng · Bản đồ Huế";
 			expect(html).toContain(`id="main-content"`);
 			expect(html).toContain(`lang="${locale}"`);
 			expect(html.match(/<h1[ >]/g) ?? []).toHaveLength(1);

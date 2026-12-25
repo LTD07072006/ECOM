@@ -73,10 +73,10 @@ const COPY = {
 		classNote:
 			"Năm lớp chia theo phân vị trên các đơn vị đang giữ, nên mỗi lớp gần tám đơn vị; khoảng trong chú giải là giá trị thật của lớp, không phải thang chia đều.",
 		rampNote:
-			"Thang màu đậm dần theo giá trị. Với chỉ tiêu càng ít càng tốt, màu đậm là nhiều lỗ hổng hơn.",
+			"Thang màu đậm dần theo giá trị. Với chỉ tiêu càng ít càng tốt, màu đậm là nhiều khoảng trống hơn.",
 		missingHeading: "Vùng thiếu dữ liệu",
 		missingNote: (count: number, names: string) =>
-			`${count} đơn vị chưa có số liệu cho chỉ tiêu này — không phải giá trị 0: ${names}.`,
+			`${count} đơn vị chưa có số liệu cho chỉ tiêu này (không phải giá trị 0): ${names}.`,
 		notRecorded: "Chưa ghi nhận trong mẫu",
 		notRecordedNote: (count: number, names: string) =>
 			`${count} đơn vị chưa ghi nhận trong mẫu (không phải khẳng định không có trên thực địa): ${names}.`,
@@ -98,11 +98,9 @@ const COPY = {
 		metricDetailLabel: "Đơn vị, kỳ dữ liệu và chú giải cách chia lớp",
 		coordinatesLabel: "Tọa độ khung bao đơn vị đang xem",
 		moreRanks: (count: number) => `Xem tiếp ${count} hạng nữa`,
-		engineLabel: "Động cơ bản đồ",
-		engineWemap:
-			"WeMap SDK (chính) · bản đồ tô màu GeoJSON 40 phường/xã & khối 3D",
-		engineFallback:
-			"MapLibre GL (dự phòng tự động · thiếu token WeMap hoặc ngoại tuyến) · GeoJSON 40 phường/xã & khối nhà OSM nội bộ",
+		engineLabel: "Nền bản đồ",
+		engineWemap: "WeMap · bản đồ tô màu 40 phường/xã & khối 3D",
+		engineFallback: "Bản đồ nội bộ · 40 phường/xã & khối nhà OSM",
 		exclusionsHeading: "Điều kiện loại trừ",
 		exclusionsHint:
 			"Ngưỡng chỉ loại đơn vị có số liệu thấp hơn mức đặt. Đơn vị chưa có số liệu chỉ bị loại khi bật yêu cầu có số liệu, nên một lớp hỏng không bị đọc thành đơn vị yếu nhất.",
@@ -131,7 +129,7 @@ const COPY = {
 		scopeBadge: "Phạm vi",
 		scopeEmpty: "Chưa chọn địa bàn nào. Bấm một phường, xã trên bản đồ.",
 		scopeFull:
-			"Đã đủ ba địa bàn trong phạm vi — bỏ bớt một địa bàn trước khi thêm.",
+			"Đã đủ ba địa bàn trong phạm vi. Bỏ bớt một địa bàn trước khi thêm.",
 		removeWardLabel: (name: string) => `Bỏ ${name} khỏi phạm vi`,
 		clearScope: "Bỏ chọn cả phạm vi",
 		bankHeading: "Hai bờ sông Hương",
@@ -167,7 +165,7 @@ const COPY = {
 			`${count}/${shortlistMax} nơi trong danh sách rút gọn, cần ít nhất ${shortlistMin}`,
 		shortlistEmpty:
 			"Chưa có nơi nào trong danh sách rút gọn. Dùng cột Rút gọn ở bảng đơn vị để thêm.",
-		shortlistFull: "Đã đủ ba nơi — bỏ bớt một nơi trước khi thêm.",
+		shortlistFull: "Đã đủ ba nơi. Bỏ bớt một nơi trước khi thêm.",
 		applyShortlistToScope: "Đưa danh sách rút gọn vào phạm vi bản đồ",
 		reasonLabel: (name: string) => `Lý do chọn ${name}`,
 		reasonPlaceholder: "Vì sao chọn nơi này? Ghi bằng chứng đã xem.",
@@ -182,9 +180,9 @@ const COPY = {
 		compareBlocked:
 			"Chưa đủ điều kiện so sánh. Ghi lý do cho từng nơi đã chọn.",
 		compareOut: "Bị loại bởi điều kiện loại trừ",
-		groupHeading: "Độ phủ và lỗ hổng dịch vụ",
+		groupHeading: "Độ phủ và khoảng trống dịch vụ",
 		groupHint:
-			"Đếm trên các đơn vị đang giữ sau điều kiện loại trừ. Một nhóm không có điểm nào là lỗ hổng của ảnh chụp, không phải bằng chứng nơi đó không có dịch vụ.",
+			"Đếm trên các đơn vị đang giữ sau điều kiện loại trừ. Một nhóm không có điểm nào là khoảng trống dữ liệu, không phải bằng chứng nơi đó không có dịch vụ.",
 		groupColumn: "Nhóm POI",
 		groupTotal: "Điểm",
 		groupUnits: "Đơn vị có điểm",
@@ -192,7 +190,7 @@ const COPY = {
 		groupMissingTitle: (names: string) => `Chưa có điểm: ${names}`,
 		groupsMissingLayer: "Lớp POI chưa tải nên chưa đọc được độ phủ.",
 		dataNote:
-			"POI đếm mọi dòng trong ảnh chụp, gồm cả điểm không tên và chưa kiểm chứng còn mở. Cơ sở kinh doanh là mẫu từ OpenStreetMap và Overture Places, không phải danh bạ doanh nghiệp, và không cộng POI với cơ sở.",
+			"POI đếm mọi điểm trong dữ liệu công bố, gồm cả điểm không tên và chưa kiểm chứng còn mở. Cơ sở kinh doanh là mẫu từ OpenStreetMap và Overture Places, không phải danh bạ doanh nghiệp, và không cộng POI với cơ sở.",
 		layersMissing:
 			"Chưa tải được lớp ranh giới phường, xã nên chưa dựng được Atlas.",
 		noFigure: "Chưa có số liệu",
@@ -209,7 +207,7 @@ const COPY = {
 			"The ramp darkens with the value. On a metric where less is better, a darker fill means more gaps.",
 		missingHeading: "Units without a figure",
 		missingNote: (count: number, names: string) =>
-			`${count} ${count === 1 ? "unit has" : "units have"} no figure for this metric — not a measured zero: ${names}.`,
+			`${count} ${count === 1 ? "unit has" : "units have"} no figure for this metric (not a measured zero): ${names}.`,
 		notRecorded: "Not recorded in sample",
 		notRecordedNote: (count: number, names: string) =>
 			`${count} ${count === 1 ? "unit is" : "units are"} not recorded in the sample (not proof of absence on site): ${names}.`,
@@ -232,10 +230,8 @@ const COPY = {
 		coordinatesLabel: "Bounding-box coordinates of the unit in view",
 		moreRanks: (count: number) => `Show the next ${count} ranks`,
 		engineLabel: "Map engine",
-		engineWemap:
-			"WeMap SDK (primary) · 40-ward GeoJSON choropleth & 3D extrusions",
-		engineFallback:
-			"MapLibre GL (automatic fallback · WeMap token absent or offline) · 40-ward GeoJSON choropleth & local OSM buildings",
+		engineWemap: "WeMap · 40-ward choropleth & 3D extrusions",
+		engineFallback: "Local map · 40-ward choropleth & OSM buildings",
 		exclusionsHeading: "Exclusion conditions",
 		exclusionsHint:
 			"A threshold only drops a unit whose measured figure sits below it. A unit with no figure falls only when the missing-figure rule is on, so a broken layer is never read as the weakest unit.",
@@ -264,7 +260,7 @@ const COPY = {
 		scopeBadge: "Scope",
 		scopeEmpty: "No unit selected yet. Click a ward or commune on the map.",
 		scopeFull:
-			"Three units already in scope — remove one before adding another.",
+			"Three units already in scope. Remove one before adding another.",
 		removeWardLabel: (name: string) => `Remove ${name} from the scope`,
 		clearScope: "Clear the map scope",
 		bankHeading: "The two banks of the Hương",
@@ -301,7 +297,7 @@ const COPY = {
 			`${count}/${shortlistMax} shortlisted, ${shortlistMin} needed at least`,
 		shortlistEmpty:
 			"No shortlisted place yet. Use the Shortlist column in the units table.",
-		shortlistFull: "Three places already — remove one before adding another.",
+		shortlistFull: "Three places already. Remove one before adding another.",
 		applyShortlistToScope: "Apply shortlist to map scope",
 		reasonLabel: (name: string) => `Reason for choosing ${name}`,
 		reasonPlaceholder: "Why this place? Note the evidence you checked.",

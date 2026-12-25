@@ -67,7 +67,7 @@ const copy = {
 		missingPois:
 			"Lớp POI chưa nạp: số đối thủ sẽ ghi rõ phần thiếu, không thay bằng 0.",
 		topNoValid:
-			"Top 5 chưa có vị trí nào đủ điểm hợp lệ; báo cáo sẽ ghi rõ nguyên nhân thay vì bịa thêm điểm.",
+			"Top 5 chưa có vị trí nào đủ điểm hợp lệ; báo cáo sẽ nêu rõ nguyên nhân thiếu dữ liệu.",
 		download: "Tải PDF",
 		generating: "Đang tạo PDF…",
 		done: "Đã tạo tệp PDF. Có thể tải lại nếu cần.",
@@ -120,7 +120,7 @@ const copy = {
 		missingPois:
 			"The POI layer is not loaded: competitor counts will be reported as missing, not as zero.",
 		topNoValid:
-			"Top 5 has no valid scored site yet; the report will state the reasons instead of inventing scores.",
+			"Top 5 has no valid scored site yet; the report will clearly explain what data is missing.",
 		download: "Download PDF",
 		generating: "Generating PDF…",
 		done: "The PDF was created. You can download it again if needed.",

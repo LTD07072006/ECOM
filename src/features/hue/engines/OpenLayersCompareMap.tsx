@@ -14,7 +14,7 @@ import {
 	useState,
 } from "react";
 import { formatDdHemisphere, nudgeCoordinates, toUtm48N } from "../coordinates";
-import { HueBasemapAttribution } from "../HueBasemapAttribution";
+import "../hue-attribution.css";
 import { radiusCircle } from "../map-tools";
 import type { Data, Layer, PointMode } from "../model";
 import {
@@ -2426,7 +2426,6 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 				<div className="ol-compare-bottom-dock">
 					<div className="ol-compare-map-info">
 						<div ref={scaleTargetRef} className="ol-compare-scaleline" />
-						<HueBasemapAttribution provider={basemap} locale={locale} />
 					</div>
 					<output
 						className="ol-compare-coords-bar"
