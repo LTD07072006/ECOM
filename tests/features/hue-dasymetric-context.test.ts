@@ -111,11 +111,12 @@ describe("dasymetric-population", () => {
 
 		const grid = getWardDasymetricGrid(data, ward);
 		expect(grid).not.toBeNull();
-		expect(grid!.fallbackUniform).toBe(false);
-		expect(grid!.rows).toBeLessThanOrEqual(24);
-		expect(grid!.cols).toBeLessThanOrEqual(24);
+		if (!grid) throw new Error("expected dasymetric grid");
+		expect(grid.fallbackUniform).toBe(false);
+		expect(grid.rows).toBeLessThanOrEqual(24);
+		expect(grid.cols).toBeLessThanOrEqual(24);
 
-		const totalCellPop = grid!.cells.reduce((sum, c) => sum + c.population, 0);
+		const totalCellPop = grid.cells.reduce((sum, c) => sum + c.population, 0);
 		expect(Math.abs(totalCellPop - 42500)).toBeLessThan(1e-6);
 
 		// Calling estimate covering the whole ward must also conserve total ward pop
@@ -203,7 +204,7 @@ describe("dasymetric-population", () => {
 		};
 
 		const grid = getWardDasymetricGrid(data, ward);
-		expect(grid!.fallbackUniform).toBe(true);
+		expect(grid?.fallbackUniform).toBe(true);
 		const est = estimateDasymetricCirclePopulation(
 			data,
 			{ lon: 107.6, lat: 16.45 },
@@ -229,10 +230,10 @@ describe("hue-ward-context", () => {
 
 		const matched = campusesForWards(["19815", "19777", "19815"]);
 		expect(matched.map((c) => c.wardCode)).toEqual(["19815", "19777"]);
-		expect(matched[0]!.campuses.some((p) => p.osmId === "way/1044441392")).toBe(
+		expect(matched[0]?.campuses.some((p) => p.osmId === "way/1044441392")).toBe(
 			true,
 		);
-		expect(matched[1]!.campuses.some((p) => p.osmId === "way/1044441371")).toBe(
+		expect(matched[1]?.campuses.some((p) => p.osmId === "way/1044441371")).toBe(
 			true,
 		);
 	});
@@ -255,11 +256,25 @@ describe("hue-ward-context", () => {
 		expect(HUE_TOURISM_SEASONALITY.floodEvent2025.totalWards).toBe(40);
 
 		expect(
+			HUE_UNIVERSITY_CLUSTERS.flatMap((c) => c.campuses).some(
+				(p) => p.osmId === "way/1222236727",
+			),
+		).toBe(false);
+		expect(
 			HUE_ENTERPRISE_DENOMINATORS.sampleOverture +
 				HUE_ENTERPRISE_DENOMINATORS.sampleOsm,
 		).toBe(HUE_ENTERPRISE_DENOMINATORS.samplePointsTotal);
-		expect(HUE_ENTERPRISE_DENOMINATORS.samplePointsTotal).toBe(934);
-		expect(HUE_ENTERPRISE_DENOMINATORS.reviewExcluded).toBe(17);
+		expect(HUE_ENTERPRISE_DENOMINATORS.samplePointsTotal).toBe(772);
+		expect(HUE_ENTERPRISE_DENOMINATORS.reviewExcluded).toBe(179);
+		expect(HUE_ENTERPRISE_DENOMINATORS.verifiedBusinessCount).toBe(37);
+		expect(HUE_ENTERPRISE_DENOMINATORS.individualEstablishments2021).toBe(
+			53751,
+		);
+		expect(HUE_ENTERPRISE_DENOMINATORS.taxManagedHouseholdsMin).toBe(20300);
+		expect(HUE_ENTERPRISE_DENOMINATORS.boundaryAreaDriftCaveat.wardCode).toBe(
+			"20101",
+		);
+		expect(HUE_TOURISM_SEASONALITY.sources.length).toBeGreaterThanOrEqual(2);
 
 		expect(MACRO_CONTEXT_DISCLAIMER.vi.length).toBeGreaterThan(20);
 		expect(MACRO_CONTEXT_DISCLAIMER.en.length).toBeGreaterThan(20);

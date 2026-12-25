@@ -226,14 +226,14 @@ describe("top-12 ward figures", () => {
 		expect(poiRows).toBe(2935);
 		const pois = topWards(deckWardFigures(published, "pois"), 99);
 		expect(pois.reduce((sum, row) => sum + (row.value ?? 0), 0)).toBe(poiRows);
-		// 951 rows are published; 17 are flagged for review (2 OSM, 15 Overture) and stay out.
-		expect(companyKindCounts(published).total).toBe(934);
+		// 951 rows are published; 179 are flagged for review (9 OSM, 170 Overture) and stay out.
+		expect(companyKindCounts(published).total).toBe(772);
 		expect(
 			deckWardFigures(published, "companies").reduce(
 				(sum, row) => sum + (row.value ?? 0),
 				0,
 			),
-		).toBe(934);
+		).toBe(772);
 		// The matrix never adds the two layers: each switch reconstructs its own total.
 		const matrixTotal = (metric: "poi" | "sample") =>
 			opportunityPoints(published, metric).reduce(
@@ -242,7 +242,7 @@ describe("top-12 ward figures", () => {
 				0,
 			);
 		expect(matrixTotal("poi")).toBe(2935);
-		expect(matrixTotal("sample")).toBe(934);
+		expect(matrixTotal("sample")).toBe(772);
 	});
 });
 
@@ -253,7 +253,7 @@ describe("POI structure", () => {
 		const structure = poiStructure(published);
 		expect(structure.loaded).toBe(true);
 		expect(structure.total).toBe(2935);
-		expect(structure.named).toBe(1750);
+		expect(structure.named).toBe(1754);
 		expect(structure.rows.length).toBe(7);
 		expect(structure.rows.reduce((sum, row) => sum + row.count, 0)).toBe(
 			structure.total,
@@ -295,7 +295,7 @@ describe("company sample kinds", () => {
 	test("the top ten keep the published order of the sample", () => {
 		const top = topCompanyKinds(published, 10);
 		expect(top).toHaveLength(10);
-		expect(top[0]).toEqual({ kind: "electronics_store", count: 204 });
+		expect(top[0]).toEqual({ kind: "electronics_store", count: 198 });
 		for (let index = 1; index < top.length; index += 1)
 			expect(top[index - 1].count).toBeGreaterThanOrEqual(top[index].count);
 		const all = companyKindCounts(published).rows;
@@ -459,8 +459,8 @@ describe("deck markup", () => {
 	test("every POI group and the top ten company kinds are controls", () => {
 		const html = renderDeck("vi");
 		expect(html).toContain("2.935");
-		expect(html).toContain("1.750");
-		expect(html).toContain("934");
+		expect(html).toContain("1.754");
+		expect(html).toContain("772");
 		const groups = html.match(/class="hue-deck-row"/g) ?? [];
 		// 7 combined POI groups plus the top 10 of the 29 company kinds.
 		expect(groups).toHaveLength(17);

@@ -190,12 +190,12 @@ describe("hue top-site candidates", () => {
 		const data = realData();
 		const set = buildSiteCandidates(data, "");
 		expect(set.examined).toBe(2935);
-		expect(set.candidates.length).toBe(1064);
+		expect(set.candidates.length).toBe(1065);
 		expect(set.wardCode).toBe("");
 		expect(set.wardName).toBe("");
 		expect(set.rejected).toEqual({
-			"candidate:unnamed": 1185,
-			"candidate:non-commercial": 684,
+			"candidate:unnamed": 1181,
+			"candidate:non-commercial": 687,
 			"candidate:duplicate-coordinate": 2,
 		});
 

@@ -104,11 +104,18 @@ describe("site-confidence unit rules", () => {
 		);
 		expect(medium.tier).toBe("medium");
 		expect(medium.reasons).toContain("thin-same-industry-sample");
+		expect(medium.reasons).toContain("small-poi-reference");
+
+		const mediumRef = computeSiteConfidence(
+			fakeResult({ matchedPoiCount: 12, sampleSize: 12 }),
+		);
+		expect(mediumRef.tier).toBe("medium");
+		expect(mediumRef.reasons).toContain("small-poi-reference");
 
 		expect(CONFIDENCE_MEDIUM_MIN_MATCHED).toBe(5);
 		expect(CONFIDENCE_HIGH_MIN_MATCHED).toBe(10);
 		expect(CONFIDENCE_MEDIUM_MIN_SAMPLE).toBe(10);
-		expect(CONFIDENCE_HIGH_MIN_SAMPLE).toBe(10);
+		expect(CONFIDENCE_HIGH_MIN_SAMPLE).toBe(15);
 
 		const high = computeSiteConfidence(
 			fakeResult({ matchedPoiCount: 15, sampleSize: 30 }),

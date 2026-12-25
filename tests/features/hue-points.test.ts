@@ -555,7 +555,7 @@ test("only named POIs reach the map without changing the study or business coord
 		companies: await Bun.file("public/hue/companies.geojson").json(),
 	};
 	const shown = namedMapPoints(data);
-	expect(shown.pois?.features.length).toBe(1750);
+	expect(shown.pois?.features.length).toBe(1754);
 	expect(shown.pois?.features.every((f) => f.properties?.name.trim())).toBe(
 		true,
 	);

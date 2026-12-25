@@ -63,12 +63,12 @@ const collection = (
 	features: GeoJSON.Feature[],
 ): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
 
-describe("IMG-01 · real media coverage keeps all 934 sample points", () => {
-	test("934 sample coordinates, 21 exact POI photo ids, 0 company matches", () => {
+describe("IMG-01 · real media coverage keeps all 772 sample points", () => {
+	test("772 sample coordinates, 21 exact POI photo ids, 0 company matches", () => {
 		const samples = companies.features.filter(
 			(feature) => feature.properties?.sample === true,
 		);
-		expect(samples).toHaveLength(934);
+		expect(samples).toHaveLength(772);
 		expect(companies.features).toHaveLength(951);
 		expect(
 			samples.every((feature) => {

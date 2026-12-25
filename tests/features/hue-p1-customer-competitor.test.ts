@@ -378,9 +378,12 @@ describe("P1 customer-analytics", () => {
 		expect(psm.pmeVnd).not.toBeNull();
 		expect(psm.idpVnd).not.toBeNull();
 		expect(psm.oppVnd).not.toBeNull();
-		expect(psm.pmcVnd!).toBeLessThanOrEqual(psm.oppVnd!);
-		expect(psm.oppVnd!).toBeLessThanOrEqual(psm.pmeVnd!);
-		expect(psm.acceptableRangeVnd).toEqual([psm.pmcVnd!, psm.pmeVnd!]);
+		if (psm.pmcVnd == null || psm.oppVnd == null || psm.pmeVnd == null) {
+			throw new Error("expected non-null PSM bounds");
+		}
+		expect(psm.pmcVnd).toBeLessThanOrEqual(psm.oppVnd);
+		expect(psm.oppVnd).toBeLessThanOrEqual(psm.pmeVnd);
+		expect(psm.acceptableRangeVnd).toEqual([psm.pmcVnd, psm.pmeVnd]);
 
 		const nps = computeNpsSummary(rows, 5);
 		expect(nps.status).toBe("ready");

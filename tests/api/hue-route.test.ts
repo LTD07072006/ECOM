@@ -129,7 +129,7 @@ test("the published catalogue resolves every named POI and company record", asyn
 		expect(destination, id).toBeDefined();
 		expect(destination?.coordinates).toEqual(feature.geometry.coordinates);
 	}
-	expect(namedPois.length).toBe(1_750);
+	expect(namedPois.length).toBe(1_754);
 
 	for (const feature of publishedCompanies) {
 		const id = props(feature).id as string;
@@ -137,10 +137,10 @@ test("the published catalogue resolves every named POI and company record", asyn
 		expect(destination, id).toBeDefined();
 		expect(destination?.coordinates).toEqual(feature.geometry.coordinates);
 	}
-	expect(publishedCompanies.length).toBe(934);
-	// 917 of the published rows are Overture Places, the rest OSM company points.
-	expect(overtureCompanies.length).toBe(917);
-	expect(publishedCompanies.length - overtureCompanies.length).toBe(17);
+	expect(publishedCompanies.length).toBe(772);
+	// 762 of the published rows are Overture Places, 10 OSM company points.
+	expect(overtureCompanies.length).toBe(762);
+	expect(publishedCompanies.length - overtureCompanies.length).toBe(10);
 
 	for (const sight of sights) {
 		expect(catalog.get(sight.id)?.coordinates).toEqual([sight.lon, sight.lat]);
@@ -155,7 +155,7 @@ test("the published catalogue resolves every named POI and company record", asyn
 	for (const feature of unnamedPois) {
 		expect(catalog.has(props(feature).id as string)).toBe(false);
 	}
-	expect(unnamedPois.length).toBe(1_185);
+	expect(unnamedPois.length).toBe(1_181);
 	for (const feature of reviewCompanies) {
 		expect(catalog.has(props(feature).id as string)).toBe(false);
 	}

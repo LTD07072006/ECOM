@@ -29,8 +29,8 @@ test("Huế puts the map before statistics and locates company and café sources
 				"Nguyễn Danh",
 				"Cụm công nghiệp An Hòa",
 				"Hương An",
-				"16.488486, 107.541212",
-				"14305374217",
+				"16.4904403, 107.5479797",
+				"14305328583",
 			],
 			[
 				"Địa điểm",
@@ -123,7 +123,7 @@ test("Huế keeps legend counts, hidden categories and selected POIs in sync", a
 	await expect(page.locator(".hue-focus")).toHaveCount(0);
 	await page.locator("#hue-search").click();
 	await page.locator('.hue-search-scope [data-layer="pois"]').click();
-	await expect(page.locator("#hue-search-status")).toContainText("1.750");
+	await expect(page.locator("#hue-search-status")).toContainText("1.754");
 });
 
 test("Huế does not mount or call the chat assistant", async ({ page }) => {
@@ -236,7 +236,7 @@ test("Huế compares three centres, sectors, gaps and a map pin offline", async 
 			.locator("tr")
 			.filter({ hasText: "Trong đó: cơ sở Overture" })
 			.locator("td"),
-	).toHaveText(["135", "144", "47"]);
+	).toHaveText(["110", "119", "35"]);
 	await expect(page.locator(".hue-site-conclusion")).toContainText(
 		"Highlands Coffee",
 	);

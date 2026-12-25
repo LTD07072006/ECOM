@@ -745,14 +745,14 @@ describe("published Huế layers", () => {
 		};
 	});
 
-	test("recounts 2.935 POIs, 1.750 named and 934 of 951 company rows", () => {
+	test("recounts 2.935 POIs, 1.754 named and 772 of 951 company rows", () => {
 		const totals = studyAiTotals(data);
 		expect(totals.wards).toBe(40);
 		expect(totals.pois).toBe(2935);
-		expect(totals.namedPois).toBe(1750);
+		expect(totals.namedPois).toBe(1754);
 		expect(totals.companyRows).toBe(951);
-		expect(totals.companySample).toBe(934);
-		expect(totals.companyReview).toBe(17);
+		expect(totals.companySample).toBe(772);
+		expect(totals.companyReview).toBe(179);
 	});
 
 	test("matches the four scans of the note at 5 km and 500 m", () => {

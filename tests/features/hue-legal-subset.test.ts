@@ -297,8 +297,8 @@ describe("published files", () => {
 		const q = publishedQuality(data);
 		if (!q) throw Error("Missing published snapshot");
 		expect(q.rows).toHaveLength(40);
-		expect(q.total).toEqual([2935, 934, 2344, 917, 7, 0, 17]);
-		expect(q.rows.filter((row) => row.values[1] > 0)).toHaveLength(35);
+		expect(q.total).toEqual([2935, 772, 2344, 734, 7, 0, 179]);
+		expect(q.rows.filter((row) => row.values[1] > 0)).toHaveLength(33);
 		expect(q.csv.split("\r\n")).toHaveLength(41);
 	});
 	test("reject malformed grants, coordinates and identifiers", () => {

@@ -688,9 +688,9 @@ describe("published snapshot", () => {
 				r.score,
 			]),
 		).toEqual([
-			[1, 135, 136, 301, 64.21],
-			[0, 144, 144, 71, 64.61],
-			[0, 47, 47, 26, 63.95],
+			[1, 110, 111, 301, 64.21],
+			[0, 119, 119, 71, 64.61],
+			[0, 35, 35, 26, 63.95],
 		]);
 		const osmOnly = {
 			...published,
@@ -708,7 +708,7 @@ describe("published snapshot", () => {
 			]),
 		).toEqual([
 			[1, 301, 65.26],
-			[0, 71, 63.55],
+			[0, 71, 64.08],
 			[0, 26, 63.95],
 		]);
 	});
@@ -835,6 +835,29 @@ describe("published snapshot", () => {
 		const first = scoreSites(published, pins, "lodging", 2);
 		const second = scoreSites(published, pins, "lodging", 2);
 		expect(first).toEqual(second);
+	});
+
+	test("reports demand in missingAxes when data.city is absent and explains Phu Bai 250 m sparse cutoff", () => {
+		const { city: _omitted, ...withoutCity } = published;
+		const [missingCity] = scoreSites(
+			withoutCity,
+			[{ lon: 107.5959, lat: 16.4638, name: "Mây" }],
+			"cafe",
+			0.5,
+		);
+		expect(missingCity.reason).toBe("missing");
+		expect(missingCity.missingAxes).toEqual(["demand"]);
+
+		const [phuBai250] = scoreSites(
+			published,
+			[{ lon: 107.6664011, lat: 16.4175826, name: "Phú Bài" }],
+			"cafe",
+			0.25,
+		);
+		expect(phuBai250.reason).toBe("sparse");
+		expect(phuBai250.ward).toBe("19960");
+		expect(phuBai250.remediation?.vi).toContain("250 m");
+		expect(phuBai250.remediation?.vi).toContain("500 m");
 	});
 });
 

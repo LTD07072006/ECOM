@@ -385,7 +385,7 @@ test("Huế offers the map fallback and keeps keyboard search and lists usable w
 	await expect(fallback.locator("h2")).toHaveText(
 		"Phiên trình duyệt này hiện không khởi tạo được bản đồ WebGL",
 	);
-	await expect(fallback).toContainText("934");
+	await expect(fallback).toContainText("772");
 	await expect(fallback.getByRole("button", { name: "Thử lại" })).toBeVisible();
 
 	const search = page.locator("#hue-search");
@@ -441,12 +441,12 @@ test("Huế keeps the detail card readable when the selected marker sits on the 
 	expect(layout.width).toBeGreaterThan(240);
 	// Restore the actual Mỹ Hoàng marker 14 px inside the selected layout's
 	// right edge. A drag has inertia and the popup centre is not its anchor.
-	const markerLon = 107.601205;
+	const markerLon = 107.5955293;
 	const zoom = 16;
 	const pixelsPerDegree = (512 * 2 ** zoom) / 360;
 	const lon = markerLon - (layout.width / 2 - 14) / pixelsPerDegree;
 	await page.goto(
-		`${base}/hue?sel=companies:node/14305328588&lat=16.471517&zoom=${zoom}&lon=${lon}`,
+		`${base}/hue?sel=companies:node/14305328588&lat=16.4779662&zoom=${zoom}&lon=${lon}`,
 	);
 	const canvas = page.locator(".hue-map canvas");
 	const focus = page.locator(".hue-focus");
