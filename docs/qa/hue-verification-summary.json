@@ -15,26 +15,26 @@
     "features": 3886,
     "companies": 951,
     "pois": 2935,
-    "verifiedBusinesses": 37,
+    "verifiedBusinesses": 38,
     "companySample": 772,
     "companyReview": 179
   },
   "tiers": {
     "combined": {
-      "tier-1a-vietqr": 37,
+      "tier-1a-vietqr": 38,
       "tier-1b-wiki": 0,
       "tier-2a-cross-source": 5,
       "tier-2b-osm-rich": 214,
-      "tier-3-clean-single": 2255,
+      "tier-3-clean-single": 2254,
       "tier-4-unnamed-low": 1142,
       "tier-5-review": 233
     },
     "companies": {
-      "tier-1a-vietqr": 37,
+      "tier-1a-vietqr": 38,
       "tier-1b-wiki": 0,
       "tier-2a-cross-source": 5,
       "tier-2b-osm-rich": 0,
-      "tier-3-clean-single": 730,
+      "tier-3-clean-single": 729,
       "tier-4-unnamed-low": 0,
       "tier-5-review": 179
     },
@@ -261,6 +261,14 @@
       "legalName": "NGÂN HÀNG THƯƠNG MẠI CỔ PHẦN BẮC Á - CHI NHÁNH HUẾ",
       "ward": "19789",
       "address": "6B Lý Thường Kiệt, Phường Thuận Hóa, TP Huế"
+    },
+    {
+      "id": "overture/561cdb6f-9d12-4157-b411-485d072150dd",
+      "name": "Công Ty Luật Thiên Hà",
+      "enterpriseCode": "3300359571",
+      "legalName": "CÔNG TY LUẬT HỢP DANH THIÊN HÀ",
+      "ward": "19789",
+      "address": "5/56 Hai Bà Trưng, Phường Thuận Hóa, TP Huế"
     },
     {
       "id": "overture/3194caf0-0c02-4b54-b43a-2992164ecc2a",

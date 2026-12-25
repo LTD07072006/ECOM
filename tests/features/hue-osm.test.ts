@@ -96,7 +96,7 @@ test("additional sites are sourced, multisector and not registry records", () =>
 		businesses.features.filter(
 			(item) => item.properties.verifiedBusiness === true,
 		),
-	).toHaveLength(37);
+	).toHaveLength(38);
 	expect(
 		new Set(businesses.features.map((f) => String(f.geometry.coordinates)))
 			.size,

@@ -266,7 +266,7 @@ describe("hue-ward-context", () => {
 		).toBe(HUE_ENTERPRISE_DENOMINATORS.samplePointsTotal);
 		expect(HUE_ENTERPRISE_DENOMINATORS.samplePointsTotal).toBe(772);
 		expect(HUE_ENTERPRISE_DENOMINATORS.reviewExcluded).toBe(179);
-		expect(HUE_ENTERPRISE_DENOMINATORS.verifiedBusinessCount).toBe(37);
+		expect(HUE_ENTERPRISE_DENOMINATORS.verifiedBusinessCount).toBe(38);
 		expect(HUE_ENTERPRISE_DENOMINATORS.individualEstablishments2021).toBe(
 			53751,
 		);

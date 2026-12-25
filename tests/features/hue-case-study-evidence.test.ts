@@ -277,4 +277,21 @@ describe("CaseStudyEvidenceSection rendering (VI & EN, collapsed <details>)", ()
 		expect(htmlEn).toContain("Not collected");
 		expect(htmlEn).toContain("Copy questionnaire");
 	});
+
+	test("marks only Mọt as permanently closed and keeps Hanok, TA Café, and Katinat open", () => {
+		const closed = VERIFIED_CAFE_COMPETITORS.filter((item) =>
+			/Đóng cửa vĩnh viễn|Cheo/i.test(
+				`${item.operatingStatus.vi} ${item.operatingStatus.en}`,
+			),
+		);
+		expect(closed.map((item) => item.index)).toEqual([1]);
+		expect(closed[0]?.osmId).toBe("node/9852477504");
+
+		for (const idx of [2, 6, 7]) {
+			const cafe = VERIFIED_CAFE_COMPETITORS.find((item) => item.index === idx);
+			expect(cafe?.operatingStatus.vi).toBe("Đang mở");
+			expect(cafe?.operatingStatus.en).toBe("Open");
+			expect(cafe?.osmNote.vi).not.toContain("318/318");
+		}
+	});
 });

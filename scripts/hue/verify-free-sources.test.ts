@@ -278,7 +278,7 @@ describe("5-source anti-false-positive rules", () => {
 		expect(summary.totals.features).toBe(3886);
 		expect(summary.totals.companies).toBe(951);
 		expect(summary.totals.pois).toBe(2935);
-		expect(summary.totals.verifiedBusinesses).toBe(37);
+		expect(summary.totals.verifiedBusinesses).toBe(38);
 		expect(summary.totals.companySample).toBe(772);
 		expect(summary.totals.companyReview).toBe(179);
 		expect(summary.antiFalsePositiveChecks.deletedOsmUpstream).toBe(22);
