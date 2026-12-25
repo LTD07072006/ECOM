@@ -529,7 +529,15 @@ export function CaseStudyEvidenceSection({
 											<td>{tier.streets}</td>
 											<td>{tier.rentRangeMillion}</td>
 											<td>{tier.unitPriceThousand}</td>
-											<td>{tier.p11InputHint[locale]}</td>
+											<td>
+												{tier.p11InputHint[locale]}
+												{tier.sources && tier.sources.length > 0 ? (
+													<>
+														{" "}
+														(<SourceLinks sources={tier.sources} />)
+													</>
+												) : null}
+											</td>
 										</tr>
 									))}
 								</tbody>

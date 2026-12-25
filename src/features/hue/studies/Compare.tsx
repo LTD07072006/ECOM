@@ -13,6 +13,7 @@
 
 "use client";
 
+import Image from "next/image";
 import {
 	type ComponentType,
 	type KeyboardEvent,
@@ -4896,11 +4897,14 @@ export function Compare({
 					aria-labelledby="compare-mobile-score-title"
 				>
 					<div className="study-compare-mobile-photo">
-						<img
+						<Image
 							src="/hue/sights/ngo-mon.webp"
 							alt={
 								vi ? "Ngọ Môn Đại Nội Huế" : "Ngọ Môn Gate, Huế Imperial City"
 							}
+							width={640}
+							height={360}
+							unoptimized
 						/>
 					</div>
 					<div className="study-compare-mobile-title">
@@ -4967,11 +4971,23 @@ export function Compare({
 					</h2>
 					<div>
 						<a href="/hue#discover-food">
-							<img src="/hue/media/ca-phe-muoi.webp" alt="" />
+							<Image
+								src="/hue/media/ca-phe-muoi.webp"
+								alt=""
+								width={320}
+								height={200}
+								unoptimized
+							/>
 							<strong>{vi ? "Cà phê muối" : "Salt coffee"}</strong>
 						</a>
 						<a href="/hue#discover-craft">
-							<img src="/hue/media/lang-huong-thuy-xuan.webp" alt="" />
+							<Image
+								src="/hue/media/lang-huong-thuy-xuan.webp"
+								alt=""
+								width={320}
+								height={200}
+								unoptimized
+							/>
 							<strong>
 								{vi ? "Làng hương Thủy Xuân" : "Thủy Xuân incense village"}
 							</strong>

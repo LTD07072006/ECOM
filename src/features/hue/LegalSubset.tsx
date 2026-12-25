@@ -409,34 +409,56 @@ export function LegalSubset({
 								<td>{number(HUE_ENTERPRISE_DENOMINATORS.samplePointsTotal)}</td>
 								<td>
 									{vi
-										? `${number(HUE_ENTERPRISE_DENOMINATORS.sampleOverture)} Overture + ${number(HUE_ENTERPRISE_DENOMINATORS.sampleOsm)} OSM · loại ${number(HUE_ENTERPRISE_DENOMINATORS.reviewExcluded)} dòng chờ rà soát (tổng thô ${number(HUE_ENTERPRISE_DENOMINATORS.rawFeatureTotal)})`
-										: `${number(HUE_ENTERPRISE_DENOMINATORS.sampleOverture)} Overture + ${number(HUE_ENTERPRISE_DENOMINATORS.sampleOsm)} OSM · ${number(HUE_ENTERPRISE_DENOMINATORS.reviewExcluded)} review excluded (${number(HUE_ENTERPRISE_DENOMINATORS.rawFeatureTotal)} raw)`}
+										? `${number(HUE_ENTERPRISE_DENOMINATORS.sampleOverture)} Overture + ${number(HUE_ENTERPRISE_DENOMINATORS.sampleOsm)} OSM (${number(HUE_ENTERPRISE_DENOMINATORS.verifiedBusinessCount)} xác minh VietQR) · loại ${number(HUE_ENTERPRISE_DENOMINATORS.reviewExcluded)} dòng chờ rà soát (tổng thô ${number(HUE_ENTERPRISE_DENOMINATORS.rawFeatureTotal)})`
+										: `${number(HUE_ENTERPRISE_DENOMINATORS.sampleOverture)} Overture + ${number(HUE_ENTERPRISE_DENOMINATORS.sampleOsm)} OSM (${number(HUE_ENTERPRISE_DENOMINATORS.verifiedBusinessCount)} VietQR-verified) · ${number(HUE_ENTERPRISE_DENOMINATORS.reviewExcluded)} review excluded (${number(HUE_ENTERPRISE_DENOMINATORS.rawFeatureTotal)} raw)`}
 								</td>
 							</tr>
 							<tr key="active-enterprises">
 								<th scope="row">
 									{vi
-										? "Doanh nghiệp đang hoạt động (ước tính)"
-										: "Active enterprises (approx.)"}
+										? `Doanh nghiệp đang hoạt động (${HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesYear}, ước tính)`
+										: `Active enterprises (${HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesYear}, approx.)`}
 								</th>
 								<td>
 									~{number(HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesApprox)}
 								</td>
 								<td>
 									{vi
-										? "Mẫu số quy mô doanh nghiệp cấp thành phố"
-										: "Citywide active enterprise denominator"}
+										? `Mẫu số quy mô doanh nghiệp cấp thành phố năm ${HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesYear} (cuối 2025: ~${HUE_ENTERPRISE_DENOMINATORS.activeEnterprises2025Range})`
+										: `Citywide active enterprise denominator in ${HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesYear} (late 2025: ~${HUE_ENTERPRISE_DENOMINATORS.activeEnterprises2025Range})`}
 								</td>
 							</tr>
-							<tr key="tax-managed">
+							<tr key="individual-establishments-2021">
 								<th scope="row">
-									{vi ? "Đơn vị thuộc quản lý thuế" : "Tax-managed units"}
+									{vi
+										? "Cơ sở SXKD cá thể phi NLTS (TĐTKT 2021)"
+										: "Non-agro-forestry-fishery individual establishments (2021 Census)"}
 								</th>
-								<td>{number(HUE_ENTERPRISE_DENOMINATORS.taxManagedUnits)}</td>
+								<td>
+									{number(
+										HUE_ENTERPRISE_DENOMINATORS.individualEstablishments2021,
+									)}
+								</td>
 								<td>
 									{vi
-										? "Gồm cả hộ kinh doanh cá thể và pháp nhân"
-										: "Includes household businesses and legal entities"}
+										? "Tổng điều tra Kinh tế 2021 (NSO) — khác khái niệm hộ kinh doanh do cơ quan thuế quản lý"
+										: "NSO 2021 Economic Census — distinct from households directly under tax administration"}
+								</td>
+							</tr>
+							<tr key="tax-managed-households">
+								<th scope="row">
+									{vi
+										? "Hộ kinh doanh cơ quan thuế quản lý"
+										: "Tax-managed business households"}
+								</th>
+								<td>
+									&gt;
+									{number(HUE_ENTERPRISE_DENOMINATORS.taxManagedHouseholdsMin)}
+								</td>
+								<td>
+									{vi
+										? "Hộ kinh doanh do cơ quan thuế quản lý trực tiếp (Nhân Dân)"
+										: "Individual business households directly managed by tax authorities (Nhân Dân)"}
 								</td>
 							</tr>
 							<tr key="gis-hue-191">
@@ -457,6 +479,23 @@ export function LegalSubset({
 						</tbody>
 					</table>
 				</div>
+				<p className="hue-hint">
+					{
+						HUE_ENTERPRISE_DENOMINATORS.boundaryAreaDriftCaveat.note[
+							vi ? "vi" : "en"
+						]
+					}
+				</p>
+				<p className="hue-hint">
+					{HUE_ENTERPRISE_DENOMINATORS.sources.map((src, index) => (
+						<span key={src.url}>
+							{index > 0 ? " · " : ""}
+							<a href={src.url} rel="noreferrer" target="_blank">
+								{src.label}
+							</a>
+						</span>
+					))}
+				</p>
 			</section>
 			<details>
 				<summary>{text.heading}</summary>

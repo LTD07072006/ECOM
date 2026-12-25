@@ -69,11 +69,6 @@ export const HUE_UNIVERSITY_CLUSTERS: readonly HueUniversityCluster[] = [
 				name: "Trung Tâm Học Liệu - Đại Học Huế",
 				coordinates: [107.5877777, 16.4643711],
 			},
-			{
-				osmId: "way/1222236727",
-				name: "Nhà khách Đại học Huế",
-				coordinates: [107.59515, 16.4611378],
-			},
 		],
 	},
 	{
@@ -247,25 +242,75 @@ export const HUE_TOURISM_SEASONALITY = {
 		durationDays: "4–7",
 		estimatedDamageBillionVnd: 3300,
 	},
+	sources: [
+		{
+			label:
+				"Cổng TTĐT TP. Huế — Năm Du lịch Quốc gia 2025 (>6,3 triệu lượt khách)",
+			url: "https://hue.gov.vn/Chuyen-trang/Su-kien-noi-bat-hang-nam/Nam-2025/Nam-du-lich-quoc-gia-Hue-2025/Chi-tiet/tb/Du-lich-Hue-Nang-tam-gia-tri-di-san-khang-dinh-thuong-hieu-diem-den-khac-biet-961900",
+		},
+		{
+			label: "Báo Văn Hóa — Mưa lũ lịch sử 10–11/2025 ngập 32/40 phường, xã",
+			url: "https://baovanhoa.vn/mua-lu-lich-su-o-hue-32-phuong-xa-chim-trong-nuoc-177444.html",
+		},
+		{
+			label: "VietnamPlus — Lũ sông Hương lên lại, cảnh báo ngập lụt kéo dài",
+			url: "https://www.vietnamplus.vn/hue-lu-song-huong-len-lai-canh-bao-ngap-lut-keo-dai-o-ha-luu-cac-song-post1073568.vnp",
+		},
+	],
 } as const;
 
 /**
  * Enterprise dataset coverage denominators comparing published sample layers
- * against city-wide administrative figures.
+ * against city-wide administrative figures and documented boundary caveats.
  */
 export const HUE_ENTERPRISE_DENOMINATORS = {
-	samplePointsTotal: 934,
-	sampleOverture: 917,
-	sampleOsm: 17,
-	reviewExcluded: 17,
+	samplePointsTotal: 772,
+	sampleOverture: 762,
+	sampleOsm: 10,
+	reviewExcluded: 179,
 	rawFeatureTotal: 951,
+	verifiedBusinessCount: 37,
 	activeEnterprisesApprox: 7300,
-	taxManagedUnits: 53751,
+	activeEnterprisesYear: 2026,
+	activeEnterprises2025Range: "6,700–6,947",
+	individualEstablishments2021: 53751,
+	taxManagedHouseholdsMin: 20300,
 	gisHueLayer191Rows: 3182,
 	gisHueLayer191Status: {
 		vi: "Hạn chế khai thác công khai theo Nghị định 194/2025/NĐ-CP (Điều 26).",
 		en: "Restricted from public redistribution under Decree 194/2025/ND-CP (Article 26).",
 	},
+	boundaryAreaDriftCaveat: {
+		wardCode: "20101",
+		wardName: "Xã A Lưới 4",
+		driftPct: 67.36,
+		declaredAreaKm2: 233.65,
+		computedPolygonKm2: 139.6124,
+		note: {
+			vi: "Ranh giới đa giác OCHA của Xã A Lưới 4 (20101: 139,61 km²) lệch +67,36% so với diện tích hồ sơ 233,65 km²; không thay mẫu số hồ sơ bằng diện tích đa giác.",
+			en: "OCHA polygon boundary for Xã A Lưới 4 (20101: 139.61 km²) drifts +67.36% from the declared 233.65 km² profile area; density keeps the official profile denominator.",
+		},
+	},
+	sources: [
+		{
+			label:
+				"Cổng TTĐT HĐND TP. Huế (~7.300 doanh nghiệp đang hoạt động, 2026)",
+			url: "https://hdnd.hue.gov.vn/Tin-tuc-Su-kien/Tin-noi-bat/tid/Doanh-nghiep-gop-phan-quan-trong-thuc-day-phat-trien-kinh-te-xa-hoi-thanh-pho-Hue.html/pid/4724817/cid/467",
+		},
+		{
+			label:
+				"Cục Thống kê / NSO — Tổng điều tra Kinh tế 2021 (53.751 cơ sở cá thể phi NLTS)",
+			url: "https://khokinhte2021.nso.gov.vn/StaticFiles/TDTKT2021_CT.pdf",
+		},
+		{
+			label: "Báo Nhân Dân (>20.300 hộ kinh doanh do cơ quan thuế quản lý)",
+			url: "https://nhandan.vn/thanh-pho-hue-thuc-day-kinh-te-tu-nhan-post927291.html",
+		},
+		{
+			label: "GIS Huế — Lớp 191 Trụ sở doanh nghiệp (3.182 dòng)",
+			url: "https://gishue.hue.gov.vn/server/rest/services/BanDoNenHC_2026/BanDoNenHanhChinh_TPHue_2026_Final/MapServer/191?f=json",
+		},
+	],
 } as const;
 
 /**

@@ -740,7 +740,9 @@ export function validateObservation(
 					(item): item is { idx: number; value: number } => item !== null,
 				);
 			for (let i = 1; i < present.length; i += 1) {
-				if (present[i]!.value < present[i - 1]!.value) {
+				const cur = present[i];
+				const prev = present[i - 1];
+				if (cur && prev && cur.value < prev.value) {
 					errors.push(
 						"PSM prices must be monotonic: tooCheap <= bargain <= expensive <= tooExpensive.",
 					);

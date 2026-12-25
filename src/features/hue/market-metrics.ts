@@ -6,8 +6,9 @@
  * point" in one block cannot become a "competitor" in another:
  *
  * - `poi` is every row of the POI file, named or not, not a business count;
- * - `sample` is the unverified analytical sample (917 Overture rows + 17 OSM rows of
- *   18/11/2026 and 03/12/2026; 17 rows under review are left out: 2 OSM, 15 Overture);
+ * - `sample` is the analytical sample (762 Overture rows + 10 OSM rows of
+ *   18/11/2026 and 03/12/2026, including 37 VietQR/GDT-verified active businesses;
+ *   179 rows under review are left out: 9 OSM, 170 Overture);
  * - `sector` is a competitor of the four market categories in
  *   `market-categories.ts` — cafés, restaurants, hotels and tourism, where
  *   tourism carries museums and landmarks too;
@@ -62,8 +63,8 @@ export const matrixMetrics: readonly MatrixMetric[] = [
 			en: "Sample sites per 10,000 residents",
 		},
 		definition: {
-			vi: "Cơ sở thuộc mẫu (chưa xác minh) gồm 917 dòng Overture và 17 dòng OSM; 17 dòng chờ rà soát (2 OSM, 15 Overture) không tính và không dòng nào là pháp nhân.",
-			en: "Sample establishments (unverified) covering 917 Overture rows and 17 OSM rows; 17 rows under review (2 OSM, 15 Overture) are excluded and no row is a legal entity.",
+			vi: "Cơ sở thuộc mẫu gồm 762 dòng Overture và 10 dòng OSM (trong đó 37 DN đã xác minh MST qua VietQR/GDT); 179 dòng chờ rà soát (9 OSM, 170 Overture) không tính và các điểm chưa xác minh không đại diện pháp nhân.",
+			en: "Sample establishments covering 762 Overture rows and 10 OSM rows (including 37 VietQR/GDT-verified active businesses); 179 rows under review (9 OSM, 170 Overture) are excluded and unverified rows are not legal entities.",
 		},
 	},
 	{

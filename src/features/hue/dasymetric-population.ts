@@ -351,7 +351,8 @@ function buildWardGrid(
 	const cells: DasymetricCell[] = new Array(count);
 	let popSum = 0;
 	for (let i = 0; i < count; i++) {
-		const center = centers[i]!;
+		const center = centers[i];
+		if (!center) continue;
 		const majorRoads = majorCounts[i] ?? 0;
 		const localRoads = localCounts[i] ?? 0;
 		const poiCount = poiCounts[i] ?? 0;
@@ -377,9 +378,12 @@ function buildWardGrid(
 	if (residual !== 0 && cells.length > 0) {
 		let maxIdx = 0;
 		for (let i = 1; i < cells.length; i++) {
-			if (cells[i]!.weight > cells[maxIdx]!.weight) maxIdx = i;
+			const cell = cells[i];
+			const maxCell = cells[maxIdx];
+			if (cell && maxCell && cell.weight > maxCell.weight) maxIdx = i;
 		}
-		cells[maxIdx]!.population += residual;
+		const target = cells[maxIdx];
+		if (target) target.population += residual;
 	}
 
 	return {
@@ -494,10 +498,9 @@ export function estimateDasymetricCirclePopulation(
 	const wardBreakdown: WardDasymetricBreakdown[] = [];
 
 	for (let i = 0; i < cached.wards.length; i++) {
-		const wardBox = cached.wardBoxes[i]!;
-		if (!boxesOverlap(circleBox, wardBox)) continue;
-
-		const ward = cached.wards[i]!;
+		const wardBox = cached.wardBoxes[i];
+		const ward = cached.wards[i];
+		if (!wardBox || !ward || !boxesOverlap(circleBox, wardBox)) continue;
 		let wardUniformPop = 0;
 		let wardDasymetricPop = 0;
 		let cellsInCircle = 0;

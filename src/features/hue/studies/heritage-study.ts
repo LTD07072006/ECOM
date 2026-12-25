@@ -6,7 +6,7 @@
  * rules shape everything below.
  *
  * 1. Every figure keeps its denominator. The POI layer holds 2.935 rows and the
- *    map draws only the 1.750 named ones; a facet count reads the layer and says
+ *    map draws only the 1.754 named ones; a facet count reads the layer and says
  *    which pool it read, so a chip can never pass for the whole layer.
  * 2. A ring is a reference circle, never a protection boundary. No published
  *    protection or buffer polygon is in this dataset, so the page measures

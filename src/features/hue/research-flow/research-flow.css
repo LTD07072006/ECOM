@@ -492,11 +492,6 @@
 .rf-survey-drawer:has(> .rf-survey-actions) > .rf-survey-panel {
 	overflow: auto;
 }
-.rf-survey-drawer > .rf-survey-actions {
-	flex: none;
-	padding: 0.75rem 1rem;
-	border-top: 1px solid #dde7ed;
-}
 .rf-survey-drawer::backdrop {
 	background: rgb(16 31 43 / 28%);
 }
@@ -726,6 +721,12 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.5rem;
+}
+
+.rf-survey-drawer > .rf-survey-actions {
+	flex: none;
+	padding: 0.75rem 1rem;
+	border-top: 1px solid #dde7ed;
 }
 
 .rf-survey-btn-primary,

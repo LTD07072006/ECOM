@@ -214,18 +214,6 @@
 .study-compare :is(section, h2, details, #top-sites-panel, #rf-save-snapshot) {
 	scroll-margin-block-start: 5rem;
 }
-.ol-compare-more {
-	padding: 0.5rem;
-	max-inline-size: min(24rem, 90vw);
-	border: 1px solid var(--lane-rule);
-	border-radius: 0.5rem;
-	background: var(--lane-card);
-}
-.ol-compare-more .ol-compare-toolgroup {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.35rem;
-}
 .study-compare-stage {
 	display: grid;
 	gap: 0.55rem;
@@ -409,12 +397,16 @@
 	overflow-wrap: anywhere;
 }
 
+.study-compare-mobile-layer-grid strong {
+	font-variant-numeric: tabular-nums;
+}
+
 .study-compare-mobile-score > div:first-child strong {
 	white-space: nowrap;
 	font-variant-numeric: tabular-nums;
 }
 
-.study-compare-mobile-score.is-leader strong {
+.study-compare-mobile-score.is-leader > div:first-child strong {
 	color: var(--accent-teal-deep, #086b60);
 }
 
@@ -456,10 +448,6 @@
 	min-inline-size: 0;
 	padding: 0.55rem;
 	background: var(--lane-card, #fff);
-}
-
-.study-compare-mobile-layer-grid strong {
-	font-variant-numeric: tabular-nums;
 }
 
 .study-compare-mobile-layer-grid span {
@@ -921,6 +909,20 @@
 	min-inline-size: 0;
 }
 
+.ol-compare-more {
+	padding: 0.5rem;
+	max-inline-size: min(24rem, 90vw);
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.5rem;
+	background: var(--lane-card);
+}
+
+.ol-compare-more .ol-compare-toolgroup {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+}
+
 .ol-compare-status {
 	display: flex;
 	flex-wrap: wrap;
@@ -1353,13 +1355,19 @@
 }
 
 @media screen and (min-width: 64.0625rem) {
+	.hue-study:has(.study-compare) .study-heading {
+		margin-block-end: 0.5rem;
+	}
 	.study-compare {
-		gap: 0.65rem;
+		gap: 0.25rem;
+	}
+	.study-compare-stage {
+		gap: 0.3rem;
 	}
 	.study-compare-verdict {
 		grid-template-columns: minmax(0, 1fr) auto;
-		gap: 0.15rem 1rem;
-		padding: 0.35rem 0.85rem;
+		gap: 0.125rem 1rem;
+		padding: 0.25rem 0.8rem;
 		background: var(--lane-card);
 		border-inline-start: 4px solid var(--accent-teal-deep);
 	}
@@ -1403,8 +1411,8 @@
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
-		gap: 0.35rem 0.75rem;
-		padding: 0.45rem 0.7rem;
+		gap: 0.2rem 0.65rem;
+		padding: 0.2rem 0.65rem;
 	}
 	.study-compare-toolbar-row,
 	.study-compare-toolbar-row .study-actions {
@@ -1418,6 +1426,7 @@
 	}
 	.study-compare-pane {
 		align-content: start;
+		gap: 0.2rem;
 	}
 	.study-compare-pane > .study-point {
 		order: 2;
@@ -1433,6 +1442,13 @@
 	}
 	.study-compare-limitations > .study-compare-verdict-caveat {
 		flex: 0 1 22rem;
+		font-size: 0.75rem;
+		line-height: 1.3;
+	}
+	.study-compare-limitations > .study-compare-thin-sample {
+		padding: 0.15rem 0.45rem;
+		font-size: 0.75rem;
+		line-height: 1.3;
 	}
 	.study-compare-verdict > .study-compare-decision-conditions :is(ul, p) {
 		margin: 0;
@@ -1453,7 +1469,10 @@
 	}
 	.study-compare-pane-head .study-compare-engine-reason {
 		flex: 0 1 auto;
-		max-inline-size: 10rem;
+		max-inline-size: 15rem;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.study-compare-map .study-map,
 	.study-compare-placeholder {
@@ -1473,19 +1492,19 @@
 
 @media print {
 	/* Browser printing must not include the interactive form, private notes or drafts. */
-	.study-compare > :not(.study-compare-tabs-shell),
-	.study-compare-tabs-shell > :not(.hue-compare-report-panel),
-	.hue-compare-report-panel .hue-compare-noprint,
-	.hue-compare-report-panel dt.hue-compare-noprint + dd,
-	.hue-compare-report-panel h3.hue-compare-noprint + *,
-	.hue-compare-report-panel [data-testid="pdf-report-mount"] {
-		display: none !important;
-	}
 	.study-compare .study-compare-noprint,
 	.study-compare .hue-compare-noprint,
 	.study-compare .study-compare-tabs,
 	.study-compare .study-compare-toolbar,
 	.study-compare .study-compare-stage {
+		display: none;
+	}
+	.study-compare > :not(.study-compare-tabs-shell),
+	.study-compare-tabs-shell > :not(.hue-compare-report-panel),
+	.study-compare .hue-compare-report-panel .hue-compare-noprint,
+	.study-compare .hue-compare-report-panel dt.hue-compare-noprint + dd,
+	.study-compare .hue-compare-report-panel h3.hue-compare-noprint + *,
+	.study-compare .hue-compare-report-panel [data-testid="pdf-report-mount"] {
 		display: none;
 	}
 

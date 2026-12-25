@@ -1582,13 +1582,13 @@
 		inset-block-end: calc(0.5rem + var(--hue-nav-space, 0px));
 	}
 
-	.hue-map .hue-search {
+	.hue-layout[data-field] .hue-map .hue-search {
 		inline-size: calc(100% - 1rem);
 		max-inline-size: 100%;
 		min-inline-size: 0;
 	}
 
-	.hue-map .hue-search-chips {
+	.hue-layout[data-field] .hue-search-chips {
 		position: relative;
 		max-inline-size: 100%;
 		min-inline-size: 0;

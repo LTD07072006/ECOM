@@ -28,9 +28,9 @@ export const companyEvidenceTiers: readonly CompanyEvidenceTier[] = [
 
 /**
  * Classifies one company row strictly by evidence.
- * Never auto-verifies OSM or Overture sample rows: all 934 `sample: true` rows
- * return `"reference"`, out-of-sample rows return `"review"`, and
- * `"verified-business"` requires an explicit verified flag plus evidence string.
+ * Only rows with `verifiedBusiness === true`, non-empty `evidence`, and
+ * `sample: true` (non-review) return `"verified-business"`; unverified sample
+ * rows return `"reference"`; out-of-sample / review rows return `"review"`.
  */
 export function companyEvidenceTier(
 	feature: GeoJSON.Feature,

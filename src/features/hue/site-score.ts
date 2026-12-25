@@ -2300,6 +2300,7 @@ type PreparedSite = {
 	referenceSize: number;
 	percentilesRaw: Pillars | null;
 	baseReason: SiteResult["reason"];
+	wardExcludedAtRadius?: boolean;
 	axisStates: Record<PillarKey, AxisState>;
 	roadsLoaded: boolean;
 	poisLoaded: boolean;
@@ -2535,6 +2536,7 @@ function buildRemediation(
 	reason: SiteResult["reason"],
 	missingAxes: readonly PillarKey[],
 	axisStates: Record<PillarKey, AxisState>,
+	wardExcludedAtRadius = false,
 ): Record<Locale, string> | null {
 	if (reason === null) return null;
 	if (reason === "weights") {
@@ -2568,6 +2570,12 @@ function buildRemediation(
 		};
 	}
 	if (reason === "sparse") {
+		if (wardExcludedAtRadius) {
+			return {
+				vi: "Tâm đại diện mặc định của phường/xã không có đoạn đường tính điểm trong bán kính này (ví dụ 250 m); giữ nguyên bộ tham chiếu v2, thử mở rộng bán kính ≥ 500 m.",
+				en: "The ward's default representative center has no scorable road segments within this radius (e.g. 250 m); v2 reference stays unchanged — try a radius of ≥ 500 m.",
+			};
+		}
 		return {
 			vi: "Khu vực hoặc bộ tham chiếu quá mỏng ở bán kính này; thử mở rộng bán kính hoặc kiểm chứng thực địa.",
 			en: "Coverage or reference sample is too sparse at this radius; try a wider radius or field verification.",
@@ -2865,6 +2873,9 @@ function prepareSite(
 	}
 
 	if (raw.demand === null || raw.companies === null || !data.city) {
+		if (!data.city && axisStates.demand === "ok") {
+			axisStates.demand = "missing";
+		}
 		return store({
 			...base,
 			referenceSize: 0,
@@ -2894,6 +2905,7 @@ function prepareSite(
 			referenceSize: ref.size,
 			percentilesRaw: null,
 			baseReason: "sparse",
+			wardExcludedAtRadius: Boolean(ward),
 		});
 	}
 	if (ref.size < minReferenceSamples) {
@@ -2984,6 +2996,7 @@ function finalizeSiteResult(
 		reason,
 		missingAxes,
 		prepared.axisStates,
+		prepared.wardExcludedAtRadius,
 	);
 
 	return {
