@@ -9,11 +9,13 @@
 	   bottom-left corner; the basemap strip is lifted above this button through
 	   --hue-map-modes-lift. */
 	inset-block-end: 4.5rem;
+	display: flex;
+	align-items: center;
 	cursor: pointer;
 	background: var(--lane-card);
 	color: var(--lane-ink);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	font-size: 0.8125rem;
 	font-weight: 600;
 	padding: 0.5rem;
@@ -141,7 +143,7 @@
 .hue-tools-hint {
 	margin: 0;
 	color: var(--lane-ink-2);
-	font-size: 0.7188rem;
+	font-size: 0.75rem;
 	overflow-wrap: anywhere;
 }
 
@@ -168,7 +170,7 @@
 	.hue-map-first .hue-toolbox > summary {
 		min-block-size: 1.875rem;
 		padding: 0 0.5rem;
-		font-size: 0.71875rem;
+		font-size: 0.75rem;
 	}
 
 	.hue-map-first .hue-toolbox[open] > summary {
@@ -191,7 +193,7 @@
 
 @media (max-width: 40rem) {
 	.hue-map .hue-toolbox > summary {
-		inset-block-end: 8.5rem;
+		inset-block-end: calc(var(--hue-map-modes-lift) + 5rem);
 		inset-block-start: auto;
 		min-block-size: 2.75rem;
 		z-index: 6;

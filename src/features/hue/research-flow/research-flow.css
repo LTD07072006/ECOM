@@ -9,17 +9,13 @@
 	color: var(--research-brief-ink);
 	background: var(--research-brief-card);
 	border: 1px solid var(--research-brief-border);
-	border-radius: 0.75rem;
-	font:
-		0.875rem / 1.5 "Be Vietnam Pro",
-		sans-serif;
+	border-radius: var(--r-panel);
+	font: 0.875rem / 1.5 var(--font-body);
 }
 
 .research-brief-summary {
 	padding: 0.625rem 0.875rem;
 	color: var(--research-brief-accent);
-	background: var(--research-brief-paper);
-	border-radius: inherit;
 	cursor: pointer;
 }
 
@@ -30,16 +26,12 @@
 }
 
 .research-brief[open] > .research-brief-summary {
-	border-end-start-radius: 0;
-	border-end-end-radius: 0;
+	border-block-end: 1px solid var(--research-brief-border);
 }
 
 .research-brief-title {
 	margin-inline: 0.375rem 0.625rem;
-	font:
-		650 1.125rem / 1.25 "Fraunces Variable",
-		"Fraunces",
-		serif;
+	font: 600 1.125rem / 1.25 var(--font-display);
 }
 
 .research-brief-hypothesis {
@@ -77,7 +69,7 @@
 	color: inherit;
 	background: var(--research-brief-card);
 	border: 1px solid var(--research-brief-border);
-	border-radius: 0.375rem;
+	border-radius: var(--r-ctl);
 	font: inherit;
 	font-weight: 400;
 }
@@ -87,7 +79,7 @@
 }
 
 .research-brief .research-brief-number {
-	font-family: "JetBrains Mono Variable", "JetBrains Mono", monospace;
+	font-family: var(--font-mono);
 }
 
 .research-brief fieldset {
@@ -96,7 +88,7 @@
 	padding: 0.5rem 0.75rem 0.75rem;
 	background: var(--research-brief-paper);
 	border: 1px solid var(--research-brief-border);
-	border-radius: 0.5rem;
+	border-radius: var(--r-ctl);
 }
 
 .research-brief legend {
@@ -123,7 +115,7 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 0.5rem;
-	font-family: "Be Vietnam Pro", system-ui, sans-serif;
+	font-family: var(--font-body);
 }
 
 .rf-evidence-trigger {
@@ -135,7 +127,7 @@
 	color: #101f2b;
 	background: #ffffff;
 	border: 1px solid #c2d2dd;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	font: inherit;
 	font-size: 0.8125rem;
 	font-weight: 600;
@@ -158,8 +150,8 @@
 	display: inline-flex;
 	align-items: center;
 	padding: 0.1rem 0.45rem;
-	border-radius: 999px;
-	font-size: 0.6875rem;
+	border-radius: var(--r-pill);
+	font-size: 0.75rem;
 	font-weight: 600;
 	background: #edf3f6;
 	color: #3f5666;
@@ -195,7 +187,7 @@
 	color: #101f2b;
 	border-inline-start: 1px solid #c2d2dd;
 	box-shadow: -8px 0 28px rgb(16 31 43 / 16%);
-	font-family: "Be Vietnam Pro", system-ui, sans-serif;
+	font-family: var(--font-body);
 }
 
 .rf-evidence-head {
@@ -210,8 +202,8 @@
 
 .rf-evidence-title {
 	margin: 0;
-	font-family: "Fraunces Variable", "Fraunces", Georgia, serif;
-	font-size: 1.25rem;
+	font-family: var(--font-display);
+	font-size: 1.125rem;
 	font-weight: 600;
 	line-height: 1.25;
 	color: #101f2b;
@@ -219,7 +211,7 @@
 
 .rf-evidence-subtitle {
 	margin: 0.2rem 0 0;
-	font-size: 0.78125rem;
+	font-size: 0.8125rem;
 	color: #3f5666;
 }
 
@@ -230,9 +222,9 @@
 	color: #101f2b;
 	background: #ffffff;
 	border: 1px solid #c2d2dd;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	font: inherit;
-	font-size: 0.78125rem;
+	font-size: 0.8125rem;
 	font-weight: 600;
 	cursor: pointer;
 }
@@ -255,14 +247,13 @@
 	padding: 0.875rem 1rem;
 	background: #f5f8fa;
 	border: 1px solid #dde7ed;
-	border-inline-start: 4px solid #086b60;
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	display: grid;
 	gap: 0.35rem;
 }
 
 .rf-evidence-summary-strip[data-blocked="true"] {
-	border-inline-start-color: #7d2419;
+	border-color: #7d2419;
 	background: #fcf6f5;
 }
 
@@ -276,14 +267,14 @@
 
 .rf-evidence-meta-line {
 	margin: 0;
-	font-size: 0.78125rem;
+	font-size: 0.8125rem;
 	line-height: 1.45;
 	color: #3f5666;
 }
 
 .rf-evidence-group {
 	border: 1px solid #dde7ed;
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	background: #ffffff;
 	overflow: hidden;
 }
@@ -306,7 +297,7 @@
 }
 
 .rf-evidence-group-meta {
-	font-size: 0.71875rem;
+	font-size: 0.75rem;
 	color: #55707f;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
@@ -341,8 +332,8 @@
 }
 
 .rf-evidence-row-value {
-	font-family: "JetBrains Mono Variable", "JetBrains Mono", monospace;
-	font-size: 0.78125rem;
+	font-family: var(--font-mono);
+	font-size: 0.8125rem;
 	font-weight: 600;
 	color: #101f2b;
 	font-variant-numeric: tabular-nums;
@@ -355,7 +346,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 0.35rem 0.5rem;
-	font-size: 0.6875rem;
+	font-size: 0.75rem;
 	color: #55707f;
 }
 
@@ -363,8 +354,8 @@
 	display: inline-flex;
 	align-items: center;
 	padding: 0.08rem 0.45rem;
-	border-radius: 999px;
-	font-size: 0.6875rem;
+	border-radius: var(--r-pill);
+	font-size: 0.75rem;
 	font-weight: 600;
 	white-space: nowrap;
 	border: 1px solid transparent;
@@ -398,7 +389,7 @@
 
 .rf-evidence-caveat {
 	margin: 0;
-	font-size: 0.71875rem;
+	font-size: 0.75rem;
 	line-height: 1.45;
 	color: #3f5666;
 }
@@ -418,7 +409,7 @@
 	padding: 1rem;
 	background: #f5f8fa;
 	border: 1px solid #dde7ed;
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	font-size: 0.8125rem;
 	color: #3f5666;
 }
@@ -432,11 +423,8 @@
 	color: #101f2b;
 	background: #ffffff;
 	border: 1px solid #dde7ed;
-	border-radius: 0.75rem;
-	font:
-		0.875rem / 1.5 "Be Vietnam Pro",
-		system-ui,
-		sans-serif;
+	border-radius: var(--r-panel);
+	font: 0.875rem / 1.5 var(--font-body);
 }
 
 .rf-survey-launch-group {
@@ -446,21 +434,22 @@
 	gap: 0.4rem;
 }
 .rf-survey-launch {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
 	min-block-size: 2.25rem;
 	padding: 0.45rem 0.8rem;
-	border: 1px solid #086b60;
-	border-radius: 0.5rem;
-	background: #086b60;
-	color: #fff;
-	font:
-		600 0.78rem / 1.3 "Be Vietnam Pro",
-		system-ui,
-		sans-serif;
-	cursor: pointer;
-}
-.fieldwork .rf-survey-launch:not([data-survey="traffic"]) {
+	border: 1px solid var(--accent-teal);
+	border-radius: var(--r-ctl);
 	background: var(--surface);
 	color: var(--accent-teal-deep);
+	font: 600 0.8125rem / 1.3 var(--font-body);
+	cursor: pointer;
+}
+/* Counting traffic is the next step on the fieldwork page only. */
+.fieldwork .rf-survey-launch[data-survey="traffic"] {
+	background: var(--accent-teal);
+	color: #fff;
 }
 .rf-survey-progress {
 	display: inline-flex;
@@ -523,7 +512,7 @@
 
 .rf-survey-title {
 	margin: 0;
-	font-family: "Fraunces Variable", "Fraunces", Georgia, serif;
+	font-family: var(--font-display);
 	font-size: 1.125rem;
 	font-weight: 600;
 	color: #101f2b;
@@ -531,7 +520,7 @@
 
 .rf-survey-subtitle {
 	margin: 0.15rem 0 0;
-	font-size: 0.78125rem;
+	font-size: 0.8125rem;
 	color: #3f5666;
 }
 
@@ -539,7 +528,7 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 0.45rem;
-	font-size: 0.78125rem;
+	font-size: 0.8125rem;
 	font-weight: 500;
 	color: #101f2b;
 	cursor: pointer;
@@ -552,7 +541,7 @@
 	padding: 0.25rem;
 	background: #edf3f6;
 	border: 1px solid #dde7ed;
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 }
 
 .rf-survey-tab {
@@ -564,7 +553,7 @@
 	color: #3f5666;
 	background: transparent;
 	border: 1px solid transparent;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	font: inherit;
 	font-size: 0.8125rem;
 	font-weight: 600;
@@ -587,17 +576,17 @@
 
 .rf-survey-tab-count {
 	padding: 0.05rem 0.4rem;
-	border-radius: 999px;
+	border-radius: var(--r-pill);
 	background: #edf3f6;
 	color: #086b60;
-	font-size: 0.6875rem;
+	font-size: 0.75rem;
 	font-variant-numeric: tabular-nums;
 }
 
 .rf-survey-guide {
 	background: #f5f8fa;
 	border: 1px solid #dde7ed;
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	padding: 0.5rem 0.75rem;
 }
 
@@ -612,7 +601,7 @@
 	display: grid;
 	gap: 0.375rem;
 	margin-block-start: 0.5rem;
-	font-size: 0.78125rem;
+	font-size: 0.8125rem;
 }
 
 .rf-survey-guide-list {
@@ -624,7 +613,7 @@
 
 .rf-survey-note {
 	margin: 0;
-	font-size: 0.78125rem;
+	font-size: 0.8125rem;
 	color: #3f5666;
 }
 
@@ -635,11 +624,11 @@
 .rf-survey-banner {
 	margin: 0;
 	padding: 0.6rem 0.8rem;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	border: 1px solid #e4cfa9;
 	background: #f9f2e7;
 	color: #7a4b10;
-	font-size: 0.78125rem;
+	font-size: 0.8125rem;
 	font-weight: 500;
 }
 
@@ -666,11 +655,11 @@
 	padding: 0.5rem 0.65rem;
 	background: #edf3f6;
 	border: 1px solid #dde7ed;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 }
 
 .rf-survey-kpi-strip span {
-	font-size: 0.6875rem;
+	font-size: 0.75rem;
 	color: #55707f;
 }
 
@@ -687,7 +676,7 @@
 	padding: 0.75rem;
 	background: #f5f8fa;
 	border: 1px solid #dde7ed;
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 }
 
 .rf-survey-form label {
@@ -707,7 +696,7 @@
 	color: #101f2b;
 	background: #ffffff;
 	border: 1px solid #c2d2dd;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	font: inherit;
 	font-weight: 400;
 }
@@ -733,9 +722,9 @@
 .rf-survey-btn {
 	min-block-size: 2rem;
 	padding: 0.3rem 0.75rem;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	font: inherit;
-	font-size: 0.78125rem;
+	font-size: 0.8125rem;
 	font-weight: 600;
 	cursor: pointer;
 }
@@ -771,7 +760,7 @@
 	padding: 0.55rem 0.75rem;
 	background: #ffffff;
 	border: 1px solid #dde7ed;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	font-size: 0.8125rem;
 }
 
@@ -782,7 +771,7 @@
 
 .rf-survey-item-meta {
 	margin: 0.15rem 0 0;
-	font-size: 0.71875rem;
+	font-size: 0.75rem;
 	color: #55707f;
 	font-variant-numeric: tabular-nums;
 }
@@ -796,22 +785,13 @@
 	display: grid;
 	gap: 0.75rem;
 	min-inline-size: 0;
-	padding: 1rem;
-	border: 1px solid #c2d2dd;
-	border-radius: 0.75rem;
-	background: #edf3f6;
 	color: #142d43;
-	font:
-		0.875rem / 1.5 "Be Vietnam Pro",
-		sans-serif;
+	font: 0.875rem / 1.5 var(--font-body);
 }
 
 .rf-depth-heading {
 	margin: 0;
-	font:
-		650 1.25rem / 1.3 "Fraunces Variable",
-		"Fraunces",
-		serif;
+	font: 600 1.125rem / 1.3 var(--font-display);
 }
 
 .rf-depth-section,
@@ -819,7 +799,7 @@
 	min-inline-size: 0;
 	padding: 0.75rem;
 	border: 1px solid #c2d2dd;
-	border-radius: 0.5rem;
+	border-radius: var(--r-ctl);
 	background: #ffffff;
 }
 
@@ -911,11 +891,11 @@
 	min-inline-size: 0;
 	padding: 0.45rem;
 	border: 1px solid #a5bac6;
-	border-radius: 0.375rem;
+	border-radius: var(--r-ctl);
 	background: #ffffff;
 	color: inherit;
 	font: inherit;
-	font-family: "JetBrains Mono Variable", "JetBrains Mono", monospace;
+	font-family: var(--font-mono);
 }
 
 .rf-depth-input[aria-invalid="true"] {
@@ -952,7 +932,7 @@
 	color: #142d43;
 	background: #fff;
 	border: 1px solid #b8c9d3;
-	border-radius: 0.75rem;
+	border-radius: var(--r-panel);
 }
 
 .rf-verify-header,
@@ -966,21 +946,14 @@
 	align-items: start;
 }
 
-.rf-verify-kicker {
-	color: #086b60;
-	font-size: 0.7rem;
-	font-weight: 700;
-	letter-spacing: 0.1em;
-}
-
 .rf-verify-header h2 {
-	margin: 0.25rem 0 1rem;
+	margin: 0 0 1rem;
 }
 
 .rf-verify-status {
 	padding: 0.4rem 0.65rem;
-	border-radius: 999px;
-	font-size: 0.78rem;
+	border-radius: var(--r-pill);
+	font-size: 0.8125rem;
 }
 
 .rf-verify-status--deferred_capacity,
@@ -1014,12 +987,12 @@
 	padding: 0.75rem;
 	background: #f5f8fa;
 	border: 1px solid #dde7ed;
-	border-radius: 0.5rem;
+	border-radius: var(--r-ctl);
 }
 
 .rf-verify-column h3 {
 	margin: 0;
-	font-size: 0.85rem;
+	font-size: 0.875rem;
 }
 
 .rf-verify-column ul,
@@ -1030,7 +1003,7 @@
 .rf-verify-column li,
 .rf-verify-limitations li,
 .rf-verify-empty {
-	font-size: 0.8rem;
+	font-size: 0.8125rem;
 }
 
 .rf-verify-limitations {
@@ -1038,7 +1011,7 @@
 	padding: 0.75rem;
 	color: #7d2419;
 	background: #fbe9e6;
-	border-radius: 0.5rem;
+	border-radius: var(--r-ctl);
 }
 
 @media (max-width: 700px) {
@@ -1053,7 +1026,7 @@
 	color: #142d43;
 	background: #fff;
 	border: 1px solid #b8c9d3;
-	border-radius: 0.75rem;
+	border-radius: var(--r-panel);
 }
 
 .rf-history-header {
@@ -1064,7 +1037,7 @@
 }
 
 .rf-history-header h2 {
-	margin: 0.25rem 0 1rem;
+	margin: 0 0 1rem;
 }
 
 .rf-history-header button,
@@ -1073,7 +1046,7 @@
 	color: #fff;
 	background: #086b60;
 	border: 0;
-	border-radius: 0.375rem;
+	border-radius: var(--r-ctl);
 	font: inherit;
 	cursor: pointer;
 }
@@ -1084,7 +1057,7 @@
 	margin-block-end: 0.75rem;
 	padding: 0.55rem;
 	border: 1px solid #a5bac6;
-	border-radius: 0.375rem;
+	border-radius: var(--r-ctl);
 	font: inherit;
 }
 
@@ -1101,8 +1074,8 @@
 	padding: 0.6rem;
 	background: #f5f8fa;
 	border: 1px solid #dde7ed;
-	border-radius: 0.4rem;
-	font-size: 0.82rem;
+	border-radius: var(--r-ctl);
+	font-size: 0.8125rem;
 }
 
 .rf-history-row button {
@@ -1115,7 +1088,7 @@
 	margin-block-start: 0.75rem;
 	padding: 0.75rem;
 	background: #edf3f6;
-	border-radius: 0.5rem;
+	border-radius: var(--r-ctl);
 }
 
 .rf-history-diff h3 {
@@ -1124,7 +1097,7 @@
 
 .rf-history-diff p {
 	margin-block: 0.35rem 0;
-	font-size: 0.8rem;
+	font-size: 0.8125rem;
 }
 
 /* ------------------------------------------- TC1: ExecutiveSummaryCard */
@@ -1138,12 +1111,8 @@
 	color: #142d43;
 	background: #ffffff;
 	border: 1px solid #b8c9d3;
-	border-inline-start: 4px solid #086b60;
-	border-radius: 0.625rem;
-	font:
-		0.84rem / 1.45 "Be Vietnam Pro",
-		system-ui,
-		sans-serif;
+	border-radius: var(--r-panel);
+	font: 0.875rem / 1.45 var(--font-body);
 }
 
 .rf-exec-summary-head {
@@ -1156,24 +1125,22 @@
 
 .rf-exec-summary-eyebrow {
 	color: #086b60;
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 	font-weight: 700;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
 }
 
 .rf-exec-summary-dates {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.35rem 0.75rem;
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	color: #55707f;
 	font-variant-numeric: tabular-nums;
 }
 
 .rf-exec-summary-action {
 	margin: 0;
-	font-size: 0.92rem;
+	font-size: 0.875rem;
 	font-weight: 650;
 	color: #101f2b;
 }
@@ -1190,11 +1157,11 @@
 .rf-exec-reason-btn {
 	padding: 0.28rem 0.55rem;
 	border: 1px solid #c2d2dd;
-	border-radius: 0.375rem;
+	border-radius: var(--r-ctl);
 	background: #f5f8fa;
 	color: #101f2b;
 	font: inherit;
-	font-size: 0.78rem;
+	font-size: 0.8125rem;
 	text-align: start;
 	cursor: pointer;
 }
@@ -1206,7 +1173,7 @@
 
 .rf-exec-summary-obstacle {
 	margin: 0;
-	font-size: 0.8rem;
+	font-size: 0.8125rem;
 	color: #3f5666;
 }
 
@@ -1219,11 +1186,11 @@
 .rf-exec-next-btn {
 	padding: 0.32rem 0.7rem;
 	border: 1px solid #086b60;
-	border-radius: 0.375rem;
+	border-radius: var(--r-ctl);
 	background: #086b60;
 	color: #ffffff;
 	font: inherit;
-	font-size: 0.78rem;
+	font-size: 0.8125rem;
 	font-weight: 600;
 	cursor: pointer;
 }
@@ -1237,12 +1204,12 @@
 	padding: 0.45rem 0.65rem;
 	background: #f5f8fa;
 	border: 1px solid #dde7ed;
-	border-radius: 0.45rem;
+	border-radius: var(--r-ctl);
 }
 
 .rf-exec-six-details > summary {
 	cursor: pointer;
-	font-size: 0.8rem;
+	font-size: 0.8125rem;
 	font-weight: 600;
 	color: #086b60;
 }
@@ -1252,7 +1219,7 @@
 	padding-inline-start: 1.25rem;
 	display: grid;
 	gap: 0.4rem;
-	font-size: 0.78rem;
+	font-size: 0.8125rem;
 }
 
 .rf-exec-six-list p {
@@ -1261,7 +1228,7 @@
 
 .rf-exec-missing-links {
 	margin-block-start: 0.5rem;
-	font-size: 0.78rem;
+	font-size: 0.8125rem;
 }
 
 .rf-exec-missing-links p {
@@ -1280,11 +1247,11 @@
 .rf-exec-missing-links button {
 	padding: 0.2rem 0.5rem;
 	border: 1px solid #e2c2bd;
-	border-radius: 999px;
+	border-radius: var(--r-pill);
 	background: #f9eeec;
 	color: #7d2419;
 	font: inherit;
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	cursor: pointer;
 }
 
@@ -1301,8 +1268,8 @@
 	padding: 0.6rem 0.75rem;
 	background: #f5f8fa;
 	border: 1px solid #dde7ed;
-	border-radius: 0.5rem;
-	font-size: 0.78rem;
+	border-radius: var(--r-ctl);
+	font-size: 0.8125rem;
 }
 
 .rf-survey-plan-head {
@@ -1316,7 +1283,7 @@
 .rf-survey-plan-bar {
 	inline-size: 100%;
 	block-size: 0.45rem;
-	border-radius: 999px;
+	border-radius: var(--r-pill);
 	background: #dde7ed;
 	overflow: hidden;
 }
@@ -1346,11 +1313,11 @@
 .rf-survey-chip {
 	padding: 0.2rem 0.55rem;
 	border: 1px solid #c2d2dd;
-	border-radius: 999px;
+	border-radius: var(--r-pill);
 	background: #ffffff;
 	color: #3f5666;
 	font: inherit;
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 500;
 	cursor: pointer;
 }
@@ -1368,8 +1335,8 @@
 	align-items: center;
 	margin-inline-start: 0.4rem;
 	padding: 0.08rem 0.45rem;
-	border-radius: 999px;
-	font-size: 0.6875rem;
+	border-radius: var(--r-pill);
+	font-size: 0.75rem;
 	font-weight: 600;
 	vertical-align: middle;
 }
@@ -1400,14 +1367,14 @@
 	padding: 0.5rem 0.65rem;
 	background: #ffffff;
 	border: 1px solid #e4cfa9;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	font-size: 0.75rem;
 }
 
 .rf-survey-conflict-id {
 	color: #7a4b10;
-	font-family: "JetBrains Mono Variable", "JetBrains Mono", monospace;
-	font-size: 0.71875rem;
+	font-family: var(--font-mono);
+	font-size: 0.75rem;
 }
 
 .rf-survey-conflict-cols {
@@ -1418,7 +1385,7 @@
 
 .rf-survey-conflict-col {
 	padding: 0.35rem 0.5rem;
-	border-radius: 4px;
+	border-radius: var(--r-ctl);
 	background: #f5f8fa;
 	border: 1px solid #dde7ed;
 }
@@ -1430,7 +1397,7 @@
 
 .rf-survey-conflict-col span {
 	display: block;
-	font-size: 0.6875rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 	color: #55707f;
 }
@@ -1454,11 +1421,11 @@
 .rf-depth-sync-btn {
 	padding: 0.32rem 0.65rem;
 	border: 1px solid #c2d2dd;
-	border-radius: 0.375rem;
+	border-radius: var(--r-ctl);
 	background: #ffffff;
 	color: #101f2b;
 	font: inherit;
-	font-size: 0.78rem;
+	font-size: 0.8125rem;
 	font-weight: 600;
 	cursor: pointer;
 }
@@ -1472,7 +1439,7 @@
 .rf-depth-segments {
 	margin: 0.35rem 0;
 	padding-inline-start: 1.2rem;
-	font-size: 0.8rem;
+	font-size: 0.8125rem;
 }
 
 /* --------------------------------- TC5: VerificationPanel extensions */
@@ -1488,8 +1455,8 @@
 	display: inline-flex;
 	align-items: center;
 	padding: 0.2rem 0.55rem;
-	border-radius: 999px;
-	font-size: 0.72rem;
+	border-radius: var(--r-pill);
+	font-size: 0.75rem;
 	font-weight: 600;
 	border: 1px solid transparent;
 }
@@ -1524,10 +1491,10 @@
 	margin-block-end: 0.65rem;
 	padding: 0.55rem 0.75rem;
 	border: 1px solid #b7d7cf;
-	border-radius: 0.45rem;
+	border-radius: var(--r-ctl);
 	background: #e0eeea;
 	color: #086b60;
-	font-size: 0.8rem;
+	font-size: 0.8125rem;
 	font-weight: 600;
 }
 
@@ -1538,8 +1505,8 @@
 	padding: 0.6rem 0.75rem;
 	background: #f5f8fa;
 	border: 1px solid #dde7ed;
-	border-radius: 0.5rem;
-	font-size: 0.8rem;
+	border-radius: var(--r-ctl);
+	font-size: 0.8125rem;
 }
 
 .rf-shortlist-header {
@@ -1555,7 +1522,7 @@
 .rf-outcome-form button {
 	padding: 0.3rem 0.6rem;
 	border: 1px solid #c2d2dd;
-	border-radius: 0.375rem;
+	border-radius: var(--r-ctl);
 	background: #ffffff;
 	color: #101f2b;
 	font: inherit;
@@ -1584,11 +1551,11 @@
 	min-inline-size: 0;
 	padding: 0.3rem 0.45rem;
 	border: 1px solid #a5bac6;
-	border-radius: 0.35rem;
+	border-radius: var(--r-ctl);
 	background: #ffffff;
 	color: inherit;
 	font: inherit;
-	font-size: 0.78rem;
+	font-size: 0.8125rem;
 }
 
 .rf-weight-version-box {
@@ -1606,7 +1573,7 @@
 	inline-size: 100%;
 	margin-block: 0.5rem;
 	border-collapse: collapse;
-	font-size: 0.76rem;
+	font-size: 0.75rem;
 	display: block;
 	overflow-x: auto;
 }
@@ -1623,8 +1590,8 @@
 	padding: 0.5rem 0.75rem;
 	background: #f5f8fa;
 	border: 1px solid #dde7ed;
-	border-radius: 0.5rem;
-	font-size: 0.8rem;
+	border-radius: var(--r-ctl);
+	font-size: 0.8125rem;
 }
 
 .rf-outcome-section > summary {
@@ -1650,13 +1617,13 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.3rem 0.65rem;
-	font-size: 0.74rem;
+	font-size: 0.75rem;
 	color: #3f5666;
 	font-variant-numeric: tabular-nums;
 }
 
 .rf-outcome-review {
-	font-size: 0.74rem;
+	font-size: 0.75rem;
 	color: #7d2419;
 }
 
@@ -1677,15 +1644,16 @@
 
 .rf-fieldwork-return-link {
 	display: inline-flex;
+	justify-self: start;
 	align-items: center;
 	gap: 0.35rem;
 	margin-block: 0.5rem;
 	padding: 0.35rem 0.7rem;
 	border: 1px solid #086b60;
-	border-radius: 0.375rem;
+	border-radius: var(--r-ctl);
 	background: #e0eeea;
 	color: #086b60;
-	font-size: 0.8rem;
+	font-size: 0.8125rem;
 	font-weight: 600;
 	text-decoration: none;
 }
@@ -1708,8 +1676,8 @@
 	align-items: center;
 	gap: 0.35rem;
 	padding: 0.2rem 0.55rem;
-	border-radius: 999px;
-	font-size: 0.72rem;
+	border-radius: var(--r-pill);
+	font-size: 0.75rem;
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
 	border: 1px solid #c2d2dd;
@@ -1748,8 +1716,8 @@
 	align-items: center;
 	gap: 0.25rem;
 	padding: 0.16rem 0.5rem;
-	border-radius: 999px;
-	font-size: 0.71875rem;
+	border-radius: var(--r-pill);
+	font-size: 0.75rem;
 	background: #edf3f6;
 	border: 1px solid #dde7ed;
 	color: #101f2b;
@@ -1768,7 +1736,7 @@
 	flex-wrap: wrap;
 	gap: 0.25rem;
 	padding: 0.2rem;
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	background: #edf3f6;
 	border: 1px solid #dde7ed;
 	justify-self: start;
@@ -1778,7 +1746,7 @@
 	min-block-size: 1.85rem;
 	padding: 0.25rem 0.65rem;
 	border: 1px solid transparent;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	background: transparent;
 	color: #3f5666;
 	font: inherit;
@@ -1801,12 +1769,12 @@
 .rf-p1-details {
 	background: #f5f8fa;
 	border: 1px solid #dde7ed;
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	padding: 0.5rem 0.75rem;
 }
 
 .rf-p1-details > summary {
-	font-size: 0.78125rem;
+	font-size: 0.8125rem;
 	font-weight: 600;
 	color: #086b60;
 	cursor: pointer;
@@ -1830,7 +1798,7 @@
 	padding: 0.6rem;
 	background: #ffffff;
 	border: 1px solid #dde7ed;
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -1846,8 +1814,8 @@
 	align-items: center;
 	margin-inline-start: 0.4rem;
 	padding: 0.08rem 0.42rem;
-	border-radius: 999px;
-	font-size: 0.6875rem;
+	border-radius: var(--r-pill);
+	font-size: 0.75rem;
 	font-weight: 600;
 	border: 1px solid #dde7ed;
 	background: #edf3f6;
@@ -1889,8 +1857,8 @@
 	color: #101f2b;
 	background: #ffffff;
 	border: 1px solid #c2d2dd;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	font: inherit;
-	font-size: 0.78125rem;
+	font-size: 0.8125rem;
 	resize: vertical;
 }

@@ -405,7 +405,8 @@ const copy = {
 		whyAnchorExcludedStatus:
 			"Đã loại {excluded} mốc khỏi số tính điểm: ghi nhận {matched}, đưa vào tính {counted} (lý do: thay thế cơ sở hiện hữu).",
 		whyBroadGroupRef: "Nhóm rộng tham khảo ({group}): {count}",
-		whyReferenceMeta: "Đơn vị tham chiếu: {unit} ({refSize} phường).",
+		whyReferenceMeta:
+			"Đơn vị tham chiếu: vòng quanh tâm đại diện của {refSize} phường, xã.",
 		demandNormTitle: "So sánh chuẩn hóa độc lập nhu cầu (thử nghiệm)",
 		demandNormMeta:
 			"So sánh trên n={refSize} phường tham chiếu · tỷ trọng dân cư / cơ sở mẫu.",
@@ -896,7 +897,8 @@ const copy = {
 		whyAnchorExcludedStatus:
 			"Excluded {excluded} explicit anchor from counted competitors: {matched} matched, {counted} counted (reason: evaluating replacing existing place).",
 		whyBroadGroupRef: "Broad-group reference ({group}): {count}",
-		whyReferenceMeta: "Reference unit: {unit} ({refSize} wards).",
+		whyReferenceMeta:
+			"Reference unit: circles around the representative centre of {refSize} wards.",
 		demandNormTitle: "Independent demand normalization check (preview)",
 		demandNormMeta:
 			"Compared across n={refSize} reference wards · resident proxy / sampled sites split.",
@@ -5412,9 +5414,6 @@ export function Compare({
 						<p className="hue-hint">{text.whyHint}</p>
 						<p className="hue-hint">
 							{fill(text.whyReferenceMeta, {
-								dataVersion: analysis.dataVersion,
-								formulaVersion: analysis.formulaVersion,
-								unit: analysis.referenceUnit,
 								refSize: number(analysis.referenceSize),
 							})}
 						</p>
@@ -8486,8 +8485,10 @@ function CompareFinanceAndReport({
 						</dd>
 						<dt>{text.reportVersions}</dt>
 						<dd>
-							{analysis.referenceUnit} (n={number(analysis.referenceSize)}) ·{" "}
-							{analysis.weightsLabel}
+							{fill(text.whyReferenceMeta, {
+								refSize: number(analysis.referenceSize),
+							})}{" "}
+							· {analysis.weightsLabel}
 						</dd>
 						<dt>{fill(text.reportSnapshot, reportLayers)}</dt>
 						<dd>{fill(text.reportCounts, reportLayers)}</dd>

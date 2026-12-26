@@ -46,7 +46,6 @@ export type GuideBlock =
 
 export type GuideSection = {
 	id: string;
-	kicker: Bilingual;
 	nav: Bilingual;
 	title: Bilingual;
 	lede?: Bilingual;
@@ -54,7 +53,6 @@ export type GuideSection = {
 };
 
 export const guideMeta = {
-	eyebrow: ["Hướng dẫn sử dụng", "User guide"] as Bilingual,
 	title: ["Hướng dẫn sử dụng · Bản đồ Huế", "Huế Map User Guide"] as Bilingual,
 	lede: [
 		"Sáu trang và hai quy trình chính: xem bản đồ, chọn địa bàn, đếm khách hàng, so sánh A/B/C, tìm Top 5, xuất PDF nâng cao, rồi mang kết quả sang Thực địa hoặc tra cứu Bản sắc Huế.",
@@ -135,7 +133,6 @@ const routeLinks: Record<string, GuideLink> = {
 export const guideSections: readonly GuideSection[] = [
 	{
 		id: "bat-dau",
-		kicker: ["Bắt đầu", "Start"],
 		nav: ["Bắt đầu nhanh", "Quick start"],
 		title: ["Bắt đầu nhanh trong 5 phút", "Quick start in 5 minutes"],
 		lede: [
@@ -236,7 +233,6 @@ export const guideSections: readonly GuideSection[] = [
 	},
 	{
 		id: "route-map",
-		kicker: ["Trang 1/6", "Route 1/6"],
 		nav: ["Bản đồ Huế", "Huế map"],
 		title: [
 			"Bản đồ Huế: tra cứu, tìm kiếm và đo đạc",
@@ -388,7 +384,6 @@ export const guideSections: readonly GuideSection[] = [
 	},
 	{
 		id: "route-atlas",
-		kicker: ["Trang 2/6", "Route 2/6"],
 		nav: ["Địa bàn", "Areas"],
 		title: [
 			"Địa bàn: xếp hạng 40 phường, xã",
@@ -505,7 +500,6 @@ export const guideSections: readonly GuideSection[] = [
 	},
 	{
 		id: "route-customers",
-		kicker: ["Trang 3/6", "Route 3/6"],
 		nav: ["Khách hàng", "Customers"],
 		title: [
 			"Khách hàng: đếm hai vòng bán kính",
@@ -636,7 +630,6 @@ export const guideSections: readonly GuideSection[] = [
 	},
 	{
 		id: "route-compare",
-		kicker: ["Trang 4/6", "Route 4/6"],
 		nav: ["Mặt bằng & A/B/C", "Sites & A/B/C"],
 		title: [
 			"Mặt bằng: so sánh A/B/C trên một cấu hình",
@@ -791,7 +784,6 @@ export const guideSections: readonly GuideSection[] = [
 	},
 	{
 		id: "top5",
-		kicker: ["Quy trình chính", "Core workflow"],
 		nav: ["Tìm Top 5", "Find Top 5"],
 		title: ["Tìm Top 5 vị trí khảo sát", "Find the Top 5 survey sites"],
 		lede: [
@@ -922,7 +914,6 @@ export const guideSections: readonly GuideSection[] = [
 	},
 	{
 		id: "pdf",
-		kicker: ["Quy trình chính", "Core workflow"],
 		nav: ["Xuất PDF nâng cao", "Advanced PDF export"],
 		title: ["Xuất báo cáo PDF nâng cao", "Export the advanced PDF report"],
 		lede: [
@@ -1015,7 +1006,6 @@ export const guideSections: readonly GuideSection[] = [
 	},
 	{
 		id: "route-fieldwork",
-		kicker: ["Trang 5/6", "Route 5/6"],
 		nav: ["Thực địa", "Fieldwork"],
 		title: [
 			"Thực địa: tuyến tiếp cận và phiếu khảo sát",
@@ -1161,7 +1151,6 @@ export const guideSections: readonly GuideSection[] = [
 	},
 	{
 		id: "route-heritage",
-		kicker: ["Trang 6/6", "Route 6/6"],
 		nav: ["Bản sắc Huế", "Huế heritage"],
 		title: [
 			"Bản sắc Huế: địa danh, mùa vụ và thủ tục",
@@ -1268,7 +1257,6 @@ export const guideSections: readonly GuideSection[] = [
 	},
 	{
 		id: "dieu-khien",
-		kicker: ["Thao tác", "Controls"],
 		nav: ["Điều khiển & phím tắt", "Controls & shortcuts"],
 		title: [
 			"Điều khiển và phím tắt thường dùng",
@@ -1332,7 +1320,6 @@ export const guideSections: readonly GuideSection[] = [
 	},
 	{
 		id: "pham-vi-va-diem",
-		kicker: ["Đọc số đúng", "Read figures correctly"],
 		nav: ["Phạm vi & điểm số", "Scope & scores"],
 		title: [
 			"Phạm vi, điểm số và giới hạn phải đọc kèm",
@@ -1409,7 +1396,6 @@ export const guideSections: readonly GuideSection[] = [
 	},
 	{
 		id: "du-lieu",
-		kicker: ["Nguồn", "Provenance"],
 		nav: ["Dữ liệu & nguồn", "Data & sources"],
 		title: ["Dữ liệu, bản đồ nền và nguồn", "Data, basemaps and sources"],
 		lede: [
@@ -1483,7 +1469,6 @@ export const guideSections: readonly GuideSection[] = [
 	},
 	{
 		id: "rieng-tu",
-		kicker: ["Riêng tư", "Privacy"],
 		nav: ["Riêng tư & bộ nhớ", "Privacy & local storage"],
 		title: [
 			"Dữ liệu cá nhân, bộ nhớ thiết bị và sự đồng ý",
@@ -1558,7 +1543,6 @@ export const guideSections: readonly GuideSection[] = [
 	},
 	{
 		id: "xu-ly-su-co",
-		kicker: ["Gỡ rối", "Troubleshooting"],
 		nav: ["Xử lý sự cố", "Troubleshooting"],
 		title: ["Xử lý sự cố thường gặp", "Troubleshooting common issues"],
 		lede: [
@@ -1669,7 +1653,6 @@ export const guideSections: readonly GuideSection[] = [
 	},
 	{
 		id: "lien-ket",
-		kicker: ["Đi tiếp", "Go further"],
 		nav: ["Liên kết nhanh", "Quick links"],
 		title: ["Liên kết nhanh", "Quick links"],
 		lede: [

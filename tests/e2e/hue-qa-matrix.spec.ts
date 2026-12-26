@@ -1210,7 +1210,9 @@ test("QA-09 · no stray diacritics, a readable date field and the strip clear of
 			if (label === "heritage") {
 				await page.goto(base + path);
 				await expect(page.locator(".heritage-map-shell canvas")).toBeVisible();
-				await expect(page.getByTestId("hue-map-attribution")).toHaveCount(0);
+				await expect(
+					page.getByTestId("hue-map-attribution").locator('a[href="/credits"]'),
+				).toBeVisible();
 				await expect(
 					page.locator('footer.site-footer a[href="/credits"]'),
 				).toBeAttached();

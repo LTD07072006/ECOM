@@ -10,7 +10,7 @@
 	color: var(--lane-ink);
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 10px;
+	border-radius: var(--r-panel);
 	box-shadow: 0 4px 14px rgb(20 45 67 / 16%);
 	font-size: 0.75rem;
 	line-height: 1.4;
@@ -33,7 +33,7 @@
 @media (max-width: 40rem) {
 	.hue-stage .hue-map .hue-route-tools:has([data-tour-status="idle"]) {
 		top: auto;
-		--hue-route-bottom: 11.5rem;
+		--hue-route-bottom: calc(var(--hue-map-modes-lift) + 5rem);
 	}
 }
 .hue-story-tour-start,
@@ -45,7 +45,7 @@
 	font-weight: 600;
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 999px;
+	border-radius: var(--r-pill);
 	cursor: pointer;
 }
 
@@ -79,7 +79,7 @@
 	overflow: hidden;
 	block-size: 0.25rem;
 	background: var(--lane-rule-strong);
-	border-radius: 999px;
+	border-radius: var(--r-pill);
 }
 
 .hue-story-tour-progress > span {
@@ -93,7 +93,7 @@
 .hue-story-tour-gap {
 	margin: 0;
 	color: var(--lane-ink-muted);
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 }
 
 .hue-story-tour-gap {
@@ -107,7 +107,7 @@
 
 @media (max-width: 40rem) {
 	.hue-story-tour {
-		font-size: 0.7rem;
+		font-size: 0.75rem;
 	}
 
 	.hue-story-tour-actions button {
@@ -136,7 +136,7 @@
 .hue-story-tour-route {
 	margin: 0;
 	color: var(--lane-ink-muted);
-	font-size: 0.68rem;
+	font-size: 0.75rem;
 	line-height: 1.35;
 }
 
@@ -149,7 +149,7 @@
 }
 
 .hue-story-tour-inset .hue-chart-title {
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 }
 
 .hue-story-tour-inset .hue-chart-svg {
@@ -159,7 +159,7 @@
 
 .hue-story-tour-inset .hue-chart-keys {
 	gap: 0.1rem;
-	font-size: 0.65rem;
+	font-size: 0.75rem;
 }
 
 /* The long percentile explainer lives in the analysis section, not this inset. */

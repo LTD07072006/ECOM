@@ -51,7 +51,7 @@
 .heritage-page .heritage-gate {
 	padding: 0.45rem 0.65rem;
 	border: 1px solid var(--heritage-rule);
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	background: var(--lane-surface);
 }
 
@@ -59,7 +59,7 @@
 	margin: 0;
 	padding: 0.45rem 0.65rem;
 	border: 1px solid var(--status-success-border);
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	background: var(--status-success-bg);
 	color: var(--status-success-fg);
 	font-size: 0.8125rem;
@@ -76,7 +76,7 @@
 	margin: 0;
 	padding: 0.7rem 0.8rem;
 	border: 0;
-	border-radius: 0.5rem;
+	border-radius: var(--r-ctl);
 	background: var(--lane-surface);
 	min-inline-size: 0;
 }
@@ -88,8 +88,6 @@
 	padding: 0;
 	font-size: 0.75rem;
 	font-weight: 600;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
 	color: var(--heritage-soft);
 }
 
@@ -199,7 +197,7 @@
 	gap: 0.35rem;
 	padding: 0.55rem 0.6rem;
 	border: 1px solid var(--heritage-rule);
-	border-radius: 0.5rem;
+	border-radius: var(--r-ctl);
 	background: var(--heritage-card);
 	min-inline-size: 0;
 }
@@ -237,10 +235,9 @@
 	margin-inline-start: 0.4rem;
 	padding: 0.05rem 0.35rem;
 	border: 1px solid var(--heritage-rule);
-	border-radius: 999px;
-	font-size: 0.6875rem;
+	border-radius: var(--r-pill);
+	font-size: 0.75rem;
 	font-weight: 600;
-	letter-spacing: 0.02em;
 	white-space: nowrap;
 	color: var(--heritage-teal);
 }
@@ -286,7 +283,6 @@
 .heritage-page thead th {
 	font-size: 0.75rem;
 	font-weight: 600;
-	letter-spacing: 0.02em;
 	color: var(--heritage-soft);
 }
 
@@ -327,7 +323,7 @@
 	display: grid;
 	grid-template-rows: auto 1fr;
 	border: 1px solid var(--heritage-rule);
-	border-radius: 0.5rem;
+	border-radius: var(--r-ctl);
 	background: var(--heritage-card);
 	overflow: hidden;
 	min-inline-size: 0;
@@ -365,7 +361,7 @@
 	background: var(--heritage-accent-surface);
 	border-block-end: 1px solid var(--heritage-accent-border);
 	color: var(--heritage-ink);
-	font-size: 0.78rem;
+	font-size: 0.8125rem;
 	line-height: 1.4;
 	overflow-wrap: anywhere;
 }

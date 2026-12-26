@@ -55,7 +55,7 @@
 .skeleton-chip {
 	width: 7rem;
 	height: 2.25rem;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 }
 
 /* A panel-sized placeholder keeps the block rhythm of the page it stands in. */

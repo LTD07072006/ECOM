@@ -16,7 +16,7 @@
 	border: 1px solid var(--lane-rule-strong);
 	border-radius: var(--lane-radius, 12px);
 	box-shadow: 0 4px 14px rgb(20 45 67 / 16%);
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 	line-height: 1.35;
 }
 
@@ -46,9 +46,10 @@
 	display: grid;
 	align-content: start;
 	justify-items: center;
-	gap: 0.15rem;
+	/* Clears the 3 px ring of the checked thumbnail. */
+	gap: 0.3rem;
 	padding: 0.1rem;
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	cursor: pointer;
 }
 
@@ -67,7 +68,7 @@
 	block-size: 2.75rem;
 	min-block-size: 2.75rem;
 	border: 2px solid var(--lane-rule-strong);
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	background-color: #e8eef3;
 }
 
@@ -118,7 +119,7 @@
 }
 
 .hue-map-mode-name {
-	font-size: 0.65rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 	line-height: 1.2;
 	text-align: center;
@@ -128,7 +129,7 @@
 .hue-map-modes-note {
 	margin: 0;
 	max-inline-size: 18rem;
-	font-size: 0.68rem;
+	font-size: 0.75rem;
 }
 
 .hue-map-modes-status {
@@ -136,7 +137,7 @@
 }
 
 .hue-map-modes-credit {
-	font-size: 0.62rem;
+	font-size: 0.75rem;
 	color: inherit;
 	opacity: 0.75;
 }
@@ -153,7 +154,7 @@
 	.hue-map-first .hue-map-modes {
 		gap: 0.125rem;
 		padding: 0.125rem 0.25rem;
-		border-radius: 8px;
+		border-radius: var(--r-ctl);
 	}
 
 	.hue-map-first .hue-map-modes-list {
@@ -164,7 +165,7 @@
 		/* 22 × 16 swatch + its 11 px word: never under a 24 px target. */
 		min-inline-size: 1.5rem;
 		min-block-size: 1.5rem;
-		gap: 0.125rem;
+		gap: 0.25rem;
 		padding: 0.125rem;
 	}
 
@@ -184,7 +185,7 @@
 	}
 
 	.hue-map-first .hue-map-mode-name {
-		font-size: 0.6875rem;
+		font-size: 0.75rem;
 		line-height: 1;
 	}
 
@@ -205,13 +206,18 @@
 @media (max-width: 640px) {
 	.hue-map-modes {
 		padding: 0.25rem 0.3rem;
-		font-size: 0.65rem;
+		font-size: 0.75rem;
 		/* The tools summary moves to the top edge on a phone frame, so the strip is
 		   free to sit at the bottom, where --hue-map-modes-lift places it. */
 		inset-block-end: var(--hue-map-modes-lift, 0.5rem);
 	}
 
 	/* 36 px thumbnails are a mouse target; a thumb is a 44 px one. */
+	/* Four labels fit one row down to a 320 px screen. */
+	.hue-map-modes-list {
+		gap: 0.125rem;
+	}
+
 	.hue-map-mode-thumb {
 		flex: none;
 		inline-size: 2.75rem;
@@ -241,7 +247,7 @@
 	padding: 2px;
 	background: var(--lane-surface);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 }
 
 .hue-map-first .hue-tools .hue-vietmap-purpose-btn {
@@ -250,11 +256,11 @@
 	min-block-size: 1.625rem;
 	padding: 0 0.4375rem;
 	color: var(--lane-ink);
-	font-size: 0.6875rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 	background: transparent;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 }
 
 .hue-map-first .hue-tools .hue-vietmap-purpose-btn:hover:not(:disabled) {
@@ -274,7 +280,7 @@
 	display: inline-flex;
 	align-items: center;
 	padding: 0 0.3125rem;
-	font-size: 0.6875rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	color: var(--lane-teal-deep);
 }

@@ -743,6 +743,7 @@ export function Atlas({
 				: locale === "vi"
 					? "Chỉ nạp khi yêu cầu"
 					: "Loaded on request",
+			missing: !data.roads,
 			// A KPI that names the missing layer should be able to load it.
 			action: data.roads || roadState === "loading" ? undefined : loadRoads,
 		},
@@ -790,7 +791,11 @@ export function Atlas({
 				}
 			>
 				{cityStats.map((stat) => (
-					<div className="hue-atlas-kpi" key={stat.label}>
+					<div
+						className="hue-atlas-kpi"
+						key={stat.label}
+						data-missing={stat.missing || undefined}
+					>
 						<span>{stat.label}</span>
 						<strong>{stat.value}</strong>
 						{stat.action ? (
@@ -799,7 +804,6 @@ export function Atlas({
 								className="hue-atlas-kpi-action"
 								onClick={stat.action}
 							>
-								{" "}
 								{roadState === "error"
 									? locale === "vi"
 										? "Tải lại"
@@ -1783,7 +1787,13 @@ export function Atlas({
 										1,
 										locale,
 									)}
-									M · 2025: {HUE_TOURISM_SEASONALITY.visitors2025Qualifier}
+									{locale === "vi" ? " triệu · 2025: trên " : "M · 2025: over "}
+									{atlasNumber(
+										HUE_TOURISM_SEASONALITY.visitors2025Millions,
+										1,
+										locale,
+									)}
+									{locale === "vi" ? " triệu" : "M"}
 								</dd>
 							</div>
 							<div>
@@ -1801,7 +1811,7 @@ export function Atlas({
 										: "2025 flood disruption"}
 								</dt>
 								<dd>
-									{HUE_TOURISM_SEASONALITY.floodEvent2025.window} ·{" "}
+									{HUE_TOURISM_SEASONALITY.floodEvent2025.window[locale]} ·{" "}
 									{atlasNumber(
 										HUE_TOURISM_SEASONALITY.floodEvent2025.floodedWards,
 										0,
@@ -1826,16 +1836,15 @@ export function Atlas({
 								</dd>
 							</div>
 						</dl>
-						<p className="hue-hint">
-							{HUE_TOURISM_SEASONALITY.sources.map((src, idx) => (
-								<span key={src.url}>
-									{idx > 0 ? " · " : ""}
+						<ul className="hue-atlas-sources">
+							{HUE_TOURISM_SEASONALITY.sources.map((src) => (
+								<li key={src.url}>
 									<a href={src.url} rel="noreferrer" target="_blank">
 										{src.label}
 									</a>
-								</span>
+								</li>
 							))}
-						</p>
+						</ul>
 					</section>
 				</div>
 			</section>

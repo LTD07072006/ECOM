@@ -42,7 +42,6 @@ function localizedText(locale: 0 | 1): string {
 	for (const value of Object.values(guideMeta))
 		if (Array.isArray(value)) addPair(value as Bilingual);
 	for (const section of guideSections) {
-		addPair(section.kicker);
 		addPair(section.nav);
 		addPair(section.title);
 		if (section.lede) addPair(section.lede);
@@ -141,7 +140,7 @@ describe("Huế guide content", () => {
 			expect(pair[1].trim().length).toBeGreaterThan(0);
 		}
 		for (const entry of guideSections) {
-			for (const pair of [entry.kicker, entry.nav, entry.title]) {
+			for (const pair of [entry.nav, entry.title]) {
 				expect(pair[0].trim().length).toBeGreaterThan(0);
 				expect(pair[1].trim().length).toBeGreaterThan(0);
 			}

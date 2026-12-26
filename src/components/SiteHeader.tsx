@@ -225,64 +225,6 @@ export function SiteHeader() {
 						</svg>
 						<span>{t("home.title")}</span>
 					</Link>
-					{isHueRoute && (
-						<span
-							className="site-source-indicator"
-							title={
-								locale === "vi"
-									? "Nền bản đồ thay đổi theo trang và lựa chọn của bạn"
-									: "Map source varies by page and your selection"
-							}
-						>
-							<span aria-hidden="true" className="site-source-dot" />
-							<span className="source-default">
-								{locale === "vi" ? "Bản đồ" : "Map"}
-							</span>
-							<span className="source-maplibre">MapLibre GL</span>
-							<span className="source-wemap">WeMap SDK</span>
-							<span className="source-leaflet">Leaflet</span>
-							<span className="source-openlayers">OpenLayers</span>
-						</span>
-					)}
-					{/* Keyed by route so a navigation remounts the disclosure
-					    closed instead of leaving the sheet over the new page. */}
-					<details
-						key={pathname}
-						className="site-nav-disclosure"
-						onKeyDown={closeOnEscape}
-					>
-						<summary className="site-nav-toggle">
-							{t("nav.menu")}
-							<svg
-								className="site-nav-toggle-icon"
-								viewBox="0 0 16 16"
-								width="16"
-								height="16"
-								aria-hidden="true"
-								focusable="false"
-							>
-								<path
-									d="M3 6l5 5 5-5"
-									fill="none"
-									stroke="currentColor"
-									strokeWidth="1.5"
-									strokeLinecap="round"
-									strokeLinejoin="round"
-								/>
-							</svg>
-						</summary>
-						<nav
-							className="site-nav site-nav--sheet"
-							aria-label={t("nav.mainAria")}
-						>
-							<NavLinks
-								items={items}
-								currentLabel={t("nav.current")}
-								pendingHref={pendingHref}
-								onNavigateStart={handleNavigateStart}
-							/>
-						</nav>
-					</details>
 					<nav
 						className="site-nav site-nav--bar"
 						aria-label={t("nav.mainAria")}
@@ -294,7 +236,7 @@ export function SiteHeader() {
 						/>
 					</nav>
 					<div className="site-header-actions">
-						<LocaleSwitcher variant={isHeritage ? "menu" : "select"} />
+						<LocaleSwitcher />
 						{isHueRoute && !isHeritage && (
 							<button
 								type="button"
@@ -330,6 +272,45 @@ export function SiteHeader() {
 							/>
 						)}
 					</div>
+					{/* Keyed by route so a navigation remounts the disclosure
+					    closed instead of leaving the sheet over the new page. */}
+					<details
+						key={pathname}
+						className="site-nav-disclosure"
+						onKeyDown={closeOnEscape}
+					>
+						<summary className="site-nav-toggle">
+							{t("nav.menu")}
+							<svg
+								className="site-nav-toggle-icon"
+								viewBox="0 0 16 16"
+								width="16"
+								height="16"
+								aria-hidden="true"
+								focusable="false"
+							>
+								<path
+									d="M2 4h12M2 8h12M2 12h12"
+									fill="none"
+									stroke="currentColor"
+									strokeWidth="1.5"
+									strokeLinecap="round"
+									strokeLinejoin="round"
+								/>
+							</svg>
+						</summary>
+						<nav
+							className="site-nav site-nav--sheet"
+							aria-label={t("nav.mainAria")}
+						>
+							<NavLinks
+								items={items}
+								currentLabel={t("nav.current")}
+								pendingHref={pendingHref}
+								onNavigateStart={handleNavigateStart}
+							/>
+						</nav>
+					</details>
 				</div>
 				{pendingHref && (
 					<div

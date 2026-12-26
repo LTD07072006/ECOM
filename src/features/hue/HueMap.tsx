@@ -10,7 +10,7 @@ import {
 	type GoogleMapType,
 	googleBasemapFor,
 } from "./google-maps";
-import "./hue-attribution.css";
+import { HueBasemapAttribution } from "./HueBasemapAttribution";
 import { HueGoogleBasemap } from "./HueGoogleBasemap";
 import { HueMapModes } from "./HueMapModes";
 import {
@@ -622,7 +622,7 @@ export function HueMap({
 	selectedCodes,
 	onlineBasemap = false,
 	vietmapAvailable = false,
-	extraCredits: _extraCredits,
+	extraCredits,
 	heritageTheme = false,
 	study = false,
 	hybrid = false,
@@ -1482,6 +1482,7 @@ export function HueMap({
 			<div className="hue-tools">
 				<button
 					type="button"
+					className="hue-tools-zoom"
 					aria-label={text.zoomIn}
 					onClick={() => renderer.current?.zoomBy(1)}
 				>
@@ -1489,6 +1490,7 @@ export function HueMap({
 				</button>
 				<button
 					type="button"
+					className="hue-tools-zoom"
 					aria-label={text.zoomOut}
 					onClick={() => renderer.current?.zoomBy(-1)}
 				>
@@ -1684,6 +1686,12 @@ export function HueMap({
 						}
 					/>
 				) : null}
+				<HueBasemapAttribution
+					provider={fallbackReason ? "local" : activeBasemap}
+					locale={locale}
+					googleActive={googleActive}
+					extraCredits={extraCredits}
+				/>
 			</div>
 			{facts && status === "ready" ? (
 				<div

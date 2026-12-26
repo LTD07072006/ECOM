@@ -30,7 +30,7 @@
 	overflow: hidden;
 	background: var(--lane-surface);
 	border: 1px solid var(--hue-rule);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 }
 
 .hue-detail-head .hue-place-card {
@@ -96,7 +96,7 @@
 	text-decoration: none;
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 999px;
+	border-radius: var(--r-pill);
 }
 
 .hue-place-lookup-link:hover {
@@ -112,7 +112,7 @@
 	flex: 1 1 100%;
 	margin: 0;
 	color: var(--lane-ink-3);
-	font-size: 0.6875rem;
+	font-size: 0.75rem;
 	line-height: 1.35;
 }
 
@@ -140,7 +140,7 @@
 	text-decoration: none;
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 999px;
+	border-radius: var(--r-pill);
 	cursor: pointer;
 }
 
@@ -185,7 +185,7 @@
 	font-size: 0.75rem;
 	background: var(--bg-card);
 	border: 1px solid var(--border-control);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 }
 
 /* §3.3: the method and warning prose, folded behind one ⓘ line. Nothing is
@@ -230,7 +230,7 @@
 	padding: 0.5rem 0.5rem 0.375rem;
 	background: var(--lane-surface);
 	border: 1px solid var(--hue-rule);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 }
 
 .hue-place-circle h3 {
@@ -248,10 +248,10 @@
 	padding: 0 0.4375rem;
 	color: var(--lane-ink);
 	font: inherit;
-	font-size: 0.6875rem;
+	font-size: 0.75rem;
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 999px;
+	border-radius: var(--r-pill);
 	cursor: pointer;
 }
 
