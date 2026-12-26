@@ -33,7 +33,7 @@
 	margin: 0;
 	padding: 0;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--r-ctl);
 	background: transparent;
 	color: var(--text-secondary);
 	cursor: pointer;
@@ -67,8 +67,6 @@
 	color: var(--text-placeholder);
 	font-size: var(--text-xs);
 	font-weight: 600;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
 }
 
 .searchable-select-group:first-child > .searchable-select-group-label {
@@ -77,7 +75,7 @@
 
 .searchable-select-option {
 	padding: 0.5rem 0.55rem;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	color: var(--text-primary);
 	font-size: var(--text-sm);
 	line-height: 1.35;
@@ -127,7 +125,7 @@
 	min-height: 2.5rem;
 	padding: 0.5rem 2rem 0.5rem 0.65rem;
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 7px;
+	border-radius: var(--r-ctl);
 	background: var(--lane-card);
 	color: var(--lane-ink);
 	font-size: 0.875rem;

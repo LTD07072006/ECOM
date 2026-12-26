@@ -3,7 +3,9 @@ import { expect, type Page, test } from "@playwright/test";
 const url = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
 function sightSearch(page: Page) {
-	return page.getByRole("combobox").or(page.getByRole("searchbox")).first();
+	// Inside main: the header's language select is a combobox too.
+	const main = page.getByRole("main");
+	return main.getByRole("combobox").or(main.getByRole("searchbox")).first();
 }
 
 async function chooseSightFromSearch(page: Page, query: string, name: RegExp) {
@@ -548,7 +550,7 @@ test("Huế heritage arrow keys pick the highlighted match", async ({ page }) =>
 	await box.fill("lang");
 	await box.press("ArrowDown");
 	await box.press("ArrowDown");
-	const option = page.getByRole("option").nth(1);
+	const option = page.getByRole("main").getByRole("option").nth(1);
 	await expect(option).toHaveAttribute("aria-selected", "true");
 	const id = await option.getAttribute("id");
 	await box.press("Enter");

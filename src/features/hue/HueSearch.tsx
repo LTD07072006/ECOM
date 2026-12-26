@@ -88,6 +88,8 @@ const vi = {
 	next: "Trang sau",
 	clear: "Xóa tìm kiếm",
 	noResults: "Không tìm thấy kết quả",
+	noResultsIn: (group: string) =>
+		`Không tìm thấy kết quả trong nhóm “${group}”. Bỏ chọn nhóm để tìm tất cả.`,
 	suggestions: "Thử tên không dấu, mã 5 số, tên loại hoặc địa chỉ:",
 	examples: ["Phú Xuân", "19753", "cà phê", "công ty"],
 	unnamed: "Chưa đặt tên",
@@ -164,6 +166,8 @@ const en: typeof vi = {
 	next: "Next page",
 	clear: "Clear search",
 	noResults: "No result found",
+	noResultsIn: (group: string) =>
+		`No result found in “${group}”. Clear that filter to search everything.`,
 	suggestions: "Try an unaccented name, a 5-digit code, a class or an address:",
 	examples: ["Phú Xuân", "19753", "coffee", "company"],
 	unnamed: "Unnamed",
@@ -230,19 +234,21 @@ const searchPaths: Record<HueIconKey, string> = {
 		"M20 10q0 5-8 12-8-7-8-12a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
 };
 
-function SearchIcon({ entry }: { entry: HueEntry }) {
-	const key =
-		entry.role === "pois"
-			? mapCategoryToIconKey(searchResultSight(entry) ? "landmark" : entry.kind)
-			: entry.role === "companies"
-				? "building-2"
-				: "map-pin";
+function entryIcon(entry: HueEntry): HueIconKey {
+	if (entry.role === "companies") return "building-2";
+	if (entry.role !== "pois") return "map-pin";
+	return mapCategoryToIconKey(
+		searchResultSight(entry) ? "landmark" : entry.kind,
+	);
+}
+
+function SearchIcon({ icon, size = 20 }: { icon: HueIconKey; size?: number }) {
 	return (
 		<svg
 			aria-hidden="true"
-			data-icon={key}
-			width="20"
-			height="20"
+			data-icon={icon}
+			width={size}
+			height={size}
 			viewBox="0 0 24 24"
 			fill="none"
 			stroke="currentColor"
@@ -250,7 +256,7 @@ function SearchIcon({ entry }: { entry: HueEntry }) {
 			strokeLinejoin="round"
 			strokeLinecap="round"
 		>
-			<path d={searchPaths[key]} />
+			<path d={searchPaths[icon]} />
 		</svg>
 	);
 }
@@ -333,6 +339,7 @@ export function HueSearch({
 	/** Uncontrolled fallback, so a page that does not own the map still filters. */
 	const [ownChip, setOwnChip] = useState<QuickFilterId | null>(null);
 	const chip = onFilter ? (filter ?? null) : ownChip;
+	const chipLabel = quickFilters.find(({ id }) => id === chip)?.label[locale];
 
 	const [scope, setScope] = useState<"pois" | "companies">();
 	useEffect(() => {
@@ -671,7 +678,18 @@ export function HueSearch({
 			</h2>
 			<div className="hue-search-pill">
 				<span className="hue-search-glyph" aria-hidden="true">
-					⌕
+					<svg
+						aria-hidden="true"
+						width="16"
+						height="16"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="2"
+						strokeLinecap="round"
+					>
+						<path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0M15.5 15.5 21 21" />
+					</svg>
 				</span>
 				<label className="hue-search-field" htmlFor="hue-search">
 					<span className="hue-search-sr">{t.label}</span>
@@ -740,7 +758,7 @@ export function HueSearch({
 								disabled={!pressed && (count === 0 || !loaded)}
 								onClick={() => pressChip(option.id)}
 							>
-								<span aria-hidden="true">{option.glyph}</span>
+								<SearchIcon icon={option.icon} size={14} />
 								<span>{option.label[locale]}</span>
 								<span className="hue-search-chip-count">
 									({number.format(count)})
@@ -948,7 +966,9 @@ export function HueSearch({
 									)
 								? t.invalidCoordinate
 								: opened
-									? t.noResults
+									? chipLabel
+										? t.noResultsIn(chipLabel)
+										: t.noResults
 									: t.idle}
 				</p>
 				{result.total > 0 ? (
@@ -1048,7 +1068,7 @@ export function HueSearch({
 												aria-label={t.photoIconLabel(label(row.entry))}
 												aria-hidden={photo ? "true" : undefined}
 											>
-												<SearchIcon entry={row.entry} />
+												<SearchIcon icon={entryIcon(row.entry)} />
 											</span>
 											{photo ? (
 												/* biome-ignore lint/performance/noImgElement: static local WebP thumbnail, no remote loader */

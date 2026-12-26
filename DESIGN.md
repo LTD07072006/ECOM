@@ -31,9 +31,9 @@ colors:
 typography:
   headline:
     fontFamily: "Be Vietnam Pro, system-ui, sans-serif"
-    fontSize: "1.5rem"
-    fontWeight: 700
-    lineHeight: 1.25
+    fontSize: "1.75rem"
+    fontWeight: 600
+    lineHeight: 1.2
     letterSpacing: "-0.02em"
   title:
     fontFamily: "Be Vietnam Pro, system-ui, sans-serif"
@@ -50,8 +50,8 @@ typography:
     fontSize: "0.875rem"
     fontWeight: 500
 rounded:
-  control: "8px"
-  panel: "12px"
+  control: "6px"
+  panel: "10px"
 spacing:
   space-1: "0.25rem"
   space-2: "0.5rem"
@@ -92,7 +92,10 @@ Choropleth pigments encode quantities. Keep the ramps, no-data hatch, legend and
 
 ## Typography
 
-Be Vietnam Pro serves Latin and Vietnamese from app-hosted assets. Use the heading hierarchy to establish priority and tabular numerals for comparable figures, rows and sources. Keep guide prose at a measure of up to 68ch. Do not tighten the map title past `-0.02em`.
+Be Vietnam Pro serves Latin and Vietnamese from app-hosted assets. Use the heading hierarchy to establish priority and tabular numerals for comparable figures, rows and sources. JetBrains Mono is for coordinates and record ids only.
+
+The type scale has seven steps: 12, 13, 14, 16, 18, 22 and 28 px. Workspaces read at 13 to 14 px, reading pages at 16 px, and nothing goes below 12 px because Vietnamese diacritics close up. `tests/features/design-scale.test.ts` fails on any other size. Labels use sentence case: no uppercase or tracked-out eyebrows.
+ Keep guide prose at a measure of up to 68ch. Do not tighten the map title past `-0.02em`.
 
 ## Layout
 
@@ -104,7 +107,7 @@ Working surfaces are flat and separated by fine rules. Menus and the open assist
 
 ## Shapes
 
-Use the shared 8px control and 12px panel radii. Use 44px targets for primary actions. Dividers, table headers and grouped fields should carry more of the layout than decorative containers.
+Use the shared 6px control and 10px panel radii (`--r-ctl`, `--r-panel`). Do not mark a card with a coloured side stripe; say its status in text. Use 44px targets for primary actions. Dividers, table headers and grouped fields should carry more of the layout than decorative containers.
 
 ## Components
 

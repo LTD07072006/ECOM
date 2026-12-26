@@ -11,16 +11,12 @@ import {
 } from "./locale";
 import { useI18n, useSetUiLocale } from "./provider";
 
-export function LocaleSwitcher({
-	variant = "select",
-}: {
-	variant?: "select" | "menu";
-} = {}) {
+export function LocaleSwitcher() {
 	const { uiLocale, t } = useI18n();
 	const setUiLocale = useSetUiLocale();
 	const router = useRouter();
 	const selection = useRef(0);
-	const detailsRef = useRef<HTMLDetailsElement>(null);
+	const localeCode = uiLocale.slice(0, 2).toUpperCase();
 
 	async function select(next: UiLocale) {
 		const request = ++selection.current;
@@ -40,46 +36,12 @@ export function LocaleSwitcher({
 		document.documentElement.lang = next;
 		document.title = translate(next, "meta.appTitle");
 		setUiLocale(next);
-		if (detailsRef.current) detailsRef.current.open = false;
 		// Server-rendered headings and previously visited routes use the cookie.
 		router.refresh();
 	}
 
-	if (variant === "menu")
-		return (
-			<details
-				className="locale-switcher locale-switcher--menu"
-				ref={detailsRef}
-			>
-				<summary
-					className="locale-switcher-summary"
-					aria-label={t("common.language")}
-					title={UI_LOCALE_NAMES[uiLocale]}
-				>
-					{uiLocale === "vi" ? "VI" : uiLocale === "en" ? "EN" : uiLocale}
-				</summary>
-				<div
-					className="locale-switcher-menu"
-					role="group"
-					aria-label={t("common.language")}
-				>
-					{UI_LOCALES.map((item) => (
-						<button
-							key={item}
-							type="button"
-							lang={item}
-							aria-pressed={uiLocale === item}
-							onClick={() => void select(item)}
-						>
-							{UI_LOCALE_NAMES[item]}
-						</button>
-					))}
-				</div>
-			</details>
-		);
-
 	return (
-		<label className="locale-switcher">
+		<label className="locale-switcher" data-code={localeCode}>
 			<span className="sr-only">{t("common.language")}</span>
 			<select
 				value={uiLocale}

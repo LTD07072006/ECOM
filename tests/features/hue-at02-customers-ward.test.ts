@@ -97,8 +97,9 @@ describe("AT-02 · prominent ward display on /hue/customers", () => {
 			centers: [A],
 		});
 		expect(vi).toContain(
-			'<div class="hue-customers-intro-actions"><span class="hue-customers-scope-badge" data-testid="customers-ward-scope">Địa bàn: Phường Phú Xuân</span><span>Quán cà phê</span>',
+			'<div class="hue-customers-intro-actions"><span class="hue-customers-scope-badge" data-testid="customers-ward-scope">Địa bàn: Phường Phú Xuân</span>',
 		);
+		expect(vi).toMatch(/<strong>Quán cà phê · [^<]+<\/strong>/);
 		expect(vi).not.toContain("Phường Phường");
 
 		const en = renderCustomers({
@@ -107,8 +108,9 @@ describe("AT-02 · prominent ward display on /hue/customers", () => {
 			centers: [A],
 		});
 		expect(en).toContain(
-			'<div class="hue-customers-intro-actions"><span class="hue-customers-scope-badge" data-testid="customers-ward-scope">Area: Phường Phú Xuân</span><span>Cafés</span>',
+			'<div class="hue-customers-intro-actions"><span class="hue-customers-scope-badge" data-testid="customers-ward-scope">Area: Phường Phú Xuân</span>',
 		);
+		expect(en).toMatch(/<strong>Cafés · [^<]+<\/strong>/);
 		expect(en).not.toContain("Phường Phường");
 	});
 

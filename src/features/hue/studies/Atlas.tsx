@@ -751,6 +751,7 @@ export function Atlas({
 				: locale === "vi"
 					? "Chỉ nạp khi yêu cầu"
 					: "Loaded on request",
+			missing: !data.roads,
 			// A KPI that names the missing layer should be able to load it.
 			action: data.roads || roadState === "loading" ? undefined : loadRoads,
 		},
@@ -801,7 +802,11 @@ export function Atlas({
 				}
 			>
 				{cityStats.map((stat) => (
-					<div className="hue-atlas-kpi" key={stat.label}>
+					<div
+						className="hue-atlas-kpi"
+						key={stat.label}
+						data-missing={stat.missing || undefined}
+					>
 						<span>{stat.label}</span>
 						<strong>{stat.value}</strong>
 						{stat.action ? (
@@ -810,7 +815,6 @@ export function Atlas({
 								className="hue-atlas-kpi-action"
 								onClick={stat.action}
 							>
-								{" "}
 								{roadState === "error"
 									? locale === "vi"
 										? "Tải lại"
@@ -1722,14 +1726,14 @@ export function Atlas({
 										locale,
 									)}{" "}
 									{locale === "vi" ? "triệu đồng" : "million VND"} (
-									{HUE_MACRO_NSO_2025.grdpPerCapitaPeriod})
+									{HUE_MACRO_NSO_2025.grdpPerCapitaPeriod[locale]})
 								</dd>
 							</div>
 							<div>
 								<dt>{locale === "vi" ? "Tăng trưởng GRDP" : "GRDP growth"}</dt>
 								<dd>
 									{atlasNumber(HUE_MACRO_NSO_2025.grdpGrowthPct, 1, locale)}% (
-									{HUE_MACRO_NSO_2025.grdpGrowthPeriod})
+									{HUE_MACRO_NSO_2025.grdpGrowthPeriod[locale]})
 								</dd>
 							</div>
 							<div>
@@ -1745,7 +1749,7 @@ export function Atlas({
 										locale,
 									)}{" "}
 									{locale === "vi" ? "tỷ đồng" : "billion VND"} (
-									{HUE_MACRO_NSO_2025.retailSalesPeriod}) · 2024:{" "}
+									{HUE_MACRO_NSO_2025.retailSalesPeriod[locale]}) · 2024:{" "}
 									{atlasNumber(
 										HUE_MACRO_NSO_2025.retailSales2024BillionVnd,
 										2,
@@ -1764,7 +1768,7 @@ export function Atlas({
 										locale,
 									)}{" "}
 									{locale === "vi" ? "nghìn người" : "thousand"} (
-									{HUE_MACRO_NSO_2025.laborForcePeriod})
+									{HUE_MACRO_NSO_2025.laborForcePeriod[locale]})
 								</dd>
 							</div>
 							<div>
@@ -1775,7 +1779,7 @@ export function Atlas({
 								</dt>
 								<dd>
 									{atlasNumber(HUE_MACRO_NSO_2025.trainedLaborPct, 1, locale)}%
-									({HUE_MACRO_NSO_2025.trainedLaborPeriod})
+									({HUE_MACRO_NSO_2025.trainedLaborPeriod[locale]})
 								</dd>
 							</div>
 							<div>
@@ -1786,22 +1790,11 @@ export function Atlas({
 								</dt>
 								<dd>
 									{atlasNumber(HUE_MACRO_NSO_2025.newEnterprises, 0, locale)} (
-									{HUE_MACRO_NSO_2025.newEnterprisesPeriod})
+									{HUE_MACRO_NSO_2025.newEnterprisesPeriod[locale]})
 								</dd>
 							</div>
 						</dl>
-						<p className="hue-hint">
-							{locale === "vi"
-								? "Nguồn NSO (mã tỉnh "
-								: "NSO sources (province "}
-							<code>{HUE_MACRO_NSO_2025.provinceCode}</code>):{" "}
-							{HUE_MACRO_NSO_2025.sourceFiles.map((file, idx) => (
-								<span key={file}>
-									{idx > 0 ? ", " : ""}
-									<code>{file}</code>
-								</span>
-							))}
-						</p>
+						<p className="hue-hint">{HUE_MACRO_NSO_2025.source[locale]}</p>
 					</section>
 
 					<section aria-labelledby="hue-atlas-context-tourism">
@@ -1822,7 +1815,13 @@ export function Atlas({
 										1,
 										locale,
 									)}
-									M · 2025: {HUE_TOURISM_SEASONALITY.visitors2025Qualifier}
+									{locale === "vi" ? " triệu · 2025: trên " : "M · 2025: over "}
+									{atlasNumber(
+										HUE_TOURISM_SEASONALITY.visitors2025Millions,
+										1,
+										locale,
+									)}
+									{locale === "vi" ? " triệu" : "M"}
 								</dd>
 							</div>
 							<div>
@@ -1840,7 +1839,7 @@ export function Atlas({
 										: "2025 flood disruption"}
 								</dt>
 								<dd>
-									{HUE_TOURISM_SEASONALITY.floodEvent2025.window} ·{" "}
+									{HUE_TOURISM_SEASONALITY.floodEvent2025.window[locale]} ·{" "}
 									{atlasNumber(
 										HUE_TOURISM_SEASONALITY.floodEvent2025.floodedWards,
 										0,
@@ -1865,16 +1864,15 @@ export function Atlas({
 								</dd>
 							</div>
 						</dl>
-						<p className="hue-hint">
-							{HUE_TOURISM_SEASONALITY.sources.map((src, idx) => (
-								<span key={src.url}>
-									{idx > 0 ? " · " : ""}
+						<ul className="hue-atlas-sources">
+							{HUE_TOURISM_SEASONALITY.sources.map((src) => (
+								<li key={src.url}>
 									<a href={src.url} rel="noreferrer" target="_blank">
 										{src.label}
 									</a>
-								</span>
+								</li>
 							))}
-						</p>
+						</ul>
 						<p className="hue-hint">
 							{HUE_ENTERPRISE_DENOMINATORS.boundaryAreaDriftCaveat.note[locale]}
 						</p>

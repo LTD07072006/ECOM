@@ -231,9 +231,6 @@ export function DecisionHistoryPanel({
 		<section className="rf-history-panel" aria-labelledby="rf-history-title">
 			<div className="rf-history-header">
 				<div>
-					<div className="rf-verify-kicker">
-						{en ? "DECISION LOG" : "NHẬT KÝ QUYẾT ĐỊNH"}
-					</div>
 					<h2 id="rf-history-title">
 						{en ? "Decision history" : "Lịch sử quyết định"}
 					</h2>

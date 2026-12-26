@@ -85,6 +85,8 @@ export function hueCompactBasemapAttribution({
 	const ariaLabel =
 		locale === "vi" ? "Ghi công nền bản đồ" : "Basemap attribution";
 
+	// Every basemap also carries our boundaries, roads and points from
+	// OpenStreetMap, so each credit names it even over satellite tiles.
 	let segments: HueAttributionSegment[];
 	switch (effectiveProvider) {
 		case "osm":
@@ -101,6 +103,10 @@ export function hueCompactBasemapAttribution({
 					label: "Tiles © Esri · Maxar, Earthstar Geographics",
 					href: esriWorldImageryAttributionUrl,
 				},
+				{
+					label: "© OpenStreetMap contributors",
+					href: osmCopyrightUrl,
+				},
 			];
 			break;
 		case "wemap":
@@ -113,7 +119,13 @@ export function hueCompactBasemapAttribution({
 			];
 			break;
 		case "vietmap":
-			segments = [{ label: "© VIETMAP", href: vietmapAttributionUrl }];
+			segments = [
+				{ label: "© VIETMAP", href: vietmapAttributionUrl },
+				{
+					label: "© OpenStreetMap contributors",
+					href: osmCopyrightUrl,
+				},
+			];
 			break;
 		case "openfreemap":
 			segments = [

@@ -190,6 +190,9 @@ export const HUE_UNIVERSITY_ENROLLMENT_CITATIONS: readonly HueEnrollmentCitation
 		},
 	];
 
+const estimated2025 = { vi: "2025, ước tính", en: "2025, estimated" };
+const preliminary2025 = { vi: "2025, sơ bộ", en: "2025, preliminary" };
+
 /**
  * NSO 2025 city-level macro purchasing power snapshot from `data/sprint3/*.json`
  * (province code `"46"` — Huế City).
@@ -197,27 +200,22 @@ export const HUE_UNIVERSITY_ENROLLMENT_CITATIONS: readonly HueEnrollmentCitation
 export const HUE_MACRO_NSO_2025 = {
 	provinceCode: "46",
 	grdpPerCapitaMillionVnd: 75.27,
-	grdpPerCapitaPeriod: "2025 (estimated)",
+	grdpPerCapitaPeriod: estimated2025,
 	grdpGrowthPct: 8.5,
-	grdpGrowthPeriod: "2025 (estimated)",
+	grdpGrowthPeriod: estimated2025,
 	retailSalesBillionVnd: 60382.49,
-	retailSalesPeriod: "2025 (preliminary)",
+	retailSalesPeriod: preliminary2025,
 	retailSales2024BillionVnd: 55364.81,
 	laborForceThousands: 628.52,
-	laborForcePeriod: "2025 (preliminary)",
+	laborForcePeriod: preliminary2025,
 	trainedLaborPct: 35.6,
-	trainedLaborPeriod: "2025 (preliminary)",
+	trainedLaborPeriod: preliminary2025,
 	newEnterprises: 1042,
-	newEnterprisesPeriod: "2025",
-	sourceFiles: [
-		"data/sprint3/grdp.json",
-		"data/sprint3/growth.json",
-		"data/sprint3/retail.json",
-		"data/sprint3/retail-2024.json",
-		"data/sprint3/workforce.json",
-		"data/sprint3/talent.json",
-		"data/sprint3/business.json",
-	],
+	newEnterprisesPeriod: { vi: "2025", en: "2025" },
+	source: {
+		vi: "Nguồn: Cục Thống kê, Bộ Tài chính, phụ lục Niên giám thống kê 2025, mã tỉnh 46.",
+		en: "Source: National Statistics Office, Ministry of Finance, Statistical Yearbook 2025 appendix, province code 46.",
+	},
 } as const;
 
 /**
@@ -226,7 +224,6 @@ export const HUE_MACRO_NSO_2025 = {
 export const HUE_TOURISM_SEASONALITY = {
 	visitors2024Millions: 3.9,
 	visitors2025Millions: 6.3,
-	visitors2025Qualifier: ">6.3M",
 	peakWindow: {
 		vi: "Tháng 4–6 (cao điểm Festival Huế)",
 		en: "Apr–Jun (Hue Festival peak)",
@@ -236,7 +233,7 @@ export const HUE_TOURISM_SEASONALITY = {
 		en: "Oct–Nov (rain and flood dip)",
 	},
 	floodEvent2025: {
-		window: "Oct–Nov 2025",
+		window: { vi: "Tháng 10–11/2025", en: "Oct–Nov 2025" },
 		floodedWards: 32,
 		totalWards: 40,
 		durationDays: "4–7",

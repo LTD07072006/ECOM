@@ -33,6 +33,10 @@ describe("P0.3 · compact on-map basemap attribution helper & component", () => 
 				label: "Tiles © Esri · Maxar, Earthstar Geographics",
 				href: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer",
 			},
+			{
+				label: "© OpenStreetMap contributors",
+				href: "https://www.openstreetmap.org/copyright",
+			},
 		]);
 
 		const wemap = hueCompactBasemapAttribution({
@@ -53,6 +57,10 @@ describe("P0.3 · compact on-map basemap attribution helper & component", () => 
 		});
 		expect(vietmap?.segments).toEqual([
 			{ label: "© VIETMAP", href: "https://maps.vietmap.vn/" },
+			{
+				label: "© OpenStreetMap contributors",
+				href: "https://www.openstreetmap.org/copyright",
+			},
 		]);
 
 		const openfreemap = hueCompactBasemapAttribution({
