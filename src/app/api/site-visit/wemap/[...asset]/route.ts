@@ -9,6 +9,8 @@ import { wemapMapToken } from "../../../../../features/site-visit/wemap-config";
 
 const publicPath = "/api/site-visit/wemap";
 const WEMAP_UPSTREAM_ORIGIN = "https://apis.wemap.asia";
+const WEMAP_SPRITE_FALLBACK_ORIGIN =
+	"https://openmaptiles.github.io/osm-bright-gl-style/";
 const datasets = new Set(["vietnam", "natural-earth"]);
 const UPSTREAM_TIMEOUT_MS = 12_000;
 
@@ -78,7 +80,7 @@ async function fetchUpstreamAsset(
 	url: URL,
 	signal: AbortSignal,
 ): Promise<CachedWemapAsset | null> {
-	const upstream = await fetch(url, {
+	let upstream = await fetch(url, {
 		cache: "no-store",
 		redirect: "error",
 		signal,
@@ -91,6 +93,13 @@ async function fetchUpstreamAsset(
 			cacheControl: policy.cacheControl,
 			expiresAt: Date.now() + policy.ttlMs,
 		};
+	}
+	if (!upstream.ok && /^sprite(@2x)?\.(json|png)$/.test(path)) {
+		upstream = await fetch(new URL(path, WEMAP_SPRITE_FALLBACK_ORIGIN), {
+			cache: "no-store",
+			redirect: "follow",
+			signal,
+		});
 	}
 	if (!upstream.ok) return null;
 

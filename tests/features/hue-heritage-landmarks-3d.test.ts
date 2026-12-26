@@ -313,7 +313,7 @@ describe("HeritageMap local-only integration", () => {
 		expect(legacySource).toContain("heritage-landmark-layer");
 		expect(legacySource).toContain("HERITAGE_LANDMARK_LAYER_ID");
 		expect(legacySource).toMatch(
-			/if \(source === "codoco"\)[\s\S]{0,500}syncHeritageLandmarkLayer\(live, modeRef\.current, landmarkLayerRef\)/,
+			/if \(source !== "wemap"\)[\s\S]{0,500}syncHeritageLandmarkLayer\(live, modeRef\.current, landmarkLayerRef\)/,
 		);
 		expect(legacySource).toMatch(
 			/function syncHeritageLandmarkLayer[\s\S]{0,2500}if \(mode !== "3d"\)[\s\S]{0,300}remove\(\)/,

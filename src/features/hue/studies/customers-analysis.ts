@@ -303,8 +303,8 @@ export function customerReadout(input: {
 		const counts = count(locale, first.counts.industry);
 		hypotheses.push(
 			locale === "vi"
-				? `Trong ${radius} quanh tâm A có ${counts} điểm ${label}; ${count(locale, first.named)} trong số ${count(locale, first.total)} điểm đang đếm có tên trong tệp. Đây là điểm ghi nhận, không phải tổng cơ sở đang mở.`
-				: `Within ${radius} of centre A there are ${counts} ${label} points; ${count(locale, first.named)} of the ${count(locale, first.total)} points counted carry a name. These are recorded points, not the number of businesses open today.`,
+				? `Trong ${radius} quanh tâm A có ${counts} điểm ${label}; ${count(locale, first.named)} trong số ${count(locale, first.total)} điểm đang đếm có tên trong tệp.`
+				: `Within ${radius} of centre A there are ${counts} ${label} points; ${count(locale, first.named)} of the ${count(locale, first.total)} points counted carry a name.`,
 		);
 	}
 
@@ -314,8 +314,8 @@ export function customerReadout(input: {
 		const gap = Math.abs(a - b);
 		hypotheses.push(
 			locale === "vi"
-				? `Cùng ${radius}, tâm A có ${count(locale, a)} và tâm B có ${count(locale, b)} điểm cùng ngành, lệch ${count(locale, gap)} điểm. Hai vòng không cộng dồn vì có thể chồng nhau.`
-				: `At the same ${radius}, centre A has ${count(locale, a)} and centre B has ${count(locale, b)} same-industry points, a gap of ${count(locale, gap)}. The circles never add up, because they can overlap.`,
+				? `Cùng ${radius}, tâm A có ${count(locale, a)} và tâm B có ${count(locale, b)} điểm cùng ngành, lệch ${count(locale, gap)} điểm.`
+				: `At the same ${radius}, centre A has ${count(locale, a)} and centre B has ${count(locale, b)} same-industry points, a gap of ${count(locale, gap)}.`,
 		);
 	}
 

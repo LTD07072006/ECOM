@@ -112,13 +112,13 @@ const copy = {
 		corridorHeading: "Thứ tự điểm dừng & khảo sát",
 
 		corridorLede:
-			"Hình học cầu lấy từ các đoạn đường cùng tên trong lớp đường, gồm cả đường dẫn lên cầu. Khoảng cách dưới đây là đường thẳng giữa hai đỉnh xa nhau nhất, không phải chiều dài công bố của công trình.",
+			"Hình học cầu lấy từ các đoạn đường cùng tên trong lớp đường, gồm cả đường dẫn lên cầu.",
 		roadsGate: "Chưa tải lớp đường nên chưa đọc được cầu, phố và kiệt.",
 		roadsGateAction: "Tải lớp đường",
 		poisGate: "Chưa tải lớp điểm nên chưa đếm được điểm quanh đầu cầu.",
 		noCorridors: "Lớp đường không có hình học cho cầu nào trong danh sách.",
 		missingBridges: (names: string) =>
-			`Thiếu hình học: ${names}. Các cầu này chưa có đoạn đường tương ứng trong lớp đường OSM (ví dụ Cầu Bạch Hổ / cầu đường sắt); không đo và không suy chiều dài.`,
+			`Thiếu hình học: ${names}. Các cầu này chưa có đoạn đường tương ứng trong lớp đường OSM (ví dụ Cầu Bạch Hổ / cầu đường sắt).`,
 		span: "Khoảng cách thẳng",
 		spanCounts: (segments: string, vertices: string) =>
 			`đoạn: ${segments} · đỉnh: ${vertices}`,
@@ -313,8 +313,8 @@ const copy = {
 		],
 		poiDenominator: (total: string, named: string) =>
 			`Lớp điểm phân tích: ${total} điểm, ${named} điểm có tên.`,
-		companyDenominator: (sample: string, review: string) =>
-			`Công ty: ${sample} bản ghi mẫu; ${review} dòng chỉ để rà soát không hiển thị.`,
+		companyDenominator: (sample: string, _review: string) =>
+			`Công ty: ${sample} bản ghi mẫu.`,
 		companyLoading: "Chưa tải lớp công ty.",
 	},
 	en: {
@@ -322,7 +322,7 @@ const copy = {
 		mapLabel: "Map of the bridge corridor and fieldwork stops",
 		corridorHeading: "Choose a bridge and its two ends",
 		corridorLede:
-			"Bridge geometry comes from the same-named road segments in the loaded roads layer, approaches included. The figure below is the straight span between the two farthest vertices, not the structure's official length.",
+			"Bridge geometry comes from the same-named road segments in the loaded roads layer, approaches included.",
 		roadsGate:
 			"The roads layer is not loaded, so bridges, streets and alleys cannot be read.",
 		roadsGateAction: "Load the roads layer",
@@ -1863,7 +1863,6 @@ export function Fieldwork({
 
 					<div className="fieldwork-pin-card">
 						<h3>{t.pinHeading}</h3>
-						<p className="fieldwork-hint">{t.pinHint}</p>
 						<div className="fieldwork-pin-coords">
 							<span>
 								<strong>WGS84 · DD:</strong>{" "}
@@ -2137,9 +2136,6 @@ export function Fieldwork({
 									formatNumber(locale, corridor.vertices),
 								)}
 							</p>
-							<p className="fieldwork-hint">
-								{t.endRadius(formatDistance(fieldworkScanKm, locale))}
-							</p>
 							<div className="fieldwork-ends">
 								{([corridor.north, corridor.south] as const).map(
 									(end, index) => (
@@ -2201,8 +2197,6 @@ export function Fieldwork({
 									),
 								)}
 							</div>
-							<p className="fieldwork-hint">{t.alleyNote}</p>
-							<p className="fieldwork-hint">{t.poiNote}</p>
 						</>
 					)}
 
@@ -2335,9 +2329,7 @@ export function Fieldwork({
 								</li>
 							))}
 						</ol>
-					) : (
-						<p className="fieldwork-hint">{t.planEmpty}</p>
-					)}
+					) : null}
 					{plan.missing.length > 0 && (
 						<p className="fieldwork-hint">
 							{t.planMissing(formatNumber(locale, plan.missing.length))}
@@ -2377,14 +2369,11 @@ export function Fieldwork({
 							/>
 						))}
 					</ul>
-				) : (
-					<p className="fieldwork-hint">{t.planEmpty}</p>
-				)}
+				) : null}
 			</section>
 
 			<section className="study-section" aria-labelledby={`${headingId}-route`}>
 				<h2 id={`${headingId}-route`}>{t.routeHeading}</h2>
-				<p className="fieldwork-note">{t.routeLede}</p>
 				<fieldset className="fieldwork-origin">
 					<legend>{t.origin}</legend>
 					{origins.map((option) => (
@@ -2530,7 +2519,6 @@ export function Fieldwork({
 				aria-labelledby={`${headingId}-summary`}
 			>
 				<h2 id={`${headingId}-summary`}>{t.summaryHeading}</h2>
-				<p className="fieldwork-note">{t.summaryLede}</p>
 				{summary ? (
 					<>
 						<pre className="fieldwork-summary">{summary}</pre>
@@ -2586,12 +2574,6 @@ export function Fieldwork({
 					</li>
 				</ul>
 
-				<h3>{t.privacyHeading}</h3>
-				<ul className="fieldwork-limits">
-					{t.privacyPoints.map((point) => (
-						<li key={point}>{point}</li>
-					))}
-				</ul>
 				<p className="fieldwork-hint">
 					{t.poiDenominator(
 						formatNumber(locale, roleCounts.poiTotal),

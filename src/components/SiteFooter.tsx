@@ -105,8 +105,8 @@ export function SiteFooter() {
 				<div className="site-footer-note">
 					<p>
 						{vi
-							? "Toàn bộ giấy phép bản đồ nền, địa giới hành chính, bộ dữ liệu và hình ảnh được tổng hợp tại trang Nguồn dữ liệu & giấy phép. Dữ liệu chỉ phục vụ tham khảo và sàng lọc ban đầu; không thay thế khảo sát thực địa hoặc tư vấn pháp lý."
-							: "All basemap, boundary, dataset and media licences are consolidated on the Data credits & licences page. Figures support initial screening only and do not replace field verification or legal advice."}
+							? "Toàn bộ giấy phép bản đồ nền, địa giới hành chính, bộ dữ liệu và hình ảnh được tổng hợp tại trang Nguồn dữ liệu & giấy phép."
+							: "All basemap, boundary, dataset and media licences are consolidated on the Data credits & licences page."}
 					</p>
 				</div>
 			</div>

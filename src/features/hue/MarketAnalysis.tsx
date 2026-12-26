@@ -254,7 +254,6 @@ export function MarketAnalysis({
 							</button>
 						))}
 					</div>
-					<p className="hue-hint">{text.industryHint}</p>
 				</fieldset>
 
 				<fieldset className="hue-market-group">
@@ -318,7 +317,6 @@ export function MarketAnalysis({
 							<span>{text.legendLow}</span>
 							<span>{text.legendHigh}</span>
 						</div>
-						<p className="hue-hint">{text.legendNote}</p>
 						<p className="hue-hint" role="status">
 							{!data.pois
 								? missing
@@ -328,7 +326,7 @@ export function MarketAnalysis({
 											? locale === "vi"
 												? "Chưa vẽ được lớp nhiệt"
 												: "Heat layer unavailable"
-											: fill(text.mapCount, { count: number(drawn) })
+											: ""
 										: text.coverage
 									: text.poisOff}
 						</p>

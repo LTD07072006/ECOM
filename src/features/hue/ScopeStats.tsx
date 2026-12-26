@@ -54,17 +54,17 @@ const copy: Record<Locale, Copy> = {
 		reset: "Về toàn thành phố",
 		inView: "Trong khung nhìn",
 		viewWaiting: "Trong khung nhìn: chưa có bản đồ để đọc phạm vi.",
-		note: "Dân số và diện tích theo hồ sơ sắp xếp 2025; đường và POI theo ảnh chụp OSM 03/12/2026; mẫu gồm 10 điểm công ty OSM và 762 cơ sở Overture Places 18/11/2026 (trong đó 38 DN đã xác minh MST qua VietQR/GDT; không tính 179 điểm chờ duyệt: 9 OSM và 170 Overture). Mỗi điểm không xác minh là vị trí nguồn ghi nhận, không mặc định là pháp nhân hay quy mô. Dân số và diện tích chỉ có theo đơn vị hành chính: khung nhìn đếm đối tượng, không quy đổi dân số. Đoạn đường tính một lần, kể cả khi đi qua hai đơn vị.",
+		note: "Dân số và diện tích theo hồ sơ sắp xếp đơn vị hành chính; đường và POI theo ảnh chụp OSM 03/12/2026; mẫu gồm 10 điểm công ty OSM và 762 cơ sở Overture Places 18/11/2026 (trong đó 38 DN đã xác minh MST qua VietQR/GDT; không tính 179 điểm chờ duyệt: 9 OSM và 170 Overture). Mỗi điểm không xác minh là vị trí nguồn ghi nhận, không mặc định là pháp nhân hay quy mô. Dân số và diện tích chỉ có theo đơn vị hành chính: khung nhìn đếm đối tượng, không quy đổi dân số. Đoạn đường tính một lần, kể cả khi đi qua hai đơn vị.",
 		missing: "{count} đơn vị thiếu số liệu",
 		excluded: "Không tính {count} điểm đang rà soát",
 		labels: {
-			population: "Dân số (tổng hồ sơ theo kỳ dữ liệu)",
+			population: "Dân số",
 			units: "Đơn vị hành chính",
 			area: "Diện tích hồ sơ",
 			density: "Mật độ dân số",
 			roads: "Đoạn đường",
 			pois: "POI (có tên / tổng)",
-			companies: "Cơ sở kinh doanh mẫu (chưa xác minh)",
+			companies: "Cơ sở kinh doanh",
 		},
 		units: {
 			population: "người",
@@ -104,11 +104,11 @@ const copy: Record<Locale, Copy> = {
 		reset: "Back to the whole city",
 		inView: "In view",
 		viewWaiting: "In view: no map yet to read the camera from.",
-		note: "Population and area follow the 2025 reorganisation profile; roads and POI follow the OSM snapshot of 03/12/2026; the sample includes 10 OSM company points and 762 Overture establishments of 18/11/2026 (including 38 VietQR/GDT-verified active businesses; excluding 179 sites under review: 9 OSM and 170 Overture). Each unverified point is a recorded source position, not a registered business or scale indicator. Population and area exist only per administrative unit: the viewport counts features and never scales population. A road segment is counted once, even when it crosses two units.",
+		note: "Population and area follow the administrative reorganisation profile; roads and POI follow the OSM snapshot of 03/12/2026; the sample includes 10 OSM company points and 762 Overture establishments of 18/11/2026 (including 38 VietQR/GDT-verified active businesses; excluding 179 sites under review: 9 OSM and 170 Overture). Each unverified point is a recorded source position, not a registered business or scale indicator. Population and area exist only per administrative unit: the viewport counts features and never scales population. A road segment is counted once, even when it crosses two units.",
 		missing: "{count} units lack the figure",
 		excluded: "{count} review points left out",
 		labels: {
-			population: "Population (record total by period)",
+			population: "Population",
 			units: "Administrative units",
 			area: "Profile area",
 			density: "Population density",
@@ -272,15 +272,6 @@ export function ScopeStats({
 		return { total, named };
 	}, [ward, narrowed, raw.pois, data.pois, scopeCode]);
 
-	const viewportLine = bounds
-		? `${text.inView}: ${viewport
-				.map((figure) => {
-					const shown = figureText(figure, text, number);
-					return `${text.short[figure.key]} ${shown.value}`;
-				})
-				.join(" · ")}`
-		: text.viewWaiting;
-
 	return (
 		<section
 			className="hue-scope-stats"
@@ -320,12 +311,6 @@ export function ScopeStats({
 								? `${number(poiDenominator.named, 0)} có tên / ${number(poiDenominator.total, 0)} tổng`
 								: `${number(poiDenominator.named, 0)} named / ${number(poiDenominator.total, 0)} total`,
 						);
-					if (figure.excluded > 0)
-						notes.push(
-							figure.key === "companies"
-								? fill(text.excluded, { count: number(figure.excluded, 0) })
-								: "",
-						);
 					return (
 						<div
 							key={figure.key}
@@ -354,16 +339,6 @@ export function ScopeStats({
 					);
 				})}
 			</dl>
-			<p className="hue-stats-viewport">{viewportLine}</p>
-			<details className="hue-stats-note">
-				<summary>
-					{locale === "vi" ? "Nguồn và cách đếm" : "Sources and counting rules"}
-				</summary>
-				{text.note}{" "}
-				{locale === "vi"
-					? "Số đoạn trong khung nhìn là ước tính theo hộp bao của đoạn."
-					: "Visible segment counts use approximate bounding-box intersections."}
-			</details>
 		</section>
 	);
 }

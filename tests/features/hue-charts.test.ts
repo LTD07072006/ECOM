@@ -403,7 +403,7 @@ describe("RiverCompareChart", () => {
 		expect(html).toContain("—");
 		expect(html).toContain("no data");
 		expect(barWidths(html, "south").every((value) => value === 0)).toBe(true);
-		expect(html).toContain("2025 administrative record");
+		expect(html).toContain("administrative record");
 	});
 });
 

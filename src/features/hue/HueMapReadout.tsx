@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import "../../app/styles/hue-coordinates.css";
 import type { Locale } from "../../lib/i18n/locale";
 import { formatDms, formatUtm, formatWgs84 } from "./coordinates";
@@ -32,21 +32,6 @@ export const hueReadoutFormats: readonly HueReadoutFormat[] = [
 	"utm",
 	"wgs84",
 ];
-
-/** `DD` prints `16.46419, 107.57525`; cycling visits DMS, UTM 48N, and WGS84. */
-const formatLabels: Record<HueReadoutFormat, string> = {
-	dd: "DD",
-	dms: "DMS",
-	utm: "UTM",
-	wgs84: "WGS84",
-};
-
-const toggleTarget: Record<HueReadoutFormat, HueReadoutFormat> = {
-	dd: "dms",
-	dms: "utm",
-	utm: "wgs84",
-	wgs84: "dd",
-};
 
 function isValidLatLon(lat: number, lon: number): boolean {
 	return (
@@ -200,16 +185,10 @@ export function HueMapReadout({
 	const text = workspaceCopy[locale].readout;
 	const [center, setCenter] = useState<HueMapPoint | null>(null);
 	const [cursor, setCursor] = useState<HueMapPoint | null>(null);
-	const [zoom, setZoom] = useState<number | null>(null);
-	const [format, setFormat] = useState<HueReadoutFormat>("dd");
-	const [copiedKind, setCopiedKind] = useState<"latlon" | "geojson" | null>(
-		null,
-	);
 
 	useEffect(() => {
 		setCursor(null);
 		setCenter(null);
-		setZoom(null);
 		if (!map) return;
 		const canvas = map.getCanvas();
 		let frame = 0;
@@ -222,8 +201,6 @@ export function HueMapReadout({
 					? previous
 					: next,
 			);
-			const level = map.getZoom();
-			setZoom((previous) => (previous === level ? previous : level));
 		};
 		const onMove = () => {
 			setCursor(null);
@@ -252,21 +229,12 @@ export function HueMapReadout({
 		};
 	}, [map]);
 
-	useEffect(() => {
-		if (!copiedKind) return;
-		const timer = setTimeout(() => setCopiedKind(null), 1600);
-		return () => clearTimeout(timer);
-	}, [copiedKind]);
-
 	const { source, point } = resolveReadoutSource({
 		selectedPoint,
 		cursor,
 		center,
 	});
-	const shown = hueReadoutText(point, format);
-	const standardCopy = point ? formatCopyLatLon(point.lat, point.lng) : "";
-	const geoJsonCopy = point ? formatCopyGeoJson(point.lat, point.lng) : "";
-	const zoomText = hueZoomLabel(zoom);
+	const shown = hueReadoutText(point, "dd");
 	const label = fill(text.axis, {
 		lat: point ? point.lat.toFixed(places) : "—",
 		lon: point ? point.lng.toFixed(places) : "—",
@@ -277,28 +245,9 @@ export function HueMapReadout({
 			: source === "cursor"
 				? text.cursor
 				: text.center;
-	const target = toggleTarget[format];
-
-	const copyLatLon = useCallback(() => {
-		const clipboard = navigator.clipboard;
-		if (!standardCopy || !clipboard) return;
-		void clipboard.writeText(standardCopy).then(
-			() => setCopiedKind("latlon"),
-			() => undefined,
-		);
-	}, [standardCopy]);
-
-	const copyGeoJson = useCallback(() => {
-		const clipboard = navigator.clipboard;
-		if (!geoJsonCopy || !clipboard) return;
-		void clipboard.writeText(geoJsonCopy).then(
-			() => setCopiedKind("geojson"),
-			() => undefined,
-		);
-	}, [geoJsonCopy]);
 
 	return (
-		<div className="hue-readout" data-source={source} data-format={format}>
+		<div className="hue-readout" data-source={source} data-format="dd">
 			<span
 				className="hue-readout-source"
 				title={source === "selected" ? selectedPoint?.label : undefined}
@@ -324,55 +273,6 @@ export function HueMapReadout({
 			>
 				{shown ?? "—"}
 			</output>
-			{zoomText ? (
-				<span
-					className="hue-readout-zoom"
-					title={fill(text.zoom, { zoom: zoomText.slice(1) })}
-				>
-					{zoomText}
-				</span>
-			) : null}
-			<button
-				type="button"
-				className="hue-readout-mode"
-				data-format={format}
-				aria-pressed={format !== "dd"}
-				aria-label={fill(text.format, { mode: formatLabels[target] })}
-				title={fill(text.format, { mode: formatLabels[target] })}
-				onClick={() => setFormat(target)}
-			>
-				{formatLabels[target]}
-			</button>
-			<button
-				type="button"
-				className="hue-readout-copy"
-				disabled={!standardCopy}
-				aria-label={standardCopy ? `${text.copy}: ${standardCopy}` : text.copy}
-				onClick={copyLatLon}
-			>
-				{text.copy}
-			</button>
-			<button
-				type="button"
-				className="hue-readout-copy hue-readout-copy-geojson"
-				disabled={!geoJsonCopy}
-				aria-label={
-					geoJsonCopy
-						? `${text.copyGeoJsonLabel}: ${geoJsonCopy}`
-						: text.copyGeoJsonLabel
-				}
-				title={text.copyGeoJsonLabel}
-				onClick={copyGeoJson}
-			>
-				{text.copyGeoJson}
-			</button>
-			<span className="hue-search-sr" role="status">
-				{copiedKind === "geojson"
-					? text.copiedGeoJson
-					: copiedKind === "latlon"
-						? text.copied
-						: ""}
-			</span>
 		</div>
 	);
 }

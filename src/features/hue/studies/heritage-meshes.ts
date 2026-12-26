@@ -1659,6 +1659,113 @@ function buildTruongTien(detailed: boolean): Float32Array {
 	return b.finish();
 }
 
+/* ------------------------------------------------------------ Quốc Học Huế */
+
+function buildQuocHocHue(detailed: boolean): Float32Array {
+	const b = new MeshBuilder(citadelFrame(0, 0), detailed);
+	const crimson: RGB = [0.64, 0.16, 0.14];
+	const crimsonLight: RGB = [0.74, 0.21, 0.18];
+	const tileRed: RGB = [0.58, 0.22, 0.15];
+	const leafDark: RGB = [0.16, 0.38, 0.18];
+	const leafBright: RGB = [0.24, 0.5, 0.22];
+	const blossom: RGB = [0.88, 0.22, 0.16];
+	const trunk: RGB = [0.34, 0.24, 0.16];
+	const cream: RGB = [0.9, 0.86, 0.76];
+	const windowDark: RGB = [0.14, 0.16, 0.18];
+
+	// Grounded courtyard terrace (64 x 46 m).
+	b.box(0, 0, 0, 31.5, 22.5, 0.28, PALETTE.stoneLight);
+	b.box(0, -1, 0.28, 29.8, 20.8, 0.08, PALETTE.plaster);
+	// Low crimson perimeter wall along front (south-east facing Lê Lợi).
+	b.box(-19.5, -20.5, 0.28, 10.5, 0.55, 1.9, crimson);
+	b.box(19.5, -20.5, 0.28, 10.5, 0.55, 1.9, crimson);
+	b.box(-19.5, -20.5, 2.18, 10.7, 0.68, 0.26, cream);
+	b.box(19.5, -20.5, 2.18, 10.7, 0.68, 0.26, cream);
+
+	// Iconic crimson triple-arched main gate with two-tier roof.
+	b.box(0, -20.5, 0.28, 9.2, 1.45, 5.1, crimson);
+	b.box(0, -20.5, 5.38, 9.55, 1.75, 0.36, cream);
+	b.box(0, -20.5, 5.74, 6.2, 1.3, 2.55, crimsonLight);
+	b.box(0, -20.5, 8.29, 6.5, 1.5, 0.3, cream);
+	archedPortal(b, -21.97, 0, 0.28, 4.2, 2.8, 1.65, { frame: cream });
+	archedPortal(b, -21.97, -6.1, 0.28, 2.4, 2.0, 1.0, { frame: cream });
+	archedPortal(b, -21.97, 6.1, 0.28, 2.4, 2.0, 1.0, { frame: cream });
+	curvedRoof(b, 0, -20.5, 10.8, 3.0, 5.2, 5.52, 7.1, tileRed, cream, 0.35);
+	curvedRoof(b, 0, -20.5, 7.6, 2.5, 3.4, 8.42, 10.2, tileRed, cream, 0.45);
+	b.octa(0, -20.5, 10.65, 0.42, 0.55, PALETTE.gold);
+
+	// Main two-storey French-Indochinese school building (42 x 11 m).
+	b.box(0, 7.5, 0.28, 21.0, 5.6, 0.65, PALETTE.stone);
+	b.box(0, 7.5, 0.93, 20.6, 5.3, 4.0, crimson);
+	b.box(0, 7.5, 4.93, 21.05, 5.7, 0.35, cream);
+	b.box(0, 7.5, 5.28, 20.6, 5.3, 3.9, crimsonLight);
+	b.box(0, 7.5, 9.18, 21.15, 5.8, 0.38, cream);
+	curvedRoof(b, 0, 7.5, 22.8, 7.1, 13.5, 9.48, 13.3, tileRed, cream, 0.25);
+	// Symmetrical side wings framing the courtyard.
+	for (const side of [-1, 1] as const) {
+		const wx = side * 19.5;
+		b.box(wx, -1.0, 0.28, 4.6, 7.4, 0.55, PALETTE.stone);
+		b.box(wx, -1.0, 0.83, 4.3, 7.1, 3.7, crimson);
+		b.box(wx, -1.0, 4.53, 4.65, 7.45, 0.3, cream);
+		b.box(wx, -1.0, 4.83, 4.3, 7.1, 3.4, crimsonLight);
+		b.box(wx, -1.0, 8.23, 4.7, 7.55, 0.32, cream);
+		curvedRoof(b, wx, -1.0, 5.6, 8.4, 1.8, 8.48, 11.4, tileRed, cream, 0.22);
+	}
+
+	// Courtyard flagpole.
+	b.cylinder(0, -6.5, 0.28, 0.72, 0.58, 0.55, 8, PALETTE.stoneLight, {
+		capTop: true,
+	});
+	b.cylinder(0, -6.5, 0.83, 0.11, 0.06, 11.8, 8, cream, { capTop: true });
+	b.box(1.18, -6.5, 10.6, 1.12, 0.04, 1.5, PALETTE.red);
+
+	// Facade bays, pilasters, arches & windows (high detail LOD adds rich rhythm).
+	const bayCount = detailed ? 9 : 3;
+	const baySpan = 36;
+	for (let i = 0; i < bayCount; i += 1) {
+		const u = -baySpan / 2 + (baySpan * i) / (bayCount - 1);
+		// Ground & upper dark window recesses on front facade.
+		b.box(u, 2.08, 1.5, 0.92, 0.16, 2.35, windowDark);
+		b.box(u, 2.08, 5.9, 0.92, 0.16, 2.25, windowDark);
+		if (detailed) {
+			// Cream trim sills, colonnade pilasters, and rear facade windows.
+			b.box(u, 1.98, 1.38, 1.1, 0.18, 0.18, cream);
+			b.box(u, 1.98, 5.78, 1.1, 0.18, 0.18, cream);
+			b.box(u, 1.98, 8.2, 1.1, 0.18, 0.18, cream);
+			b.box(u + 1.95, 2.04, 0.93, 0.24, 0.28, 8.25, cream);
+			b.box(u, 12.92, 1.6, 0.92, 0.16, 2.25, windowDark);
+			b.box(u, 12.92, 6.0, 0.92, 0.16, 2.15, windowDark);
+		}
+	}
+
+	// Courtyard shade trees (royal poinciana style).
+	const treePositions: readonly (readonly [number, number])[] = detailed
+		? [
+				[-10.5, -10.5],
+				[10.5, -10.5],
+				[-10.5, -2.5],
+				[10.5, -2.5],
+				[-24.5, -13.5],
+				[24.5, -13.5],
+			]
+		: [
+				[-10.5, -10.5],
+				[10.5, -10.5],
+			];
+	for (const [tx, ty] of treePositions) {
+		const segs = detailed ? 8 : 5;
+		b.cylinder(tx, ty, 0.28, 0.34, 0.22, 2.8, segs, trunk, { capTop: true });
+		b.cylinder(tx, ty, 2.8, 2.8, 1.9, 1.8, segs, leafDark, { capTop: true });
+		b.cylinder(tx, ty, 4.2, 2.0, 0.55, 1.5, segs, leafBright, { capTop: true });
+		if (detailed) {
+			b.octa(tx + 0.9, ty - 0.5, 4.9, 0.55, 0.45, blossom);
+			b.octa(tx - 0.8, ty + 0.6, 5.1, 0.48, 0.4, blossom);
+		}
+	}
+
+	return b.finish();
+}
+
 /* ------------------------------------------------------------------ exports */
 
 /**
@@ -1673,6 +1780,8 @@ export function landmarkMesh(id: string, detailed: boolean): Float32Array {
 			return buildKyDai(detailed);
 		case "truong-tien":
 			return buildTruongTien(detailed);
+		case "quoc-hoc-hue":
+			return buildQuocHocHue(detailed);
 		default:
 			return new Float32Array(0);
 	}

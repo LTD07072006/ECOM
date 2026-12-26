@@ -279,8 +279,12 @@ describe("population provenance", () => {
 		expect(populationProvenance.yearbook.people).toBe(1190336);
 		expect(populationProvenance.arrangement.people).toBe(1432986);
 		expect(populationProvenance.convertible).toBe(false);
-		expect(populationProvenance.yearbook.source).toContain("2025");
-		expect(populationProvenance.arrangement.source).toContain("2025");
+		expect(populationProvenance.yearbook.source).toContain(
+			"Niên giám thống kê",
+		);
+		expect(populationProvenance.arrangement.source).toContain(
+			"Hồ sơ sắp xếp đơn vị hành chính",
+		);
 	});
 });
 
@@ -372,12 +376,12 @@ describe("the dashboard on the general workspace", () => {
 		expect(vi).toContain("Tập con pháp lý đã xác minh");
 		expect(vi).toContain(legalImportWorkflow);
 		expect(vi).toContain("Mã số thuế chỉ xuất hiện khi văn bản cho phép");
-		expect(vi).toContain("Niên giám thống kê 2025");
+		expect(vi).toContain("Niên giám thống kê (Cổng TTĐT TP. Huế)");
 		expect(vi).toContain("Không quy đổi giữa hai nguồn");
 		const en = renderDashboard("en", data);
 		expect(en).toContain(legalImportWorkflow);
 		expect(en).toContain("No conversion between the two sources");
-		expect(en).toContain("2025 statistical yearbook");
+		expect(en).toContain("Statistical yearbook (Huế city portal)");
 	});
 
 	test("every ward the layer publishes is listed, covered or not", () => {

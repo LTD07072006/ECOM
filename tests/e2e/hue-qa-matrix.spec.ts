@@ -743,7 +743,7 @@ test("QA-04 · the radius press redraws the table and the radar, and sights deco
 			.click();
 		await expect(page.locator("#hue-fieldwork")).toBeVisible();
 		const photos = page.locator(".hue-sight img");
-		await expect(photos).toHaveCount(20, { timeout: 60_000 });
+		await expect(photos).toHaveCount(21, { timeout: 60_000 });
 		const loaded = await photos.evaluateAll((images) =>
 			images.slice(0, 8).map((element) => {
 				const image = element as HTMLImageElement;

@@ -89,6 +89,7 @@ export type SightSealGlyphKey =
 	| "station"
 	| "hill"
 	| "lagoon"
+	| "school"
 	| "fallback";
 
 export const sightSealGlyphs: Record<
@@ -911,6 +912,69 @@ export const sightSealGlyphs: Record<
 		},
 		{ kind: "circle", cx: 12, cy: 12, r: 2 },
 	],
+	// Quốc Học Huế: two-tier historic school gate over a crimson arched wall.
+	school: [
+		{
+			kind: "stroke",
+			points: [
+				[4.2, 10.4],
+				[7.2, 7.6],
+				[12, 6.2],
+				[16.8, 7.6],
+				[19.8, 10.4],
+			],
+		},
+		{
+			kind: "stroke",
+			points: [
+				[6.4, 7.1],
+				[9.2, 4.4],
+				[14.8, 4.4],
+				[17.6, 7.1],
+			],
+		},
+		{
+			kind: "fill",
+			color: "ink",
+			points: [
+				[3.6, 10.6],
+				[20.4, 10.6],
+				[20.4, 19.6],
+				[3.6, 19.6],
+			],
+		},
+		{
+			kind: "fill",
+			color: "cut",
+			points: [
+				[9.6, 19.6],
+				[9.6, 14.2],
+				[12, 12.2],
+				[14.4, 14.2],
+				[14.4, 19.6],
+			],
+		},
+		{
+			kind: "fill",
+			color: "cut",
+			points: [
+				[5.2, 19.6],
+				[5.2, 15.8],
+				[7.4, 15.8],
+				[7.4, 19.6],
+			],
+		},
+		{
+			kind: "fill",
+			color: "cut",
+			points: [
+				[16.6, 19.6],
+				[16.6, 15.8],
+				[18.8, 15.8],
+				[18.8, 19.6],
+			],
+		},
+	],
 };
 
 const exactSightGlyphs: Record<string, SightSealGlyphKey> = {
@@ -936,6 +1000,7 @@ const kindGlyphs: Record<SightKind, SightSealGlyphKey> = {
 	station: "station",
 	hill: "hill",
 	lagoon: "lagoon",
+	school: "school",
 };
 
 /** Resolve a sight id or published OSM anchor to its seal glyph. */

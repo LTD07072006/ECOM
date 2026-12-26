@@ -51,14 +51,11 @@ import {
 } from "./atlas-data";
 import "./atlas.css";
 import {
-	HUE_ENTERPRISE_DENOMINATORS,
 	HUE_MACRO_NSO_2025,
 	HUE_TOURISM_SEASONALITY,
 	HUE_UNIVERSITY_CLUSTERS,
 	HUE_UNIVERSITY_ENROLLMENT_CITATIONS,
-	MACRO_CONTEXT_DISCLAIMER,
 } from "../hue-ward-context";
-import { populationProvenance } from "../legal-subset";
 import { boundsCenter, placeDetail } from "./point-readout";
 import { StudyMap } from "./StudyMap";
 import { StudyPointReadout } from "./StudyPointReadout";
@@ -454,7 +451,6 @@ export function Atlas({
 			setPicked(null);
 		}
 	}, [picked, scope.wards]);
-	const yearbook = atlasNumber(populationProvenance.yearbook.people, 0, locale);
 	const [limitHit, setLimitHit] = useState(false);
 	const [shortlist, setShortlist] = useState<ShortlistEntry[]>([]);
 	const [restored, setRestored] = useState(false);
@@ -718,16 +714,12 @@ export function Atlas({
 		{
 			label: locale === "vi" ? "Đơn vị hành chính" : "Administrative units",
 			value: atlasNumber(rows.length, 0, locale),
-			detail:
-				locale === "vi" ? "Toàn TP · hồ sơ 2025" : "Citywide · 2025 profile",
+			detail: locale === "vi" ? "Toàn TP" : "Citywide",
 		},
 		{
-			label: locale === "vi" ? "Dân số hồ sơ 2025" : "2025 profile population",
+			label: locale === "vi" ? "Dân số" : "Population",
 			value: atlasNumber(publishedPopulation, 0, locale),
-			detail:
-				locale === "vi"
-					? "Không quy đổi sang dân số niên giám 2025: " + yearbook
-					: "Not interchangeable with the 2025 yearbook: " + yearbook,
+			detail: "",
 		},
 		{
 			label: locale === "vi" ? "Đường và kiệt, ngõ" : "Road and alley segments",
@@ -768,15 +760,12 @@ export function Atlas({
 					: "Layer unavailable",
 		},
 		{
-			label: locale === "vi" ? "Cơ sở mẫu có tọa độ" : "Geocoded sample sites",
+			label: locale === "vi" ? "Cơ sở kinh doanh" : "Businesses",
 			value:
 				sampleBusinesses === null
 					? "—"
 					: atlasNumber(sampleBusinesses, 0, locale),
-			detail:
-				locale === "vi"
-					? `${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.samplePointsTotal, 0, locale)} / ~${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesApprox, 0, locale)} DN (${HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesYear}) · ${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.verifiedBusinessCount, 0, locale)} xác minh VietQR · ${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.individualEstablishments2021, 0, locale)} cơ sở cá thể (TĐTKT 2021) · >${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.taxManagedHouseholdsMin, 0, locale)} HKD thuế · Lớp 191 chưa cấp phép`
-					: `${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.samplePointsTotal, 0, locale)} / ~${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesApprox, 0, locale)} enterprises (${HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesYear}) · ${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.verifiedBusinessCount, 0, locale)} VietQR-verified · ${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.individualEstablishments2021, 0, locale)} census individual sites · >${atlasNumber(HUE_ENTERPRISE_DENOMINATORS.taxManagedHouseholdsMin, 0, locale)} tax households · Layer 191 unlicensed`,
+			detail: "",
 		},
 	];
 	const shortlistRows = shortlist.map((entry) => ({
@@ -817,9 +806,9 @@ export function Atlas({
 										: "Retry"
 									: copy.loadRoads}
 							</button>
-						) : (
+						) : stat.detail ? (
 							<small>{stat.detail}</small>
-						)}
+						) : null}
 					</div>
 				))}
 			</section>
@@ -1280,12 +1269,9 @@ export function Atlas({
 
 			<section className="study-section" aria-labelledby="hue-atlas-banks">
 				<h2 id="hue-atlas-banks">{copy.bankHeading}</h2>
-				<p className="hue-hint">{copy.bankNote}</p>
 				<div className="study-table">
 					<table>
-						<caption>
-							{copy.bankHeading} · {active.period[locale]}
-						</caption>
+						<caption>{copy.bankHeading}</caption>
 						<thead>
 							<tr>
 								<th scope="col">{copy.columnValue}</th>
@@ -1452,7 +1438,6 @@ export function Atlas({
 						</tbody>
 					</table>
 				</div>
-				<p className="hue-hint">{copy.dataNote}</p>
 			</section>
 
 			<section className="study-section" aria-labelledby="hue-atlas-shortlist">
@@ -1567,13 +1552,10 @@ export function Atlas({
 
 			<section className="study-section" aria-labelledby="hue-atlas-groups">
 				<h2 id="hue-atlas-groups">{copy.groupHeading}</h2>
-				<p className="hue-hint">{copy.groupHint}</p>
 				{groupCoverage ? (
 					<div className="study-table">
 						<table>
-							<caption>
-								{copy.groupHeading} · {atlasMetric("poiDensity").period[locale]}
-							</caption>
+							<caption>{copy.groupHeading}</caption>
 							<thead>
 								<tr>
 									<th scope="col">{copy.groupColumn}</th>
@@ -1625,7 +1607,6 @@ export function Atlas({
 						? "Bối cảnh đại học, sức mua vĩ mô và mùa vụ du lịch"
 						: "University clusters, macro purchasing power & tourism seasonality"}
 				</h2>
-				<p className="hue-hint">{MACRO_CONTEXT_DISCLAIMER[locale]}</p>
 
 				<div className="hue-atlas-context-grid">
 					<section aria-labelledby="hue-atlas-context-university">
@@ -1666,9 +1647,7 @@ export function Atlas({
 						<div className="hue-atlas-scroll">
 							<table className="hue-atlas-table">
 								<caption>
-									{locale === "vi"
-										? "Quy mô sinh viên trích dẫn (2024–2025, không phân bổ theo phường)"
-										: "Cited enrollment context (2024–2025, not apportioned by ward)"}
+									{locale === "vi" ? "Quy mô sinh viên" : "Student enrollment"}
 								</caption>
 								<thead>
 									<tr>
@@ -1705,8 +1684,8 @@ export function Atlas({
 					<section aria-labelledby="hue-atlas-context-macro">
 						<h3 id="hue-atlas-context-macro">
 							{locale === "vi"
-								? "Sức mua vĩ mô cấp thành phố (NSO 2025)"
-								: "City macro purchasing power (NSO 2025)"}
+								? "Sức mua vĩ mô cấp thành phố"
+								: "City macro purchasing power"}
 						</h3>
 						<dl className="hue-atlas-facts">
 							<div>
@@ -1721,15 +1700,13 @@ export function Atlas({
 										2,
 										locale,
 									)}{" "}
-									{locale === "vi" ? "triệu đồng" : "million VND"} (
-									{HUE_MACRO_NSO_2025.grdpPerCapitaPeriod})
+									{locale === "vi" ? "triệu đồng" : "million VND"}
 								</dd>
 							</div>
 							<div>
 								<dt>{locale === "vi" ? "Tăng trưởng GRDP" : "GRDP growth"}</dt>
 								<dd>
-									{atlasNumber(HUE_MACRO_NSO_2025.grdpGrowthPct, 1, locale)}% (
-									{HUE_MACRO_NSO_2025.grdpGrowthPeriod})
+									{atlasNumber(HUE_MACRO_NSO_2025.grdpGrowthPct, 1, locale)}%
 								</dd>
 							</div>
 							<div>
@@ -1744,8 +1721,7 @@ export function Atlas({
 										2,
 										locale,
 									)}{" "}
-									{locale === "vi" ? "tỷ đồng" : "billion VND"} (
-									{HUE_MACRO_NSO_2025.retailSalesPeriod}) · 2024:{" "}
+									{locale === "vi" ? "tỷ đồng" : "billion VND"} · 2024:{" "}
 									{atlasNumber(
 										HUE_MACRO_NSO_2025.retailSales2024BillionVnd,
 										2,
@@ -1763,8 +1739,7 @@ export function Atlas({
 										2,
 										locale,
 									)}{" "}
-									{locale === "vi" ? "nghìn người" : "thousand"} (
-									{HUE_MACRO_NSO_2025.laborForcePeriod})
+									{locale === "vi" ? "nghìn người" : "thousand"}
 								</dd>
 							</div>
 							<div>
@@ -1775,7 +1750,6 @@ export function Atlas({
 								</dt>
 								<dd>
 									{atlasNumber(HUE_MACRO_NSO_2025.trainedLaborPct, 1, locale)}%
-									({HUE_MACRO_NSO_2025.trainedLaborPeriod})
 								</dd>
 							</div>
 							<div>
@@ -1785,23 +1759,10 @@ export function Atlas({
 										: "Newly registered enterprises"}
 								</dt>
 								<dd>
-									{atlasNumber(HUE_MACRO_NSO_2025.newEnterprises, 0, locale)} (
-									{HUE_MACRO_NSO_2025.newEnterprisesPeriod})
+									{atlasNumber(HUE_MACRO_NSO_2025.newEnterprises, 0, locale)}
 								</dd>
 							</div>
 						</dl>
-						<p className="hue-hint">
-							{locale === "vi"
-								? "Nguồn NSO (mã tỉnh "
-								: "NSO sources (province "}
-							<code>{HUE_MACRO_NSO_2025.provinceCode}</code>):{" "}
-							{HUE_MACRO_NSO_2025.sourceFiles.map((file, idx) => (
-								<span key={file}>
-									{idx > 0 ? ", " : ""}
-									<code>{file}</code>
-								</span>
-							))}
-						</p>
 					</section>
 
 					<section aria-labelledby="hue-atlas-context-tourism">
@@ -1874,9 +1835,6 @@ export function Atlas({
 									</a>
 								</span>
 							))}
-						</p>
-						<p className="hue-hint">
-							{HUE_ENTERPRISE_DENOMINATORS.boundaryAreaDriftCaveat.note[locale]}
 						</p>
 					</section>
 				</div>

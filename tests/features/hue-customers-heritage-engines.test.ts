@@ -508,7 +508,7 @@ describe("Wikimedia Commons metadata integrity and page wiring", () => {
 	);
 
 	test("every displayed heritage photo matches a shipped file and verified Wikimedia Commons credit", () => {
-		expect(sights).toHaveLength(20);
+		expect(sights).toHaveLength(21);
 		for (const item of sights) {
 			const credit = manifestByFile.get(item.photo.file);
 			expect(

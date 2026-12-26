@@ -23,7 +23,7 @@ const river = group(
 	"river",
 	"Sông Hương và phố Huế",
 	"Perfume River and Huế streets",
-	["truong-tien", "cho-dong-ba", "ga-hue", "cung-an-dinh"],
+	["truong-tien", "cho-dong-ba", "ga-hue", "cung-an-dinh", "quoc-hoc-hue"],
 );
 
 export const openingSights: readonly Sight[] = [

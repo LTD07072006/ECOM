@@ -14,12 +14,12 @@ export async function generateMetadata(): Promise<Metadata> {
 		return {
 			title: "Huế · Ward and commune map",
 			description:
-				"Explore 40 wards and communes in Huế, with 2025 population profiles, OpenStreetMap roads, services and sample company locations.",
+				"Explore 40 wards and communes in Huế, with administrative population profiles, OpenStreetMap roads, services and sample company locations.",
 		};
 	return {
 		title: "Huế · Bản đồ địa bàn phường, xã",
 		description:
-			"Bản đồ tra cứu 40 phường, xã của thành phố Huế: dân số theo hồ sơ sắp xếp 2025, đường và kiệt OpenStreetMap, điểm dịch vụ và mẫu điểm công ty.",
+			"Bản đồ tra cứu 40 phường, xã của thành phố Huế: dân số theo hồ sơ sắp xếp đơn vị hành chính, đường và kiệt OpenStreetMap, điểm dịch vụ và mẫu điểm công ty.",
 	};
 }
 

@@ -241,7 +241,7 @@ test("Huế compares three centres, sectors, gaps and a map pin offline", async 
 		"Highlands Coffee",
 	);
 	await expect(page.locator(".hue-site-disclosure")).toHaveText(
-		"Chỉ số sàng lọc; OSM 03/12/2026, Overture 18/11/2026; dân số theo hồ sơ sắp xếp 2025",
+		"Chỉ số sàng lọc; OSM 03/12/2026, Overture 18/11/2026; dân số theo hồ sơ sắp xếp đơn vị hành chính",
 	);
 	const weights = page.locator(".hue-site-controls details");
 	await weights.locator("summary").click();
@@ -296,7 +296,7 @@ test("Huế discovery works on a narrow English viewport; passport is local and 
 	const click = (name: string | RegExp) =>
 		page.getByRole("button", { name, exact: true }).click();
 	await click("Discover Huế");
-	await expect(page.locator(".hue-sight")).toHaveCount(20);
+	await expect(page.locator(".hue-sight")).toHaveCount(21);
 	for (const slug of ["ngo-mon", "ky-dai"]) {
 		const article = page.locator(`[data-sight="${slug}"]`);
 		await article.getByRole("button", { name: "Show on the map" }).click();

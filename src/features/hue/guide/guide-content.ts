@@ -1432,14 +1432,14 @@ export const guideSections: readonly GuideSection[] = [
 						],
 					},
 					{
-						title: ["Dân số hồ sơ 2025", "2025 profile population"],
+						title: ["Dân số hồ sơ hành chính", "Administrative profile population"],
 						meta: [
-							"Hồ sơ sắp xếp đơn vị hành chính 2025 · đơn vị người",
-							"2025 administrative reorganisation profiles · unit: people",
+							"Hồ sơ sắp xếp đơn vị hành chính · đơn vị người",
+							"Administrative reorganisation profiles · unit: people",
 						],
 						text: [
-							"Đây là tổng hồ sơ theo kỳ dữ liệu 2025, không phải số liệu tổng điều tra dân số hiện tại. Niên giám thành phố và hồ sơ sắp xếp là hai nguồn đo hai khái niệm khác nhau; báo cáo không cộng, không quy đổi và không chia tỉ lệ giữa chúng.",
-							"This is the record total for the 2025 period, not a current census figure. City yearbook figures and reorganisation profiles measure different concepts; the report never adds, converts or ratio-links them.",
+							"Đây là tổng hồ sơ theo đơn vị hành chính, không phải số liệu tổng điều tra dân số thời gian thực. Niên giám thành phố và hồ sơ sắp xếp là hai nguồn đo hai khái niệm khác nhau; báo cáo không cộng, không quy đổi và không chia tỉ lệ giữa chúng.",
+							"This is the record total across administrative units, not a live census figure. City yearbook figures and reorganisation profiles measure different concepts; the report never adds, converts or ratio-links them.",
 						],
 					},
 					{
@@ -1463,8 +1463,8 @@ export const guideSections: readonly GuideSection[] = [
 							"VIETMAP · WeMap · MapLibre GL · OpenLayers · OpenFreeMap",
 						],
 						text: [
-							"Bản đồ Huế và các trang nghiên cứu dùng nền nội bộ MapLibre GL (có thể có nền WeMap/VIETMAP/OpenFreeMap khi máy chủ cấu hình). Khách hàng có thể dùng OpenLayers/Leaflet; Bản sắc Huế dùng bản đồ Cố đô hoặc WeMap · 2D. Google Maps chỉ xuất hiện như lựa chọn bật rõ ràng trên Mặt bằng và tắt mặc định. Mọi bản đồ luôn hiển thị ghi công nguồn và giấy phép; đường dân dụng nội bộ lấy từ OSM snapshot 03/12/2026 theo ODbL. Xem đầy đủ tại /credits.",
-							"The Huế map and study pages use the local MapLibre GL basemap (with WeMap/VIETMAP/OpenFreeMap available when configured server-side). Customers may use OpenLayers/Leaflet; Huế heritage uses the Cố đô map or WeMap · 2D. Google Maps appears only as an explicit opt-in on Sites and is off by default. Every map keeps source and licence attribution visible; local context layers come from the OSM snapshot 03/12/2026 under ODbL. Full list at /credits.",
+							"Bản đồ Huế và các trang nghiên cứu dùng nền nội bộ MapLibre GL (có thể có nền WeMap/VIETMAP/OpenFreeMap khi máy chủ cấu hình). Khách hàng có thể dùng OpenLayers/Leaflet; Bản sắc Huế dùng bản đồ Cố đô hoặc WeMap · 2D. Để kiểm chứng tích hợp WeMap SDK (gói wemap-gl-js 0.0.4): mở Nguồn nền → WeMap trên /hue, /hue/compare hoặc /hue/fieldwork (yêu cầu máy chủ đặt biến WEMAP_MAP_TOKEN hoặc NEXT_PUBLIC_WEMAP_TOKEN); nếu thiếu khóa, bản đồ tự fallback về MapLibre GL nội bộ để không mất dữ liệu. Google Maps chỉ xuất hiện như lựa chọn bật rõ ràng trên Mặt bằng và tắt mặc định. Mọi bản đồ luôn hiển thị ghi công nguồn và giấy phép; đường dân dụng nội bộ lấy từ OSM snapshot 03/12/2026 theo ODbL. Xem đầy đủ tại /credits.",
+							"The Huế map and study pages use the local MapLibre GL basemap (with WeMap/VIETMAP/OpenFreeMap available when configured server-side). Customers may use OpenLayers/Leaflet; Huế heritage uses the Cố đô map or WeMap · 2D. To verify the WeMap SDK integration (wemap-gl-js 0.0.4): choose Basemap source → WeMap on /hue, /hue/compare or /hue/fieldwork (requires WEMAP_MAP_TOKEN or NEXT_PUBLIC_WEMAP_TOKEN on the server); when unset, the map falls back to the local MapLibre GL engine without losing data. Google Maps appears only as an explicit opt-in on Sites and is off by default. Every map keeps source and licence attribution visible; local context layers come from the OSM snapshot 03/12/2026 under ODbL. Full list at /credits.",
 						],
 					},
 				],

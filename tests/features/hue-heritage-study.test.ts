@@ -199,11 +199,11 @@ describe("heritage sight catalogue", () => {
 	});
 
 	test("all twenty catalogue ids are reachable, including the eight outside POIs", () => {
-		expect(sights).toHaveLength(20);
+		expect(sights).toHaveLength(21);
 		const menu = sightGroups.flatMap((group) => group.sights);
-		expect(menu).toHaveLength(20);
+		expect(menu).toHaveLength(21);
 		expect(new Set(menu)).toEqual(new Set(sights));
-		expect(new Set(sights.map((sight) => sight.id)).size).toBe(20);
+		expect(new Set(sights.map((sight) => sight.id)).size).toBe(21);
 		expect(sights.filter((sight) => !sight.anchor.inPois)).toHaveLength(8);
 		for (const sight of sights) {
 			const found = searchSights(sight.name.vi);
@@ -289,7 +289,7 @@ describe("heritage facet counts", () => {
 			"crafts",
 			"river",
 		]);
-		expect(byId.get("sights")?.total).toBe(12);
+		expect(byId.get("sights")?.total).toBe(13);
 		expect(byId.get("tourism")?.total).toBe(262);
 		expect(byId.get("lodging")?.total).toBe(267);
 		expect(byId.get("foods")?.total).toBe(880);

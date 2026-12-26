@@ -40,7 +40,6 @@ import {
 	type MatrixMetricId,
 	matrixMetric,
 	matrixMetrics,
-	sharedDefinitions,
 } from "./market-metrics";
 import type { Data } from "./model";
 import type { Coordinates } from "./points";
@@ -54,8 +53,8 @@ const copy = {
 		clear: "Bỏ lọc biểu đồ",
 		metricGroup: "Chỉ tiêu xếp hạng",
 		topTitle: "Top 12 phường, xã theo chỉ tiêu",
-		topNote: (unit: string, period: string) =>
-			`Xếp hạng trên toàn bộ địa bàn đang chọn · đơn vị: ${unit} · ${period}. Phường thiếu số liệu không được xếp như một số 0.`,
+		topNote: (unit: string, _period: string) =>
+			`Xếp hạng trên toàn bộ địa bàn đang chọn · đơn vị: ${unit}`,
 		noMetric: "Chưa tải lớp dữ liệu của chỉ tiêu này, nên chưa xếp hạng được.",
 		pickWard: "chọn phường này trên bản đồ",
 		poiTitle: "Cơ cấu POI đã công bố",
@@ -68,7 +67,7 @@ const copy = {
 		sitesUnit: "cơ sở",
 		companyTitle: "Top 10 nhóm ngành cơ sở kinh doanh",
 		companyTotal: (total: string, groups: string) =>
-			`${total} cơ sở thuộc mẫu (chưa xác minh) · ${groups} nhóm ngành`,
+			`${total} cơ sở kinh doanh · ${groups} nhóm ngành`,
 		companyNote:
 			"Mẫu phân tích đã bỏ các dòng cần duyệt. Hai chi nhánh cùng tên vẫn là hai điểm; không đọc mã doanh nghiệp.",
 		companyFilter: "lọc bản đồ theo nhóm ngành này",
@@ -446,12 +445,6 @@ export function HueAnalyticsDeck({
 						) : (
 							<p className="hue-hint">{text.noMetric}</p>
 						)}
-						<p className="hue-deck-note">
-							{text.topNote(
-								activeMetric.unit[locale],
-								activeMetric.period[locale],
-							)}
-						</p>
 					</section>
 				)}
 
@@ -509,7 +502,6 @@ export function HueAnalyticsDeck({
 										</li>
 									))}
 							</ul>
-							<p className="hue-deck-note">{text.poiNote}</p>
 						</div>
 						<div className="hue-deck-column">
 							<h3>{text.companyTitle}</h3>
@@ -558,7 +550,6 @@ export function HueAnalyticsDeck({
 									</li>
 								))}
 							</ul>
-							<p className="hue-deck-note">{text.companyNote}</p>
 						</div>
 					</section>
 				)}
@@ -795,9 +786,6 @@ export function HueAnalyticsDeck({
 										</li>
 									))}
 								</ul>
-								<p className="hue-deck-note">
-									{`${text.bubbleSize} · ${matrixActive.definition[locale]} ${sharedDefinitions[locale].screening} ${sharedDefinitions[locale].coverage}`}
-								</p>
 							</>
 						) : (
 							<p className="hue-hint">{text.noGrid}</p>
@@ -816,9 +804,6 @@ export function HueAnalyticsDeck({
 								radiusKm={radiusKm}
 							/>
 						</div>
-						<p className="hue-deck-note">
-							{text.splitNote(`${number(radiusKm, 1)} km`)}
-						</p>
 					</section>
 				)}
 			</div>

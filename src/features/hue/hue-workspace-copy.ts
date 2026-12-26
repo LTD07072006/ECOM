@@ -135,7 +135,7 @@ const vi: WorkspaceCopy = {
 	// The short name: the hero is one 40 px row above a full-viewport map.
 	heroTitle: "Thị trường TP. Huế",
 	heroLede:
-		"Khảo sát 40 phường, xã theo dân số (tổng hồ sơ theo kỳ dữ liệu 2025), mạng đường, điểm dịch vụ và 772 cơ sở mẫu (10 điểm công ty OSM, 762 cơ sở Overture Places; trong đó 38 DN xác minh VietQR/GDT).",
+		"Khảo sát 40 phường, xã theo dân số (tổng hồ sơ hành chính), mạng đường, điểm dịch vụ và 772 cơ sở mẫu (10 điểm công ty OSM, 762 cơ sở Overture Places; trong đó 38 DN xác minh VietQR/GDT).",
 	heroCounts: {
 		units: "{count} phường/xã",
 		roads: "{count} đoạn đường",
@@ -190,16 +190,16 @@ const vi: WorkspaceCopy = {
 		noPois: "Chưa ghi nhận địa điểm",
 		noCompanies: "Chưa ghi nhận công ty hay cơ sở",
 		wardCode: "Mã phường, xã",
-		population: "Dân số (tổng hồ sơ theo kỳ dữ liệu)",
+		population: "Dân số",
 		area: "Diện tích hồ sơ",
 		pois: "Điểm dịch vụ (có tên / tổng)",
-		companies: "Cơ sở mẫu (chưa xác minh)",
+		companies: "Cơ sở kinh doanh",
 		pcode: "Mã OCHA",
 		cityScope: "Phạm vi",
 		cityScopeValue: "Hợp 40 phường, xã, không dùng phân định pháp lý",
 		sourceAndAdminIds: "Nguồn & mã hành chính",
 		adminSource: "Nguồn địa giới & hồ sơ",
-		adminSourceValue: "OCHA COD-AB · Hồ sơ hành chính 2025",
+		adminSourceValue: "OCHA COD-AB · Hồ sơ hành chính",
 		featureId: "Mã đối tượng",
 	},
 	sheet: {
@@ -248,7 +248,7 @@ const vi: WorkspaceCopy = {
 			[
 				"Dân số: ",
 				{
-					label: "hồ sơ sắp xếp đơn vị hành chính 2025",
+					label: "hồ sơ sắp xếp đơn vị hành chính",
 					href: "https://sapnhap.bando.com.vn/",
 				},
 				", đơn vị người. Đây không phải số liệu tổng điều tra dân số hiện tại.",
@@ -365,7 +365,7 @@ const vi: WorkspaceCopy = {
 const en: WorkspaceCopy = {
 	heroTitle: "Huế city market",
 	heroLede:
-		"A study of 40 wards and communes: 2025 population (record total by period), the road network, service points and 772 sample establishments (10 OSM company points, 762 Overture establishments; 38 VietQR/GDT-verified active businesses).",
+		"A study of 40 wards and communes: administrative population (record total), the road network, service points and 772 sample establishments (10 OSM company points, 762 Overture establishments; 38 VietQR/GDT-verified active businesses).",
 	heroCounts: {
 		units: "{count} wards/communes",
 		roads: "{count} road segments",
@@ -421,16 +421,16 @@ const en: WorkspaceCopy = {
 		noPois: "No places recorded",
 		noCompanies: "No businesses or sites recorded",
 		wardCode: "Ward or commune code",
-		population: "Population (record total by period)",
+		population: "Population",
 		area: "Profile area",
 		pois: "Service points (named / total)",
-		companies: "Sample establishments (unverified)",
+		companies: "Businesses",
 		pcode: "OCHA code",
 		cityScope: "Scope",
 		cityScopeValue: "Union of 40 wards and communes, not a legal delimitation",
 		sourceAndAdminIds: "Source & admin IDs",
 		adminSource: "Boundary & profile source",
-		adminSourceValue: "OCHA COD-AB · 2025 administrative profile",
+		adminSourceValue: "OCHA COD-AB · Administrative profile",
 		featureId: "Feature ID",
 	},
 	sheet: {
@@ -478,7 +478,7 @@ const en: WorkspaceCopy = {
 			[
 				"Population: ",
 				{
-					label: "2025 administrative reorganisation profiles",
+					label: "administrative reorganisation profiles",
 					href: "https://sapnhap.bando.com.vn/",
 				},
 				", unit: people. This is not a current census figure.",

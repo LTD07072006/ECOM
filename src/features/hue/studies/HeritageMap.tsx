@@ -53,7 +53,7 @@ export type HeritageMapProps = {
 type MapMode = "2d" | "3d";
 type MapStatus = "loading" | "ready" | "error";
 type FallbackReason = "webgl" | "load";
-type MapSource = "codoco" | "wemap";
+type MapSource = "codoco" | "satellite" | "wemap";
 type MapEngine = "maplibre" | "wemap";
 
 /** Both SDKs expose this same camera, projection and lifecycle surface. */
@@ -119,6 +119,7 @@ const COPY = {
 	vi: {
 		sourceLabel: "Nguồn bản đồ",
 		sourceCurrent: "Cố đô",
+		sourceSatellite: "Vệ tinh",
 		sourceWemap2d: "WeMap · 2D",
 		sourceWemapNoConfig: "Chưa cấu hình WeMap",
 		weMapFailed: "Không tải được WeMap",
@@ -152,6 +153,7 @@ const COPY = {
 	en: {
 		sourceLabel: "Map source",
 		sourceCurrent: "Cố đô",
+		sourceSatellite: "Satellite",
 		sourceWemap2d: "WeMap · 2D",
 		sourceWemapNoConfig: "WeMap is not configured",
 		weMapFailed: "WeMap could not be loaded",
@@ -202,24 +204,57 @@ function widthByZoom(stops: readonly [number, number][]): unknown[] {
  * building footprints, published road lines and their names, and thin boundary
  * outlines. It adds no ward fill, population blocks, POI pins or company dots.
  */
-function heritageMapStyle(is3d: boolean): StyleSpecification {
+function heritageMapStyle(
+	is3d: boolean,
+	source: "codoco" | "satellite" = "codoco",
+): StyleSpecification {
+	const isSatellite = source === "satellite";
 	const local = hueLocalContextLayers("light", {
 		roadsSource: ROAD_SOURCE,
 		heritageTheme: true,
 	});
-	const geometry = local.slice(0, 4);
-	const labels = local.slice(4);
-	const extrusion = geometry.find(
-		(layer) => layer.id === hueLocalContextLayerIds.buildingExtrusion,
-	);
-	if (extrusion) {
-		const layout =
-			typeof extrusion.layout === "object" && extrusion.layout !== null
-				? { ...(extrusion.layout as Record<string, unknown>) }
+	const geometry = local.slice(0, 4).map((layer) => {
+		const next = { ...layer } as Record<string, unknown>;
+		if (layer.id === hueLocalContextLayerIds.buildingExtrusion) {
+			const layout =
+				typeof layer.layout === "object" && layer.layout !== null
+					? { ...(layer.layout as Record<string, unknown>) }
+					: {};
+			layout.visibility = is3d ? "visible" : "none";
+			next.layout = layout;
+			const paint =
+				typeof layer.paint === "object" && layer.paint !== null
+					? { ...(layer.paint as Record<string, unknown>) }
+					: {};
+			paint["fill-extrusion-vertical-gradient"] = true;
+			if (isSatellite) {
+				paint["fill-extrusion-color"] = "#e8d8b8";
+				paint["fill-extrusion-opacity"] = 0.82;
+			}
+			next.paint = paint;
+		} else if (isSatellite) {
+			const layout =
+				typeof layer.layout === "object" && layer.layout !== null
+					? { ...(layer.layout as Record<string, unknown>) }
+					: {};
+			layout.visibility = "none";
+			next.layout = layout;
+		}
+		return next;
+	});
+	const labels = local.slice(4).map((layer) => {
+		if (!isSatellite) return layer;
+		const next = { ...layer } as Record<string, unknown>;
+		const paint =
+			typeof layer.paint === "object" && layer.paint !== null
+				? { ...(layer.paint as Record<string, unknown>) }
 				: {};
-		layout.visibility = is3d ? "visible" : "none";
-		extrusion.layout = layout;
-	}
+		paint["text-color"] = "#fffdf7";
+		paint["text-halo-color"] = "rgba(18, 16, 14, 0.9)";
+		paint["text-halo-width"] = 1.6;
+		next.paint = paint;
+		return next;
+	});
 
 	const palette = hueCoDoPalette;
 	const lineLayer = (
@@ -241,28 +276,40 @@ function heritageMapStyle(is3d: boolean): StyleSpecification {
 		{
 			id: "hue-background",
 			type: "background",
-			paint: { "background-color": palette.paper },
+			paint: { "background-color": isSatellite ? "#1c211d" : palette.paper },
 		},
+		...(isSatellite
+			? [
+					{
+						id: "hue-satellite-layer",
+						type: "raster",
+						source: "hue-satellite",
+						paint: { "raster-opacity": 1 },
+					},
+				]
+			: []),
 		lineLayer("hue-city-line", CITY_SOURCE, {
-			"line-color": palette.cityLine,
+			"line-color": isSatellite ? "#f5e3ba" : palette.cityLine,
 			"line-width": widthByZoom([
 				[9, 1],
 				[14, 3],
 			]),
-			"line-opacity": 0.8,
+			"line-opacity": isSatellite ? 0.65 : 0.8,
 		}),
 		...geometry,
 		lineLayer(
 			"hue-roads-casing",
 			ROAD_SOURCE,
 			{
-				"line-color": palette.roadCasing,
+				"line-color": isSatellite
+					? "rgba(255, 248, 232, 0.28)"
+					: palette.roadCasing,
 				"line-width": widthByZoom([
 					[8, 1.2],
 					[12, 3.4],
 					[16, 8],
 				]),
-				"line-opacity": 0.92,
+				"line-opacity": isSatellite ? 0.45 : 0.92,
 			},
 			{
 				filter: thoroughfareFilter(),
@@ -326,7 +373,26 @@ function heritageMapStyle(is3d: boolean): StyleSpecification {
 
 	return {
 		version: 8,
+		light: {
+			anchor: "viewport",
+			color: "#fff4e0",
+			intensity: 0.5,
+			position: [1.15, 210, 35],
+		},
 		sources: {
+			...(isSatellite
+				? {
+						"hue-satellite": {
+							type: "raster",
+							tiles: [
+								"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+							],
+							tileSize: 256,
+							maxzoom: 18,
+							attribution: "Tiles © Esri",
+						},
+					}
+				: {}),
 			[CITY_SOURCE]: { type: "geojson", data: CITY_ASSET_URL },
 			[ROAD_SOURCE]: {
 				type: "geojson",
@@ -466,7 +532,7 @@ function focusZoom(kind: Sight["kind"]): number {
 }
 
 function cameraPitch(mode: MapMode): number {
-	return mode === "3d" ? 30 : 0;
+	return mode === "3d" ? 52 : 0;
 }
 
 function activeViewMode(engine: MapEngine, mode: MapMode): MapMode {
@@ -1128,7 +1194,7 @@ export function HeritageMap({
 	}, []);
 
 	const rawLandmarkLift =
-		activeSource === "codoco" &&
+		activeSource !== "wemap" &&
 		mode === "3d" &&
 		status === "ready" &&
 		selected &&
@@ -1360,7 +1426,10 @@ export function HeritageMap({
 					: initialCamera(frameRef.current, selectedRef.current, currentMode);
 				mapOptions = {
 					container: host,
-					style: heritageMapStyle(currentMode === "3d"),
+					style: heritageMapStyle(
+						currentMode === "3d",
+						source === "satellite" ? "satellite" : "codoco",
+					),
 					center: initial.center,
 					zoom: initial.zoom,
 					pitch: initial.pitch,
@@ -1445,7 +1514,7 @@ export function HeritageMap({
 				],
 			]);
 			const loadDetail = () => {
-				if (source !== "codoco" || isStale()) return;
+				if (source === "wemap" || isStale()) return;
 				for (const [id, [zoom, url]] of pending) {
 					if (live.getZoom() < zoom) continue;
 					const layer = live.getSource(id);
@@ -1456,7 +1525,7 @@ export function HeritageMap({
 			};
 			const restoreModels = () => {
 				if (
-					source === "codoco" &&
+					source !== "wemap" &&
 					!isStale() &&
 					live.getLayer(HERITAGE_LANDMARK_BEFORE_LAYER_ID)
 				)
@@ -1551,7 +1620,7 @@ export function HeritageMap({
 			setStatus("ready");
 			setActiveSource(source);
 			if (source === "wemap") setWeMapFailed(false);
-			if (source === "codoco") {
+			if (source !== "wemap") {
 				setBuildingExtrusion(live, modeRef.current);
 				live.on("zoomend", loadDetail);
 				loadDetail();
@@ -1792,7 +1861,7 @@ export function HeritageMap({
 				>
 					<span aria-hidden="true">−</span>
 				</button>
-				{activeSource === "codoco" ? (
+				{activeSource !== "wemap" ? (
 					<>
 						<button
 							type="button"
@@ -1818,7 +1887,11 @@ export function HeritageMap({
 		) : null;
 
 	const activeLabel =
-		activeSource === "wemap" ? copy.sourceWemap2d : copy.sourceCurrent;
+		activeSource === "wemap"
+			? copy.sourceWemap2d
+			: activeSource === "satellite"
+				? copy.sourceSatellite
+				: copy.sourceCurrent;
 	const weMapReason = copy.sourceWemapNoConfig;
 
 	return (
@@ -1826,7 +1899,7 @@ export function HeritageMap({
 			ref={rootRef}
 			className={styles.root}
 			data-map-engine={activeSource === "wemap" ? "wemap" : "maplibre"}
-			data-map-source={activeSource === "wemap" ? "wemap" : "codoco"}
+			data-map-source={activeSource}
 			data-map-mode={activeSource === "wemap" ? "2d" : mode}
 			data-map-status={status}
 			data-source-menu-open={menuOpen ? "true" : undefined}
@@ -1918,6 +1991,15 @@ export function HeritageMap({
 						<button
 							type="button"
 							role="menuitemradio"
+							aria-checked={activeSource === "satellite"}
+							className={styles.sourceOption}
+							onClick={() => chooseSource("satellite")}
+						>
+							{copy.sourceSatellite}
+						</button>
+						<button
+							type="button"
+							role="menuitemradio"
 							aria-checked={activeSource === "wemap"}
 							aria-disabled={onlineBasemap ? undefined : "true"}
 							disabled={!onlineBasemap}
@@ -1932,7 +2014,7 @@ export function HeritageMap({
 						)}
 					</div>
 				) : null}
-				{status === "ready" && activeSource === "codoco" ? (
+				{status === "ready" && activeSource !== "wemap" ? (
 					<div
 						className={styles.modeDock}
 						role="group"

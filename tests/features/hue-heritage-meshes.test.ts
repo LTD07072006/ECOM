@@ -99,7 +99,7 @@ describe("heritage landmark meshes", () => {
 	});
 
 	test("outputs are deterministic", () => {
-		for (const id of ["ngo-mon", "ky-dai", "truong-tien"]) {
+		for (const id of ["ngo-mon", "ky-dai", "truong-tien", "quoc-hoc-hue"]) {
 			expect(Array.from(landmarkMesh(id, true))).toEqual(
 				Array.from(landmarkMesh(id, true)),
 			);

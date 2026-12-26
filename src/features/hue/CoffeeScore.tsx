@@ -22,7 +22,7 @@ import { featureProperties } from "./workspace-data";
 const COPY = {
 	vi: {
 		heading: "Đánh giá vị trí kinh doanh · quán cà phê",
-		lede: "Chấm điểm từng phường, xã cho một quán cà phê mới từ sáu tiêu chí công khai. Điểm chỉ so sánh mức phù hợp tương đối theo dữ liệu đã công bố, không phải dự báo doanh thu.",
+		lede: "Chấm điểm từng phường, xã cho một quán cà phê mới từ sáu tiêu chí công khai.",
 		weightsLegend: "Trọng số sáu tiêu chí, tổng phải bằng 100%",
 		reset: "Khôi phục mặc định",
 		total: (sum: string) => `Tổng trọng số: ${sum}%`,
@@ -32,8 +32,7 @@ const COPY = {
 		coverage: (ranked: number, total: number, cafes: string, pois: string) =>
 			`Xếp hạng được ${ranked}/${total} địa bàn · mẫu ${cafes} quán cà phê và ${pois} POI`,
 		summary: "Bảng xếp hạng theo trọng số đang đặt",
-		summaryHint:
-			"Hạng, điểm và độ tin cậy tính lại mỗi khi đổi trọng số. Bấm tên địa bàn để xem phần đóng góp và định vị trên bản đồ.",
+		summaryHint: "Hạng, điểm và độ tin cậy tính lại mỗi khi đổi trọng số.",
 		rank: "Hạng",
 		name: "Địa bàn",
 		score: "Điểm",
@@ -42,8 +41,7 @@ const COPY = {
 		sample: "POI mẫu",
 		unrankable: "Chưa đủ dữ liệu để xếp hạng",
 		reason: "Lý do",
-		unrankableHint:
-			"Các địa bàn dưới đây không được chấm điểm. Thiếu dữ liệu không phải giá trị 0 và không phải bằng chứng vắng cạnh tranh.",
+		unrankableHint: "Các địa bàn dưới đây không được chấm điểm.",
 		empty:
 			"Chưa có địa bàn nào đủ sáu tiêu chí để xếp hạng. Thử bật lớp điểm và lớp đường.",
 		contributions: (name: string) => `Đóng góp điểm của ${name}`,
@@ -77,7 +75,7 @@ const COPY = {
 		method: [
 			[
 				"Nguồn và kỳ dữ liệu",
-				"Dân số và diện tích theo hồ sơ sắp xếp 2025; POI và đường theo ảnh chụp HOT/OpenStreetMap 03/12/2026; địa giới theo OCHA COD-AB hiệu lực 18/02/2026; mã phường theo danh mục hành chính 2025.",
+				"Dân số và diện tích theo hồ sơ sắp xếp đơn vị hành chính; POI và đường theo ảnh chụp HOT/OpenStreetMap 03/12/2026; địa giới theo OCHA COD-AB hiệu lực 18/02/2026; mã phường theo danh mục hành chính hiện hành.",
 			],
 			[
 				"Chuẩn hóa",
@@ -171,7 +169,7 @@ const COPY = {
 		method: [
 			[
 				"Sources and periods",
-				"Population and area from the 2025 administrative arrangement records; POIs and roads from the HOT/OpenStreetMap snapshot of 03/12/2026; boundaries from OCHA COD-AB effective 18/02/2026; ward codes from the 2025 administrative catalogue.",
+				"Population and area from the administrative arrangement records; POIs and roads from the HOT/OpenStreetMap snapshot of 03/12/2026; boundaries from OCHA COD-AB effective 18/02/2026; ward codes from the current administrative catalogue.",
 			],
 			[
 				"Normalisation",
@@ -501,9 +499,6 @@ export const CoffeeScore = memo(function CoffeeScore({
 							</div>
 						</section>
 					) : null}
-
-					<p className="hue-score-limits">{copy.limits}</p>
-					<p className="hue-score-limits">{copy.noRevenue}</p>
 
 					<details className="hue-score-method">
 						<summary>{copy.methodology}</summary>

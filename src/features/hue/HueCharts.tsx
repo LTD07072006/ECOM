@@ -76,7 +76,7 @@ const copy = {
 		pois: "POI đã ghi nhận",
 		companies: "Cơ sở kinh doanh",
 		riverNote:
-			"So sánh bốn phường, mỗi bờ hai phường, không theo ranh giới sông chính thức. Chỉ so chiều dài cột trong cùng một hàng. Dân số, diện tích theo hồ sơ sắp xếp 2025; POI theo ảnh chụp OSM 03/12/2026 nên chỉ đọc cùng kỳ trong từng nhóm.",
+			"So sánh bốn phường, mỗi bờ hai phường, không theo ranh giới sông chính thức. Chỉ so chiều dài cột trong cùng một hàng. Dân số, diện tích theo hồ sơ sắp xếp đơn vị hành chính; POI theo ảnh chụp OSM 03/12/2026 nên chỉ đọc cùng kỳ trong từng nhóm.",
 		riverEmpty: "Chưa đủ dữ liệu cho cả hai bờ.",
 		multiRadiusTitle: "Diễn biến điểm sàng lọc theo bốn bán kính",
 		multiRadiusEmpty:
@@ -158,7 +158,7 @@ const copy = {
 		pois: "Recorded POIs",
 		companies: "Business sites",
 		riverNote:
-			"Four wards in total, two per bank, not an official river boundary. Compare bar lengths only within a row. Population and area are the 2025 administrative record; POIs are the 03/12/2026 OSM snapshot, so read each block within its own period. A ward the layer misses reads as no data for its bank.",
+			"Four wards in total, two per bank, not an official river boundary. Compare bar lengths only within a row. Population and area are the administrative record; POIs are the 03/12/2026 OSM snapshot, so read each block within its own period. A ward the layer misses reads as no data for its bank.",
 		riverEmpty: "Not enough data for both banks.",
 		multiRadiusTitle: "Screening score across four radii",
 		multiRadiusEmpty:
@@ -748,7 +748,6 @@ export function RiverCompareChart({ banks }: RiverCompareChartProps) {
 					);
 				})}
 			</svg>
-			<p className="hue-chart-note">{text.riverNote}</p>
 		</div>
 	);
 }
@@ -964,7 +963,6 @@ export function SiteMultiRadiusChart({
 				))}
 			</ul>
 
-			<p className="hue-chart-note">{dataSeries.referenceNote[locale]}</p>
 
 			{dataSeries.sites.length > 0 && radii.length > 0 ? (
 				<div className="study-table">

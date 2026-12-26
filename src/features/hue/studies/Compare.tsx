@@ -134,7 +134,6 @@ import {
 } from "../dasymetric-population";
 import {
 	campusesForWards,
-	MACRO_CONTEXT_DISCLAIMER,
 } from "../hue-ward-context";
 import {
 	ACCESS_V3_FORMULA_VERSION,
@@ -155,8 +154,6 @@ import {
 	type Pillars,
 	ROAD_DISTANCE_NOTE,
 	SITE_REFERENCE_UNIT_DESCRIPTION,
-	UNIFORM_DISTRIBUTION_NOTE,
-	WATER_OVERLAP_NOTE,
 } from "../site-score";
 import { sensitivityLabel, sensitivityWeights } from "../site-sensitivity";
 import type { WemapMap } from "../wemap-map";
@@ -285,7 +282,7 @@ const reportSources = [
 		license: "public document",
 	},
 	{
-		label: "Huế city portal — 2025 yearbook figures",
+		label: "Huế city portal — statistical yearbook",
 		url: "https://hue.gov.vn/",
 		license: "portal figures",
 	},
@@ -436,7 +433,7 @@ const copy = {
 		/* P1.1 4x5 matrix */
 		matrixTitle: "Ma trận độ nhạy 4 bán kính × 5 bộ trọng số",
 		matrixHint:
-			"Bấm một ô hợp lệ để áp dụng ngay bán kính và trọng số lên bản đồ, bảng, radar, kết luận và bản in mà không đổi ngành hay mất số tài chính. Chỉ xem ma trận không ghi đè bán kính dùng chung.",
+			"Bấm một ô hợp lệ để áp dụng ngay bán kính và trọng số lên bản đồ, bảng, radar, kết luận và bản in mà không đổi ngành hay mất số tài chính.",
 		matrixRadiusCol: "Bán kính (phường chuẩn)",
 		matrixSummaryWins: "{letter} dẫn riêng: {wins}",
 		matrixSummaryTies: "Đồng hạng: {ties}",
@@ -747,7 +744,7 @@ const copy = {
 		reportNoPopulation:
 			"Chưa tải hồ sơ phường, xã nên chưa cộng được số dân cư.",
 		reportPopulationValue:
-			"Niên giám 2025 dẫn trên cổng thành phố: {yearbook} người. Hồ sơ sắp xếp 2025 cộng {wards} đơn vị: {population} người, {area} km². Hai số đo hai khái niệm khác nhau; bản in không cộng, không đổi và không chia tỉ lệ giữa chúng.",
+			"Niên giám thống kê dẫn trên cổng thành phố: {yearbook} người. Hồ sơ sắp xếp đơn vị hành chính cộng {wards} đơn vị: {population} người, {area} km². Hai số đo hai khái niệm khác nhau; bản in không cộng, không đổi và không chia tỉ lệ giữa chúng.",
 		reportCompetition: "Cạnh tranh đã ghi nhận",
 		reportCompetitionValue:
 			"Số điểm cùng ngành, POI trong vòng và cơ sở kinh doanh mẫu nằm ở bảng so sánh phía trên. Đó là số điểm trong ảnh chụp, không phải pháp nhân, không phải số cơ sở đang mở và không phải doanh thu.",
@@ -1237,7 +1234,7 @@ const copy = {
 		reportNoPopulation:
 			"The ward profiles did not load, so the population could not be summed.",
 		reportPopulationValue:
-			"The 2025 yearbook cited by the city portal: {yearbook} people. The 2025 reorganisation profiles over {wards} units: {population} people and {area} km². The two count different things; this report never adds, converts or ratio-links them.",
+			"The statistical yearbook cited by the city portal: {yearbook} people. The administrative reorganisation profiles over {wards} units: {population} people and {area} km². The two count different things; this report never adds, converts or ratio-links them.",
 		reportCompetition: "Recorded competition",
 		reportCompetitionValue:
 			"Same-industry places, POIs in the circle and sample business sites sit in the comparison table above. They are points in the snapshot, not legal entities, not the number of open businesses and not revenue.",
@@ -1929,7 +1926,7 @@ export function Compare({
 				mobileOpportunityPoints.every((ward) => ward.population !== null)
 					? population
 					: null,
-				vi ? "Dân số hồ sơ 2025" : "2025 population",
+				vi ? "Dân số hồ sơ hành chính" : "Administrative population",
 			],
 			[
 				formatNumber(locale, sampleCount ?? 0),
@@ -4059,11 +4056,6 @@ export function Compare({
 				<div className="study-compare-limitations">
 					{thinSampleWarning}
 
-					<p className="hue-hint study-compare-verdict-caveat">
-						{isDemoCenterPair(sites)
-							? text.verdictDemoCaveat
-							: text.verdictGeneralCaveat}
-					</p>
 					{summaryDecision.phase === "missing_layers" &&
 					summaryDecision.missingLayers.length > 0 ? (
 						<p
@@ -4749,11 +4741,6 @@ export function Compare({
 													{text.remove}
 												</button>
 											</div>
-											{utm ? (
-												<p className="study-compare-site-utm">
-													{text.utm48n}: {utm.formatted}
-												</p>
-											) : null}
 											{anchor ? (
 												<label className="study-compare-check study-compare-anchor-check">
 													<input
@@ -5079,11 +5066,6 @@ export function Compare({
 						</table>
 					</div>
 				</details>
-				<p className="hue-hint">
-					{vi
-						? "Chỉ số sàng lọc từ dữ liệu đã công bố; không phải dự báo doanh thu hoặc lưu lượng khách."
-						: "Published screening data, not a revenue or footfall forecast."}
-				</p>
 			</section>
 
 			{/* ====================== 4. COMPACT DIFFERENCE TABLE ====================== */}
@@ -5113,11 +5095,6 @@ export function Compare({
 							term: competitorRowLabel,
 							industry: analysis.industryLabel[locale],
 							radius: km(effectiveRadiusKm),
-						})}{" "}
-						{fill(text.broadScopeNote, {
-							sector: analysis.broadGroupLabel[locale],
-							radius: km(effectiveRadiusKm),
-							industry: analysis.industryLabel[locale],
 						})}
 					</p>
 					{!hasPois ? <p className="hue-hint">{text.noPois}</p> : null}
@@ -5375,7 +5352,6 @@ export function Compare({
 							</tbody>
 						</table>
 					</div>
-					<p className="hue-hint">{text.sparseNote}</p>
 				</section>
 			)}
 
@@ -5567,9 +5543,6 @@ export function Compare({
 							)}
 
 							<p className="hue-hint">{text.whyInvertedNote}</p>
-							<p className="hue-hint">
-								<strong>{text.percentileCaveat}</strong>
-							</p>
 
 							<details className="study-compare-demand-norm">
 								<summary>{text.demandNormTitle}</summary>
@@ -5712,7 +5685,6 @@ export function Compare({
 												: text.demandNormInvalidWeights}
 										</p>
 									)}
-									<p className="hue-hint">{text.demandNormNote}</p>
 								</div>
 							</details>
 
@@ -5785,10 +5757,6 @@ export function Compare({
 										</li>
 									))}
 								</ul>
-								<p className="hue-hint">
-									{UNIFORM_DISTRIBUTION_NOTE[locale]}{" "}
-									{WATER_OVERLAP_NOTE[locale]} {ROAD_DISTANCE_NOTE[locale]}
-								</p>
 							</div>
 
 							{nearbyCampuses.length > 0 ? (
@@ -5808,7 +5776,6 @@ export function Compare({
 											</li>
 										))}
 									</ul>
-									<p className="hue-hint">{MACRO_CONTEXT_DISCLAIMER[locale]}</p>
 								</div>
 							) : null}
 
@@ -5821,7 +5788,6 @@ export function Compare({
 							>
 								<summary>{text.dasymetricTitle}</summary>
 								<div className="study-compare-preview-body">
-									<p className="hue-hint">{text.dasymetricHint}</p>
 									<p className="hue-hint">
 										{fill(text.dasymetricVersionNote, {
 											version: DASYMETRIC_PREVIEW_VERSION,
@@ -5907,9 +5873,6 @@ export function Compare({
 								})}
 							</span>
 						</div>
-						<p className="hue-hint">
-							{analysis.matrix.interpretationNote[locale]}
-						</p>
 						{(() => {
 							const cov250 = SITE_REFERENCE_COVERAGE[`${scope.industry}|0.25`];
 							const cov500 = SITE_REFERENCE_COVERAGE[`${scope.industry}|0.5`];
@@ -6069,9 +6032,6 @@ export function Compare({
 					>
 						<h2 id="study-compare-radar">{text.radarTitle}</h2>
 						<p className="hue-hint">{text.radarHint}</p>
-						<p className="hue-hint">
-							<strong>{text.percentileCaveat}</strong>
-						</p>
 						<div className="study-compare-market-grid">
 							<fieldset className="study-compare-fieldset">
 								<legend>{text.weights}</legend>

@@ -53,9 +53,6 @@ function DisclosureBox({ locale }: { locale: Locale }) {
 	const d = SECONDARY_RESEARCH_DISCLOSURE;
 	return (
 		<div className="hue-hint" role="note" data-testid="p1-02-disclosure">
-			<p>
-				<strong>{d.badge[locale]}:</strong> {d.headline[locale]}
-			</p>
 			<p>{d.detail[locale]}</p>
 			<ul>
 				{d.layers.map((layer) => (
@@ -402,8 +399,8 @@ export function CaseStudyEvidenceSection({
 						</h3>
 						<p className="hue-hint">
 							{vi
-								? "Nguồn: xác minh công khai ngày 24/12/2026 từ menu/nền tảng giao hàng (loại trừ Machine Café do chưa có giá công khai). Không phải kết quả khảo sát khách hàng sơ cấp."
-								: "Source: public menus/delivery listings verified 24/12/2026 (excluding Machine Café with no public price). Not primary customer survey data."}
+								? "Nguồn: xác minh công khai ngày 24/12/2026 từ menu/nền tảng giao hàng."
+								: "Source: public menus/delivery listings verified 24/12/2026."}
 						</p>
 						<div className="study-table">
 							<table>

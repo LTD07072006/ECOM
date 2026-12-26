@@ -257,8 +257,8 @@ export const SECONDARY_RESEARCH_DISCLOSURE = {
 				en: "Remote-verified",
 			},
 			description: {
-				vi: "15 quán đối thủ, 6 tin rao mặt bằng có mã tin, lũ lịch sử 10/2025 và 10 điểm đối chiếu trực tuyến (24/12/2026).",
-				en: "15 competitors, 6 rental listings with listing IDs, Oct 2025 flood records & 10 remote checks (24/12/2026).",
+				vi: "15 quán đối thủ, 6 tin rao mặt bằng có mã tin.",
+				en: "15 competitors, 6 rental listings with listing IDs.",
 			},
 		},
 		{

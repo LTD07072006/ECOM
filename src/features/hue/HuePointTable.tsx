@@ -324,7 +324,6 @@ export function HuePointTable({
 		>
 			<div className="hue-point-table-head">
 				<h2 id="hue-point-table-heading">{text.heading}</h2>
-				<p className="hue-hint">{text.lede}</p>
 			</div>
 			<div className="hue-point-table-controls">
 				<div

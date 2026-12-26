@@ -1176,15 +1176,15 @@ export function buildExecutiveSummary(
 		case "prioritize_survey":
 			primaryAction = conditionSummary
 				? vi
-					? `Ưu tiên khảo sát thực địa theo thứ tự ${orderText || siteName || "các điểm"} (chưa kết luận thuê). Điều kiện cần bổ sung: ${conditionSummary}.`
-					: `Prioritize fieldwork in this order: ${orderText || siteName || "the sites"} (not lease-ready yet). Conditions to add: ${conditionSummary}.`
+					? `Ưu tiên khảo sát thực địa theo thứ tự ${orderText || siteName || "các điểm"}. Điều kiện cần bổ sung: ${conditionSummary}.`
+					: `Prioritize fieldwork in this order: ${orderText || siteName || "the sites"}. Conditions to add: ${conditionSummary}.`
 				: siteName
 					? vi
-						? `Ưu tiên khảo sát thực địa ${siteName} trước (chưa kết luận thuê).`
-						: `Prioritize fieldwork at ${siteName} first (not lease-ready yet).`
+						? `Ưu tiên khảo sát thực địa ${siteName} trước.`
+						: `Prioritize fieldwork at ${siteName} first.`
 					: vi
-						? "Chọn mốc địa điểm để ưu tiên khảo sát thực địa (chưa kết luận thuê)."
-						: "Select a site pin to prioritize fieldwork (not lease-ready yet).";
+						? "Chọn mốc địa điểm để ưu tiên khảo sát thực địa."
+						: "Select a site pin to prioritize fieldwork.";
 			break;
 	}
 

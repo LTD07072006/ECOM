@@ -65,8 +65,8 @@ export default async function CreditsPage() {
 							</a>{" "}
 							·{" "}
 							{vi
-								? "chỉ tiêu dân số, doanh nghiệp đăng ký mới và bán lẻ cấp tỉnh năm 2025"
-								: "2025 provincial population, new business registrations and retail turnover"}
+								? "chỉ tiêu dân số, doanh nghiệp đăng ký mới và bán lẻ cấp tỉnh"
+								: "provincial population, new business registrations and retail turnover"}
 						</li>
 						<li>
 							<a href={NQ_1675_URL}>NQ 1675/NQ-UBTVQH15</a> ·{" "}
@@ -82,8 +82,8 @@ export default async function CreditsPage() {
 							</a>{" "}
 							·{" "}
 							{vi
-								? "số liệu tổng quan niên giám thống kê 2025"
-								: "2025 statistical yearbook headline figures"}
+								? "số liệu tổng quan niên giám thống kê"
+								: "statistical yearbook headline figures"}
 						</li>
 					</ul>
 					<p>

@@ -22,7 +22,7 @@ import { normalizeText } from "./workspace-search";
 
 /** Exact wording for the Vietnamese demo. */
 const disclosure =
-	"Chỉ số sàng lọc; OSM 03/12/2026, Overture 18/11/2026; dân số theo hồ sơ sắp xếp 2025";
+	"Chỉ số sàng lọc; OSM 03/12/2026, Overture 18/11/2026; dân số theo hồ sơ sắp xếp đơn vị hành chính";
 
 /** The three café survey marks, in the order the button adds them. */
 const presets = [
@@ -117,7 +117,7 @@ const copy = {
 		gapOn: "Hiện lớp khoảng trống",
 		gapOff: "Tắt lớp khoảng trống",
 		gapHint:
-			"Tô màu địa bàn theo tương quan giữa số điểm ngành và dân số hồ sơ 2025, chia bốn mức bằng tứ phân vị của các địa bàn đã ghi nhận.",
+			"Tô màu địa bàn theo tương quan giữa số điểm ngành và dân số hồ sơ hành chính, chia bốn mức bằng tứ phân vị của các địa bàn đã ghi nhận.",
 		gapLegend: "Chú giải lớp khoảng trống",
 		gapMissing: "Thiếu dữ liệu",
 		gapZero: "Ghi nhận 0 điểm",
@@ -159,7 +159,7 @@ const copy = {
 		sourceLinks: [
 			["OpenStreetMap · ODbL", "https://www.openstreetmap.org/copyright"],
 			["Overture Places · CDLA 2.0", "/hue/CDLA-Permissive-2.0.txt"],
-			["Hồ sơ sắp xếp 2025", "https://sapnhap.bando.com.vn/"],
+			["Hồ sơ sắp xếp đơn vị hành chính", "https://sapnhap.bando.com.vn/"],
 		] as readonly (readonly [string, string])[],
 	},
 	en: {
@@ -243,7 +243,7 @@ const copy = {
 		gapOn: "Show the gap layer",
 		gapOff: "Hide the gap layer",
 		gapHint:
-			"Fills wards by the relation between same-sector point counts and the 2025 population record, in four classes from the quartiles of the recorded wards.",
+			"Fills wards by the relation between same-sector point counts and the administrative population record, in four classes from the quartiles of the recorded wards.",
 		gapLegend: "Gap layer legend",
 		gapMissing: "Missing data",
 		gapZero: "Zero points recorded",
@@ -285,7 +285,7 @@ const copy = {
 		sourceLinks: [
 			["OpenStreetMap · ODbL", "https://www.openstreetmap.org/copyright"],
 			["Overture Places · CDLA 2.0", "/hue/CDLA-Permissive-2.0.txt"],
-			["2025 arrangement record", "https://sapnhap.bando.com.vn/"],
+			["Administrative arrangement record", "https://sapnhap.bando.com.vn/"],
 		] as readonly (readonly [string, string])[],
 	},
 } as const;
@@ -892,7 +892,7 @@ export const SiteComparison = memo(function SiteComparison({
 				<p className="hue-site-disclosure">
 					{locale === "vi"
 						? disclosure
-						: "Screening index; OSM 3 Dec 2026, Overture 18 Nov 2026; population from the 2025 administrative reorganisation profiles"}
+						: "Screening index; OSM 3 Dec 2026, Overture 18 Nov 2026; population from the administrative reorganisation profiles"}
 				</p>
 				<p className="hue-hint">{text.tableHint}</p>
 				<p className="hue-hint">{text.pinsNote}</p>

@@ -330,11 +330,6 @@ export function WardAnalysis({
 						))}
 					</fieldset>
 				</div>
-				<p className="hue-hint" role="status">
-					{copy.scope(records.length)} · {activeMetric.unit[locale]} ·{" "}
-					{activeMetric.period[locale]}
-				</p>
-				<p className="hue-hint">{copy.filterHint}</p>
 			</header>
 
 			<div className="hue-compare-panes">

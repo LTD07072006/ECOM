@@ -33,7 +33,8 @@ export type SightKind =
 	| "church"
 	| "station"
 	| "hill"
-	| "lagoon";
+	| "lagoon"
+	| "school";
 
 export type SightSource = {
 	label: Record<Locale, string>;
@@ -1038,6 +1039,61 @@ export const sights: readonly Sight[] = [
 		],
 		sources: [osm("relation/17953191"), commonsSource(dongKhanhPhoto)],
 	},
+	{
+		id: "quoc-hoc-hue",
+		name: {
+			vi: "Trường THPT Chuyên Quốc Học – Huế",
+			en: "Quốc Học – Huế High School",
+		},
+		kind: "school",
+		ward: "19789",
+		lon: 107.5838074,
+		lat: 16.459535,
+		anchor: { osm: "way/695775622", inPois: true },
+		photo: {
+			file: "/hue/sights/quoc-hoc-hue.webp",
+			commons: "File:Quốc Học Huế.jpg",
+			page: "https://commons.wikimedia.org/wiki/File:Quốc_Học_Huế.jpg",
+			author: "Lưu Ly",
+			license: "Public domain (PD-self)",
+			licenseUrl: "https://commons.wikimedia.org/wiki/Template:PD-self",
+			width: 640,
+			height: 427,
+			bytes: 67772,
+			sha256:
+				"0e7268dc26679f0196727c72cc749ff51927c37a6089f214769631aacdea5579",
+			subject: {
+				vi: "Cổng chính màu đỏ thắm của Trường THPT Chuyên Quốc Học – Huế bên đường Lê Lợi.",
+				en: "The iconic crimson main gate of Quốc Học – Huế High School on Lê Lợi Street.",
+			},
+			change: {
+				vi: "Thu nhỏ còn 640 px chiều rộng và chuyển sang WebP (q74).",
+				en: "Downscaled to 640 px wide and converted to WebP (q74).",
+			},
+		},
+		facts: [
+			{
+				vi: "Thành lập năm 1896 tại số 12 Lê Lợi (bờ Nam sông Hương), nổi bật với kiến trúc Pháp – Đông Dương sơn màu đỏ thắm và cổng vòm hai tầng mái.",
+				en: "Founded in 1896 at 12 Lê Lợi Street on the south bank of the Perfume River, known for its crimson French-Indochinese buildings and two-tier arched gate.",
+				source: 0,
+			},
+			{
+				vi: "Toạ độ gắn với đối tượng trường học OSM way/695775622 (phường Thuận Hóa, mã 19789), mở cửa tham khảo theo khung giờ hành chính ghi trong OSM.",
+				en: "Anchored to OSM school object way/695775622 (Thuận Hóa ward, code 19789), with opening hours taken from the published OSM snapshot.",
+				source: 0,
+			},
+		],
+		sources: [
+			osm("way/695775622"),
+			{
+				label: {
+					vi: "Wikimedia Commons · File:Quốc Học Huế.jpg",
+					en: "Wikimedia Commons · File:Quốc Học Huế.jpg",
+				},
+				url: "https://commons.wikimedia.org/wiki/File:Qu%E1%BB%91c_H%E1%BB%8Dc_Hu%E1%BA%BF.jpg",
+			},
+		],
+	},
 ];
 
 /** Records whose map point comes from the published POI snapshot. */
@@ -1135,4 +1191,5 @@ export const kindLabels: Record<SightKind, Record<Locale, string>> = {
 	station: { vi: "Ga tàu", en: "Railway station" },
 	hill: { vi: "Đồi", en: "Hill" },
 	lagoon: { vi: "Đầm phá", en: "Lagoon" },
+	school: { vi: "Trường học lịch sử", en: "Historic school" },
 };

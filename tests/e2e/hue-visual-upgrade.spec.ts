@@ -433,13 +433,13 @@ test("The sights gallery leads with the photograph and the six discovery tabs ke
 	await page.getByRole("button", { name: "Khám phá Huế", exact: true }).click();
 
 	const cards = page.locator(".hue-sight");
-	await expect(cards, "every published sight keeps a card").toHaveCount(20);
+	await expect(cards, "every published sight keeps a card").toHaveCount(21);
 
 	// Only the lazy photographs already on screen have decoded, so each card is
 	// scrolled to before its image is judged.
 	const photos = page.locator(".hue-sight img");
 	const count = await photos.count();
-	expect(count).toBe(20);
+	expect(count).toBe(21);
 	for (let index = 0; index < count; index += 1) {
 		const photo = photos.nth(index);
 		await photo.scrollIntoViewIfNeeded();
@@ -614,14 +614,14 @@ test("Each one-tap chip narrows the drawn points to its own set", async ({
 	const sights = page.locator('.hue-search-chips button[data-chip="sights"]');
 	await sights.click();
 	await expect(sights).toHaveAttribute("aria-pressed", "true");
-	await expect(sights).toContainText("(20)");
+	await expect(sights).toContainText("(21)");
 	const sightText = (await drawn.textContent()) ?? "";
 	const sightCount = Number(sightText.replace(/[^\d]/g, ""));
 	expect(
 		sightCount,
 		"Di tích: a strict subset of the published points",
 	).toBeGreaterThan(0);
-	expect(sightCount).toBe(12);
+	expect(sightCount).toBe(13);
 	counts.push(sightCount);
 	expect(new Set(counts).size, "each chip draws a different set").toBe(
 		counts.length,

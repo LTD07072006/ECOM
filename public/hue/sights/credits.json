@@ -298,5 +298,25 @@
       "vi": "Thu nhỏ còn 640 px chiều rộng và chuyển sang WebP (q60).",
       "en": "Downscaled to 640 px wide and converted to WebP (q60)."
     }
+  },
+  {
+    "file": "/hue/sights/quoc-hoc-hue.webp",
+    "commons": "File:Quốc Học Huế.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Quốc_Học_Huế.jpg",
+    "author": "Lưu Ly",
+    "license": "Public domain (PD-self)",
+    "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-self",
+    "width": 640,
+    "height": 427,
+    "bytes": 67772,
+    "sha256": "0e7268dc26679f0196727c72cc749ff51927c37a6089f214769631aacdea5579",
+    "subject": {
+      "vi": "Cổng chính màu đỏ thắm của Trường THPT Chuyên Quốc Học – Huế bên đường Lê Lợi.",
+      "en": "The iconic crimson main gate of Quốc Học – Huế High School on Lê Lợi Street."
+    },
+    "change": {
+      "vi": "Thu nhỏ còn 640 px chiều rộng và chuyển sang WebP (q74).",
+      "en": "Downscaled to 640 px wide and converted to WebP (q74)."
+    }
   }
 ]

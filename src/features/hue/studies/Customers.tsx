@@ -142,8 +142,7 @@ const copy = {
 		thRadius: "Bán kính",
 		thArea: "Diện tích",
 		thTotal: "POI thuộc 4 nhóm theo dõi (không phải số khách hàng)",
-		countsCaption:
-			"Bảng đếm điểm POI từ 4 nguồn trong vòng tròn (không phải số lượng khách hàng hay lượt ghé).",
+		countsCaption: "Bảng đếm điểm POI từ 4 nguồn trong vòng tròn.",
 		thNamed: "Có tên",
 		sparse: (count: number) =>
 			`Dữ liệu thưa: dưới ${count} điểm cùng ngành trong vòng, chưa đủ để kết luận cạnh tranh thấp.`,
@@ -848,7 +847,7 @@ export function Customers({
 						{locale === "vi" ? (
 							<>
 								So sánh mật độ <strong>điểm dịch vụ trong vùng</strong> quanh
-								A/B (không diễn giải thành số khách thực). Ngành đang lọc:{" "}
+								A/B. Ngành đang lọc:{" "}
 								<strong>
 									{industryLabel(scope.industry, locale)} ·{" "}
 									{scope.radiusKm < 1
@@ -1057,15 +1056,6 @@ export function Customers({
 											</div>
 										))}
 									</div>
-									<p className="hue-customers-assumption">
-										{data.pois
-											? locale === "vi"
-												? "Điểm POI ghi nhận trong vòng tròn; độ phủ thấp cần kiểm chứng lưu lượng khách thực tế."
-												: "Recorded POIs inside the circle; low coverage requires checking actual visitor traffic."
-											: locale === "vi"
-												? "Thiếu lớp POI, chưa thể đếm."
-												: "POI layer missing, unable to count."}
-									</p>
 								</article>
 							);
 						})}
@@ -1374,7 +1364,6 @@ export function Customers({
 
 			<section id="hue-customers-counts" className="study-section">
 				<h2>{c.countsHeading}</h2>
-				<p className="hue-customers-note">{c.countsNote}</p>
 				<div className="study-table">
 					<table className="hue-customers-table">
 						<caption className="hue-customers-caption">
@@ -1438,11 +1427,6 @@ export function Customers({
 						))}
 					</div>
 				) : null}
-				{censuses.some((census) => census.sparse) ? (
-					<p className="hue-customers-note" role="status">
-						{c.sparse(competitorSampleMinimum)}
-					</p>
-				) : null}
 			</section>
 
 			<section className="study-section">
@@ -1482,7 +1466,6 @@ export function Customers({
 					</table>
 				</div>
 				<p className="hue-customers-note">{c.gapsNote}</p>
-				<p className="hue-customers-note">{c.gapsCriterion}</p>
 			</section>
 
 			{centers[activeIndex] ? (
@@ -1520,7 +1503,6 @@ export function Customers({
 						<li key={line}>{line}</li>
 					))}
 				</ul>
-				<p className="hue-customers-note">{c.questionsNote}</p>
 			</section>
 
 			<section className="study-section">

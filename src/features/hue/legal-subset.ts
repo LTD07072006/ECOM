@@ -434,14 +434,14 @@ export const populationProvenance = {
 		areaKm2: 4947.11,
 		density: 240.6,
 		year: 2025,
-		source: "Niên giám thống kê thành phố Huế 2025, dẫn trên Cổng TTĐT Huế",
+		source: "Niên giám thống kê thành phố Huế, dẫn trên Cổng TTĐT Huế",
 	},
 	arrangement: {
 		people: 1432986,
 		areaKm2: 4947.14,
 		year: 2025,
 		source:
-			"Hồ sơ sắp xếp đơn vị hành chính 2025 (data/communes/profiles.json)",
+			"Hồ sơ sắp xếp đơn vị hành chính (data/communes/profiles.json)",
 	},
 	convertible: false,
 } as const;

@@ -57,6 +57,8 @@ export const LEAFLET_TILE_ERROR_THRESHOLD = 3;
 
 const DEFAULT_CENTER: [number, number] = [16.469, 107.5886];
 const OSM_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const OSM_FALLBACK_TILE_URL =
+	"https://tile.openstreetmap.de/{z}/{x}/{y}.png";
 const ESRI_SATELLITE_URL =
 	"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 
@@ -852,6 +854,7 @@ export function LeafletFieldworkMap({
 				tile.height = size.y;
 				const img = new Image();
 				img.crossOrigin = "anonymous";
+				let triedFallback = false;
 				inflight.set(tile, img);
 				img.onload = () => {
 					inflight.delete(tile);
@@ -860,6 +863,15 @@ export function LeafletFieldworkMap({
 					done(undefined, tile);
 				};
 				img.onerror = () => {
+					if (basemap === "osm" && !triedFallback) {
+						triedFallback = true;
+						img.src = L.Util.template(OSM_FALLBACK_TILE_URL, {
+							x: coords.x,
+							y: coords.y,
+							z: coords.z,
+						});
+						return;
+					}
 					inflight.delete(tile);
 					// Leaflet hides failed tiles. Mark the missing imagery under the local vector overlays.
 					const ctx = tile.getContext("2d");

@@ -70,8 +70,8 @@ export const SITE_REFERENCE_UNIT_DESCRIPTION: Record<Locale, string> = {
 };
 
 export const UNIFORM_DISTRIBUTION_NOTE: Record<Locale, string> = {
-	vi: "Mật độ dân cư cấp phường giả định phân bố đều trong từng phường theo hồ sơ 2025; không phải dân số thực tế theo từng dãy nhà.",
-	en: "Ward-level resident density assumes uniform distribution within each ward (2025 administrative profile), not block-level headcount.",
+	vi: "Mật độ dân cư cấp phường giả định phân bố đều trong từng phường theo hồ sơ hành chính; không phải dân số thực tế theo từng dãy nhà.",
+	en: "Ward-level resident density assumes uniform distribution within each ward (administrative profile), not block-level headcount.",
 };
 
 export const WATER_OVERLAP_NOTE: Record<Locale, string> = {

@@ -135,8 +135,8 @@ const copy: Record<Locale, Copy> = {
 		provenanceHeading: "Nguồn gốc số dân",
 		provenanceNote:
 			"Hai con số dân khác khái niệm. Không cộng, không chia, không quy đổi con này thành con kia, và không dùng con số cấp thành phố cho một phường hay một mặt bằng.",
-		yearbook: "Niên giám thống kê 2025",
-		arrangement: "Quy mô dân số hồ sơ sắp xếp 2025",
+		yearbook: "Niên giám thống kê (Cổng TTĐT TP. Huế)",
+		arrangement: "Quy mô dân số hồ sơ sắp xếp hành chính",
 		people: "người",
 		area: "km²",
 		density: "người/km²",
@@ -217,8 +217,8 @@ const copy: Record<Locale, Copy> = {
 		provenanceHeading: "Population provenance",
 		provenanceNote:
 			"Two population figures, two different concepts. Never added, divided or converted into each other, and never read as a ward or a site figure.",
-		yearbook: "2025 statistical yearbook",
-		arrangement: "2025 arrangement population scale",
+		yearbook: "Statistical yearbook (Huế city portal)",
+		arrangement: "Administrative arrangement population scale",
 		people: "people",
 		area: "km²",
 		density: "people/km²",
@@ -320,15 +320,6 @@ export function LegalSubset({
 			</summary>
 			{quality ? (
 				<>
-					<p>
-						© OpenStreetMap contributors · ODbL 1.0 · 2026-12-03 / Overture Maps
-						Foundation · CDLA Permissive 2.0 · 2026-11-18
-					</p>
-					<p>
-						{vi
-							? "Toàn thành phố, không theo bộ lọc. Đếm bản ghi sau cùng vị trí trong từng lớp (5 chữ số thập phân), không tự gộp."
-							: "Citywide, before filters. Repeat pins count subsequent records per layer (5 decimal places), without merging."}
-					</p>
 					<div className="hue-legal-scroll">
 						<table className="hue-legal-wards">
 							<caption>

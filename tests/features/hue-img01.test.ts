@@ -77,7 +77,7 @@ describe("IMG-01 · real media coverage keeps all 772 sample points", () => {
 				return Number.isFinite(lon) && Number.isFinite(lat);
 			}),
 		).toBe(true);
-		expect([...photoIds].filter((id) => poiIds.has(id))).toHaveLength(21);
+		expect([...photoIds].filter((id) => poiIds.has(id))).toHaveLength(22);
 		expect([...photoIds].filter((id) => companyIds.has(id))).toHaveLength(0);
 		// No sight photo is attached by a company id.
 		expect(sights.length).toBeGreaterThan(0);
