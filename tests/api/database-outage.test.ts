@@ -1,31 +1,22 @@
 import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
-import postgres from "postgres";
 import { POST as askChat } from "../../src/app/api/ai/chat/route";
 import { POST as saveSnapshot } from "../../src/app/api/decision/snapshots/route";
 import { GET as freightTimes } from "../../src/app/api/map/freight-times/route";
 import { GET as isochrone } from "../../src/app/api/map/isochrone/route";
-import "../../src/db/pool";
+import { closeDatabasePool } from "../../src/db/pool";
 
-/** Points the shared pool at a closed port, so this also holds where CI has a live database. */
+/** Connects to a closed port, so this also holds where CI has a live database. */
 async function withDatabaseDown(run: () => Promise<void>) {
-	const state = (
-		globalThis as unknown as Record<
-			symbol,
-			{ pool?: ReturnType<typeof postgres> }
-		>
-	)[Symbol.for("ecom.db.poolState")];
-	const live = state.pool;
-	const down = postgres("postgres://none@127.0.0.1:1/none", {
-		max: 1,
-		connect_timeout: 1,
-	});
-	state.pool = down;
+	const live = process.env.DATABASE_URL;
+	await closeDatabasePool();
+	process.env.DATABASE_URL = "postgres://none@127.0.0.1:1/none";
 	try {
 		await run();
 	} finally {
-		state.pool = live;
-		await down.end({ timeout: 0 });
+		await closeDatabasePool();
+		if (live === undefined) delete process.env.DATABASE_URL;
+		else process.env.DATABASE_URL = live;
 	}
 }
 
