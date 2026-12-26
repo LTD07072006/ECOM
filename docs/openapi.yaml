@@ -1469,6 +1469,7 @@ paths:
             application/json:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/parcels:
     get:
       summary: Pilot catalog of available industrial land, factories and
@@ -2099,6 +2100,7 @@ paths:
             application/json:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/memo/{token}/unlock:
     parameters:
       - {name: token, in: path, required: true, schema: {type: string}}
@@ -2909,6 +2911,7 @@ paths:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
     post:
       summary: Save a validated decision scenario snapshot
       requestBody:
@@ -2923,6 +2926,7 @@ paths:
             application/json:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/map/road-route:
     get:
       summary: Resolve road connectivity between a site and a transport facility
