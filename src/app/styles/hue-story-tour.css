@@ -33,7 +33,7 @@
 @media (max-width: 40rem) {
 	.hue-stage .hue-map .hue-route-tools:has([data-tour-status="idle"]) {
 		top: auto;
-		--hue-route-bottom: 8.5rem;
+		--hue-route-bottom: 11.5rem;
 	}
 }
 .hue-story-tour-start,
