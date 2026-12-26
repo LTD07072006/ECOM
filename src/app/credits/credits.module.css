@@ -8,7 +8,7 @@
 
 .sourceList li {
 	color: var(--lane-ink-2);
-	font-size: 0.9375rem;
+	font-size: 1rem;
 	line-height: 1.6;
 }
 
@@ -48,7 +48,7 @@
 
 .provenance dd {
 	color: var(--lane-ink-2);
-	font-size: 0.9375rem;
+	font-size: 1rem;
 	line-height: 1.55;
 }
 
@@ -64,7 +64,7 @@
 
 .caveat {
 	color: var(--lane-ink-2);
-	font-size: 0.9375rem;
+	font-size: 1rem;
 	line-height: 1.65;
 	font-variant-numeric: tabular-nums;
 }

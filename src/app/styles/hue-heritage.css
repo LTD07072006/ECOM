@@ -26,13 +26,10 @@
 .hue-heritage h4 {
 	margin: 0;
 	font-weight: 600;
-	letter-spacing: 0.02em;
 }
 
 .hue-heritage-head h2 {
 	font-size: 0.8125rem;
-	letter-spacing: 0.055em;
-	text-transform: uppercase;
 }
 
 .hue-heritage-head .hue-hint {
@@ -67,8 +64,6 @@
 
 .hue-heritage-block h3 {
 	font-size: 0.875rem;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
 }
 
 .hue-heritage-block h4 {
@@ -80,14 +75,14 @@
 	margin: 0.25rem 0 0;
 	max-inline-size: 78ch;
 	color: var(--lane-ink-2);
-	font-size: 0.7813rem;
+	font-size: 0.8125rem;
 	line-height: 1.45;
 }
 
 .hue-heritage-meta {
 	margin: 0.1875rem 0 0;
 	color: var(--lane-ink-3);
-	font-size: 0.7813rem;
+	font-size: 0.8125rem;
 	font-variant-numeric: tabular-nums;
 	overflow-wrap: anywhere;
 }
@@ -103,8 +98,8 @@
 	color: var(--lane-warning);
 	background: var(--lane-warning-tint);
 	border: 1px solid var(--lane-warning-rule);
-	border-radius: 6px;
-	font-size: 0.7813rem;
+	border-radius: var(--r-ctl);
+	font-size: 0.8125rem;
 	line-height: 1.45;
 }
 
@@ -124,8 +119,6 @@
 	color: var(--lane-ink-3);
 	font-size: 0.75rem;
 	font-weight: 600;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
 }
 
 .hue-heritage
@@ -135,7 +128,7 @@
 	color: var(--lane-ink);
 	background: var(--lane-card);
 	border: 1px solid var(--heritage-rule-strong);
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	font: inherit;
 }
 
@@ -165,8 +158,6 @@
 	color: var(--lane-ink-3);
 	font-size: 0.75rem;
 	font-weight: 600;
-	letter-spacing: 0.05em;
-	text-transform: uppercase;
 }
 
 .hue-heritage-chip {
@@ -175,7 +166,7 @@
 	align-items: center;
 	margin: 0.3125rem 0.5rem 0 0;
 	color: var(--lane-ink-2);
-	font-size: 0.7813rem;
+	font-size: 0.8125rem;
 }
 
 .hue-heritage-actions {
@@ -209,7 +200,7 @@
 	color: var(--lane-ink);
 	background: var(--lane-surface);
 	border: 1px solid var(--heritage-rule-strong);
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	font: inherit;
 	cursor: pointer;
 }
@@ -227,7 +218,7 @@
 
 .hue-heritage a {
 	color: var(--lane-teal-deep);
-	font-size: 0.7813rem;
+	font-size: 0.8125rem;
 	text-underline-offset: 2px;
 }
 
@@ -264,11 +255,9 @@
 	color: var(--lane-ink-2);
 	background: var(--lane-surface);
 	border: 1px solid var(--heritage-rule);
-	border-radius: 999px;
-	font-size: 0.6875rem;
+	border-radius: var(--r-pill);
+	font-size: 0.75rem;
 	font-weight: 600;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
 }
 
 .hue-heritage-badge[data-phase="running"] {
@@ -315,7 +304,7 @@
 	padding: 0.5rem 0.625rem 0.625rem;
 	background: var(--lane-surface);
 	border: 1px solid var(--heritage-rule);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 }
 
 .hue-heritage-detail[data-state="conflict"] {
@@ -325,7 +314,7 @@
 .hue-heritage-table {
 	inline-size: 100%;
 	border-collapse: collapse;
-	font-size: 0.7813rem;
+	font-size: 0.8125rem;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -343,9 +332,7 @@
 
 .hue-heritage-table thead th {
 	color: var(--lane-ink-3);
-	font-size: 0.6875rem;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
+	font-size: 0.75rem;
 }
 
 .hue-heritage-facts {
@@ -358,8 +345,6 @@
 .hue-heritage-facts dt {
 	color: var(--lane-ink-3);
 	font-size: 0.75rem;
-	text-transform: uppercase;
-	letter-spacing: 0.03em;
 }
 
 .hue-heritage-facts dd {
@@ -371,7 +356,7 @@
 	margin: 0;
 	max-inline-size: 84ch;
 	color: var(--lane-ink-2);
-	font-size: 0.7813rem;
+	font-size: 0.8125rem;
 	line-height: 1.45;
 }
 
@@ -382,7 +367,7 @@
 
 .hue-heritage-method summary {
 	color: var(--lane-ink-2);
-	font-size: 0.7813rem;
+	font-size: 0.8125rem;
 	font-weight: 600;
 	cursor: pointer;
 }
@@ -394,14 +379,14 @@
 }
 
 .hue-heritage-method dt {
-	font-size: 0.7813rem;
+	font-size: 0.8125rem;
 	font-weight: 600;
 }
 
 .hue-heritage-method dd {
 	margin: 0.125rem 0 0;
 	color: var(--lane-ink-2);
-	font-size: 0.7813rem;
+	font-size: 0.8125rem;
 	line-height: 1.45;
 }
 

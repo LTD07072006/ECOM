@@ -2,6 +2,17 @@ import { expect, type Page, test } from "@playwright/test";
 
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
+/** A press before hydration is dropped, so press until the rail answers. */
+async function openRail(page: Page) {
+	const rail = page.locator(".hue-rail-fold");
+	await expect(async () => {
+		await rail.click();
+		await expect(rail).toHaveAttribute("aria-expanded", "true", {
+			timeout: 1000,
+		});
+	}).toPass({ timeout: 30000 });
+}
+
 /**
  * The dropdown contract every long public select must satisfy, exercised on the
  * Huế road filters: the surviving consumer of the shared SearchableSelect.
@@ -12,7 +23,7 @@ async function openRoadFilters(page: Page) {
 		.addCookies([{ name: "ecom_locale", value: "en", url: base }]);
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto(`${base}/hue`, { waitUntil: "domcontentloaded" });
-	await page.locator(".hue-rail-fold").click();
+	await openRail(page);
 	const fold = page.locator("details.hue-fold").filter({
 		has: page.getByRole("heading", { name: "Roads and alleys" }),
 	});
@@ -167,15 +178,16 @@ test("the committed filter survives a reload through the URL", async ({
 	page,
 }) => {
 	await openRoadFilters(page);
-	const control = page.getByRole("combobox", { name: "Ward", exact: true });
-	await control.click();
+	const { control } = await expectSearchable(page, "Ward", {
+		minimumOptions: 20,
+	});
 	await control.fill("huong");
 	await control.press("ArrowDown");
 	await control.press("Enter");
+	await expect(control).not.toHaveAttribute("data-value", "");
 	const chosen = await control.getAttribute("data-value");
-	expect(chosen).toBeTruthy();
 	await page.reload({ waitUntil: "domcontentloaded" });
-	await page.locator(".hue-rail-fold").click();
+	await openRail(page);
 	const fold = page.locator("details.hue-fold").filter({
 		has: page.getByRole("heading", { name: "Roads and alleys" }),
 	});

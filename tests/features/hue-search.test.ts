@@ -471,6 +471,11 @@ describe("HueSearch", () => {
 		expect(html).toContain("Xóa tìm kiếm");
 		expect(html).not.toContain('role="listbox"');
 	});
+
+	test("names the pressed chip when it is what hides every match", () => {
+		const html = renderSearch("vi", { initialQuery: "zzzz", filter: "cafe" });
+		expect(html).toContain("Không tìm thấy kết quả trong nhóm “Cà phê”");
+	});
 });
 
 describe("HueSearch quick chips", () => {

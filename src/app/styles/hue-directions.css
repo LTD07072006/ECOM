@@ -21,7 +21,7 @@
 	font-weight: 600;
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	cursor: pointer;
 }
 
@@ -84,7 +84,7 @@
 
 .hue-directions-head h3 {
 	margin: 0;
-	font-size: 0.9375rem;
+	font-size: 1rem;
 	line-height: 1.2;
 }
 
@@ -93,7 +93,7 @@
 	min-inline-size: var(--control-major);
 	min-block-size: var(--control-major);
 	border: 1px solid transparent;
-	border-radius: 999px;
+	border-radius: var(--r-pill);
 	background: transparent;
 	color: var(--lane-ink-2);
 	font-size: 1.125rem;
@@ -111,7 +111,7 @@
 	margin: 0;
 	padding: 0.35rem 0.5rem 0.5rem;
 	border: 1px solid var(--lane-rule);
-	border-radius: 10px;
+	border-radius: var(--r-panel);
 }
 
 .hue-directions-origin legend {
@@ -150,7 +150,7 @@
 .hue-directions-hint {
 	margin: 0;
 	color: var(--lane-ink-3);
-	font-size: 0.6875rem;
+	font-size: 0.75rem;
 	line-height: 1.35;
 }
 
@@ -163,7 +163,7 @@
 	min-block-size: var(--control-minor);
 	padding-inline: 0.7rem;
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	background: var(--lane-surface);
 	color: var(--lane-ink);
 	font: inherit;
@@ -202,7 +202,7 @@
 	display: grid;
 	gap: 0.3rem;
 	padding: 0.5rem 0.55rem;
-	border-radius: 10px;
+	border-radius: var(--r-panel);
 	border: 1px solid var(--lane-rule);
 	background: var(--lane-surface);
 }
@@ -240,7 +240,7 @@
 	inline-size: 1.4rem;
 	block-size: 0.3rem;
 	border: 1px solid #1558b0;
-	border-radius: 999px;
+	border-radius: var(--r-pill);
 	background: #1a73e8;
 	box-shadow: 0 1px 2px rgb(26 115 232 / 24%);
 }

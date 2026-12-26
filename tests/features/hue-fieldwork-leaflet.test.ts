@@ -172,7 +172,7 @@ describe("SSR safety and zero Google billing wiring on /hue/fieldwork", () => {
 		expect(html).toContain('data-basemap-status="loading"');
 		expect(html).not.toContain("hue-map-credits");
 		expect(html).not.toContain("<details");
-		expect(html).not.toContain('data-testid="hue-map-attribution"');
+		expect(html).toContain('data-testid="hue-map-attribution"');
 		expect(html).toContain("Định vị GPS");
 	});
 

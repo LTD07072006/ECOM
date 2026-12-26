@@ -87,11 +87,11 @@
 	min-height: 1.75rem;
 	padding: 0 0.5rem;
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 999px;
+	border-radius: var(--r-pill);
 	background: var(--lane-surface);
 	color: var(--lane-ink);
 	font: inherit;
-	font-size: 0.7188rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 	cursor: pointer;
 }
@@ -120,7 +120,7 @@
 	inline-size: 100%;
 	padding: 0.1875rem 0.25rem;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	background: none;
 	color: var(--lane-ink);
 	font: inherit;
@@ -147,7 +147,7 @@
 .hue-deck-bar-rank {
 	color: var(--lane-ink-3);
 	font-variant-numeric: tabular-nums;
-	font-size: 0.6875rem;
+	font-size: 0.75rem;
 }
 
 .hue-deck-bar-name,
@@ -210,7 +210,7 @@
 	padding: 0;
 	list-style: none;
 	color: var(--lane-ink-3);
-	font-size: 0.7188rem;
+	font-size: 0.75rem;
 }
 
 .hue-deck-legend li {
@@ -245,7 +245,7 @@
 	min-block-size: 2rem;
 	padding: 0 0.625rem;
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	background: var(--lane-card);
 	color: var(--lane-ink);
 	font: inherit;
@@ -315,7 +315,7 @@
 	margin: 0;
 	padding: 0;
 	list-style: none;
-	font-size: 0.7188rem;
+	font-size: 0.75rem;
 	font-variant-numeric: tabular-nums;
 	color: var(--lane-ink-2);
 }
@@ -326,7 +326,7 @@
 	gap: 0.375rem;
 	padding: 0.3125rem 0.5rem;
 	border: 1px solid var(--lane-rule);
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	background: var(--lane-surface);
 	line-height: 1.35;
 }
@@ -358,7 +358,7 @@
 	margin: 0;
 	max-inline-size: 82ch;
 	color: var(--lane-ink-3);
-	font-size: 0.7188rem;
+	font-size: 0.75rem;
 	line-height: 1.45;
 }
 

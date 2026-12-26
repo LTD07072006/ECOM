@@ -130,9 +130,6 @@ export function VerificationPanel({
 		<section className="rf-verify-panel" aria-labelledby={titleId}>
 			<div className="rf-verify-header">
 				<div>
-					<div className="rf-verify-kicker">
-						{isVi ? "KIỂM CHỨNG ĐỊA ĐIỂM" : "VERIFICATION"}
-					</div>
 					<h2 id={titleId}>
 						{isVi ? "Đánh giá" : "Evaluation"}{" "}
 						{evaluation.label ?? evaluation.siteId}

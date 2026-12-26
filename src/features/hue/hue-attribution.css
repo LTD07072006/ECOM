@@ -1,4 +1,5 @@
-/* Hide vendor corner logos and floating attribution overlays across all Huế maps.
+/* Hide vendor corner logos and their own attribution boxes: .hue-map-attribution
+ * below credits the active basemap on every Huế map in one place.
  * Coordinates readouts (.hue-readout, .ol-compare-coords-bar, StudyPointReadout) stay visible. */
 .hue-map .mapboxgl-ctrl-logo,
 .hue-map .maplibregl-ctrl-logo,
@@ -14,34 +15,28 @@
 .heritage-map-shell .maplibregl-ctrl-attrib,
 .ol-compare-map .ol-attribution,
 .fieldwork-leaflet-frame .leaflet-control-attribution,
-.hue-map-attribution,
 .study-engine-badge,
 .hue-customers-engine-badge {
 	display: none !important;
 }
 
-/* Compact, always-visible legal basemap attribution overlay (P0.3).
- * Kept in its own sheet so it stays independent from hue-workspace.css. */
-
+/* Compact, always-visible basemap credit (P0.3): plain text in the bottom-right
+ * corner. A long credit wraps instead of being cut, because the name at its end
+ * is the one the licence asks for. */
 .hue-map-attribution {
 	position: absolute;
 	z-index: 5;
-	inset-block-end: 0.35rem;
-	inset-inline-end: 0.35rem;
-	display: block;
-	max-inline-size: calc(100% - 1rem);
-	padding: 0.2rem 0.5rem;
-	border: 1px solid #c2d2dd;
-	border-radius: 8px;
-	background: rgba(255, 255, 255, 0.94);
+	inset-block-end: 0.25rem;
+	inset-inline-end: 0.25rem;
+	max-inline-size: calc(100% - 0.5rem);
+	padding-inline: 0.375rem;
+	border-radius: var(--r-ctl);
+	background: rgb(255 255 255 / 82%);
 	color: #101f2b;
-	font-size: 0.72rem;
-	line-height: 1.25;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	font-size: 0.75rem;
+	line-height: 1.5rem;
+	text-align: end;
 	pointer-events: none;
-	box-shadow: 0 1px 4px rgb(16 31 43 / 12%);
 }
 
 .hue-map-attribution a {
@@ -91,9 +86,7 @@
 
 .ol-compare-bottom-dock .hue-map-attribution {
 	position: static;
-	inset: auto;
-	max-inline-size: 100%;
-	pointer-events: none;
+	margin-inline-start: auto;
 }
 
 .ol-compare-bottom-dock .ol-compare-coords-bar {
@@ -103,77 +96,22 @@
 	pointer-events: none;
 }
 
-/* StudyMap (MapLibre / WeMap) clears the bottom-right engine badge when present. */
-.study-map:not(.fieldwork-leaflet-frame):not(.ol-compare-map)
-.hue-map-attribution {
-	inset-block-end: 0.5rem;
-	inset-inline-end: 0.5rem;
-	z-index: 4;
-}
-
-.study-map:not(.fieldwork-leaflet-frame):not(.ol-compare-map):has(
-		.study-engine-badge
-	):has(.hue-map-attribution) {
-	--hue-map-modes-lift: 4.7rem;
-}
-
-.study-map:not(.fieldwork-leaflet-frame):not(.ol-compare-map):has(
-		.study-engine-badge
-	)
-	.hue-map-attribution {
-	inset-block-end: 2.55rem;
-	inset-inline-end: 0.5rem;
-	z-index: 4;
-}
-
-/* /hue stage: clear .hue-readout below and lift .hue-route-tools above. */
+/* /hue: the corner stack (readout, basemap strip, tour) starts above the credit. */
 .hue-stage:has(.hue-map-attribution) {
-	--hue-route-bottom: 4.6rem;
+	--hue-credit: 1.5rem;
 }
 
-.hue-stage .hue-map .hue-map-attribution {
-	inset-block-end: 2.55rem;
-	inset-inline-end: 0.5rem;
-	z-index: 4;
-}
-
-/* Tablet / touch width where .hue-readout buttons use 44 px minimum height. */
-@media (min-width: 40.0625rem) and (max-width: 63.999rem) {
-	.hue-stage:has(.hue-map-attribution) {
-		--hue-route-bottom: calc(6.35rem + var(--hue-nav-space, 0px));
-	}
-
-	.hue-stage .hue-map .hue-map-attribution {
-		inset-block-end: calc(4.35rem + var(--hue-nav-space, 0px));
-		inset-inline-end: 0.5rem;
+/* Wherever the bottom nav shows, the credit and .hue-readout clear it together. */
+@media (max-width: 71.9375rem) {
+	.hue-stage .hue-map-attribution {
+		inset-block-end: calc(0.25rem + var(--hue-nav-space, 0px));
 	}
 }
 
-/* Mobile phone: anchor attribution at bottom-right clear of compact MapLibre logo
- * and lift .hue-readout above it so attribution never overlaps readout, modes,
- * toolbox, route tools, or active story tour cards even at 320px × 125% scale. */
+/* The stack above leaves room for one line, so on a 320 px screen with enlarged
+ * text the credit stops growing at 12 px instead of wrapping into the readout. */
 @media (max-width: 40rem) {
-	.hue-stage .hue-map .hue-map-attribution {
-		inset-block-end: 0.25rem;
-		inset-inline-end: 0.5rem;
-		max-inline-size: calc(100% - 3rem);
-	}
-
-	.hue-stage:has(.hue-map-attribution) {
-		--hue-map-modes-lift: 9.25rem;
-	}
-
-	.hue-stage:has(.hue-map-attribution) .hue-readout {
-		inset-block-end: 2.5rem;
-	}
-
-	.hue-stage:has(.hue-map-attribution) .hue-toolbox:not([open]) > summary {
-		inset-block-end: 14rem;
-	}
-
-	.hue-stage:has(.hue-map-attribution)
-		.hue-map
-		.hue-route-tools:has([data-tour-status="idle"]) {
-		--hue-route-bottom: 14rem;
+	.hue-stage .hue-map-attribution {
+		font-size: min(0.75rem, 3.75vw);
 	}
 }

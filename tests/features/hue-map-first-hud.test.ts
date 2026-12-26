@@ -143,7 +143,7 @@ describe("§2.1 · the hero is one 40 px row", () => {
 		expect(pixels(hero, "min-block-size")[0]).toBeLessThanOrEqual(40);
 		expect(pixels(hero, "min-block-size")[0]).toBeGreaterThanOrEqual(32);
 		const title = block(desktop, ".hue-hero h1 {");
-		expect(pixels(title, "font-size")[0]).toBeLessThanOrEqual(15);
+		expect(pixels(title, "font-size")[0]).toBeLessThanOrEqual(16);
 	});
 
 	test("the counts badge is one quiet line of four figures", () => {
@@ -303,18 +303,18 @@ describe("§2.3 · the toolbar floats in the top-right corner", () => {
 });
 
 describe("§2.4 · pill, chips, hover card and the bottom strip shrink", () => {
-	test("the pill is 260 × 34 px at 12.5 px type", () => {
+	test("the pill is 260 × 34 px at 13 px type", () => {
 		const pill = block(search, ".hue-search-pill {");
 		expect(pixels(pill, "max-inline-size")[0]).toBe(260);
 		expect(pixels(pill, "min-block-size")[0]).toBe(34);
 		const field = block(search, ".hue-search-field input {");
-		expect(pixels(field, "font-size")[0]).toBe(12.5);
+		expect(pixels(field, "font-size")[0]).toBe(13);
 	});
 
-	test("the five filter chips are 26 px at 11.5 px type", () => {
+	test("the five filter chips are 26 px at 12 px type", () => {
 		const chip = block(search, ".hue-search-chips button {");
 		expect(pixels(chip, "min-block-size")[0]).toBe(26);
-		expect(pixels(chip, "font-size")[0]).toBe(11.5);
+		expect(pixels(chip, "font-size")[0]).toBe(12);
 		expect(pixels(chip, "padding-inline")[0]).toBe(8);
 		// WCAG 2.5.8: 26 px clears the 24 px minimum target.
 		expect(pixels(chip, "min-block-size")[0]).toBeGreaterThanOrEqual(24);
@@ -325,7 +325,7 @@ describe("§2.4 · pill, chips, hover card and the bottom strip shrink", () => {
 		const hover = block(workspace, ".hue-map-hover {");
 		expect(pixels(hover, "max-inline-size")[0]).toBe(196);
 		expect(hover).toContain("padding: 6px 8px;");
-		expect(pixels(hover, "font-size")[0]).toBe(11);
+		expect(pixels(hover, "font-size")[0]).toBe(12);
 		expect(hover).toContain("line-height: 1.35;");
 		// Below the 44 px corner cluster it must not cover.
 		expect(pixels(hover, "inset-block-start")[0]).toBeGreaterThanOrEqual(36);
@@ -338,7 +338,7 @@ describe("§2.4 · pill, chips, hover card and the bottom strip shrink", () => {
 		expect(pixels(thumb, "inline-size")[0]).toBe(22);
 		expect(pixels(thumb, "block-size")[0]).toBe(16);
 		const name = block(modes, ".hue-map-first .hue-map-mode-name {");
-		expect(pixels(name, "font-size")[0]).toBe(11);
+		expect(pixels(name, "font-size")[0]).toBe(12);
 		const target = block(modes, ".hue-map-first .hue-map-mode {");
 		// 16 px of swatch plus its label, never under a 24 px target.
 		expect(pixels(target, "min-block-size")[0]).toBeGreaterThanOrEqual(24);
@@ -362,10 +362,10 @@ describe("§2.4 · pill, chips, hover card and the bottom strip shrink", () => {
 	test("`Đo và vẽ` and the tour button are 30 px", () => {
 		const summary = block(tools, ".hue-map-first .hue-toolbox > summary {");
 		expect(pixels(summary, "min-block-size")[0]).toBe(30);
-		expect(pixels(summary, "font-size")[0]).toBe(11.5);
+		expect(pixels(summary, "font-size")[0]).toBe(12);
 		const tour = block(workspace, ".hue-map-first .hue-story-tour-start {");
 		expect(pixels(tour, "min-block-size")[0]).toBe(30);
-		expect(pixels(tour, "font-size")[0]).toBe(11.5);
+		expect(pixels(tour, "font-size")[0]).toBe(12);
 	});
 });
 
@@ -473,12 +473,12 @@ describe("§2 the map frame renders its compact chrome", () => {
 		expect(markup).toContain("hue-tools");
 	});
 
-	test("inline credits and floating attribution stay off the map while hueMapCredits keeps every licence for /credits", () => {
+	test("inline credits stay off the map while the compact attribution renders and hueMapCredits keeps every licence for /credits", () => {
 		const markup = renderMap();
 		expect(markup).not.toContain('class="hue-map-credits"');
 		expect(markup).not.toContain("hue-map-credit-hint");
 		expect(markup).not.toContain("<details");
-		expect(markup).not.toContain('data-testid="hue-map-attribution"');
+		expect(markup).toContain('data-testid="hue-map-attribution"');
 		const credits = hueMapCredits({
 			locale: "vi",
 			engine: "maplibre",
