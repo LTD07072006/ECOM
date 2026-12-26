@@ -54,7 +54,7 @@ const copy: Record<Locale, Copy> = {
 		reset: "Về toàn thành phố",
 		inView: "Trong khung nhìn",
 		viewWaiting: "Trong khung nhìn: chưa có bản đồ để đọc phạm vi.",
-		note: "Dân số và diện tích theo hồ sơ sắp xếp 2025; đường và POI theo ảnh chụp OSM 03/12/2026; mẫu gồm 10 điểm công ty OSM và 762 cơ sở Overture Places 18/11/2026 (trong đó 37 DN đã xác minh MST qua VietQR/GDT; không tính 179 điểm chờ duyệt: 9 OSM và 170 Overture). Mỗi điểm không xác minh là vị trí nguồn ghi nhận, không mặc định là pháp nhân hay quy mô. Dân số và diện tích chỉ có theo đơn vị hành chính: khung nhìn đếm đối tượng, không quy đổi dân số. Đoạn đường tính một lần, kể cả khi đi qua hai đơn vị.",
+		note: "Dân số và diện tích theo hồ sơ sắp xếp 2025; đường và POI theo ảnh chụp OSM 03/12/2026; mẫu gồm 10 điểm công ty OSM và 762 cơ sở Overture Places 18/11/2026 (trong đó 38 DN đã xác minh MST qua VietQR/GDT; không tính 179 điểm chờ duyệt: 9 OSM và 170 Overture). Mỗi điểm không xác minh là vị trí nguồn ghi nhận, không mặc định là pháp nhân hay quy mô. Dân số và diện tích chỉ có theo đơn vị hành chính: khung nhìn đếm đối tượng, không quy đổi dân số. Đoạn đường tính một lần, kể cả khi đi qua hai đơn vị.",
 		missing: "{count} đơn vị thiếu số liệu",
 		excluded: "Không tính {count} điểm đang rà soát",
 		labels: {
@@ -104,7 +104,7 @@ const copy: Record<Locale, Copy> = {
 		reset: "Back to the whole city",
 		inView: "In view",
 		viewWaiting: "In view: no map yet to read the camera from.",
-		note: "Population and area follow the 2025 reorganisation profile; roads and POI follow the OSM snapshot of 03/12/2026; the sample includes 10 OSM company points and 762 Overture establishments of 18/11/2026 (including 37 VietQR/GDT-verified active businesses; excluding 179 sites under review: 9 OSM and 170 Overture). Each unverified point is a recorded source position, not a registered business or scale indicator. Population and area exist only per administrative unit: the viewport counts features and never scales population. A road segment is counted once, even when it crosses two units.",
+		note: "Population and area follow the 2025 reorganisation profile; roads and POI follow the OSM snapshot of 03/12/2026; the sample includes 10 OSM company points and 762 Overture establishments of 18/11/2026 (including 38 VietQR/GDT-verified active businesses; excluding 179 sites under review: 9 OSM and 170 Overture). Each unverified point is a recorded source position, not a registered business or scale indicator. Population and area exist only per administrative unit: the viewport counts features and never scales population. A road segment is counted once, even when it crosses two units.",
 		missing: "{count} units lack the figure",
 		excluded: "{count} review points left out",
 		labels: {

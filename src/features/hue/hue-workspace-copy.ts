@@ -135,7 +135,7 @@ const vi: WorkspaceCopy = {
 	// The short name: the hero is one 40 px row above a full-viewport map.
 	heroTitle: "Thị trường TP. Huế",
 	heroLede:
-		"Khảo sát 40 phường, xã theo dân số (tổng hồ sơ theo kỳ dữ liệu 2025), mạng đường, điểm dịch vụ và 772 cơ sở mẫu (10 điểm công ty OSM, 762 cơ sở Overture Places; trong đó 37 DN xác minh VietQR/GDT).",
+		"Khảo sát 40 phường, xã theo dân số (tổng hồ sơ theo kỳ dữ liệu 2025), mạng đường, điểm dịch vụ và 772 cơ sở mẫu (10 điểm công ty OSM, 762 cơ sở Overture Places; trong đó 38 DN xác minh VietQR/GDT).",
 	heroCounts: {
 		units: "{count} phường/xã",
 		roads: "{count} đoạn đường",
@@ -278,7 +278,7 @@ const vi: WorkspaceCopy = {
 					label: "Overture Maps Places",
 					href: "https://docs.overturemaps.org/guides/places/",
 				},
-				" (18/11/2026) và OSM: 772 điểm mẫu (762 Overture, 10 OSM; gồm 37 DN xác minh VietQR/GDT; 179 điểm chờ duyệt gồm 170 Overture và 9 OSM), nguồn meta và Overture, theo ",
+				" (18/11/2026) và OSM: 772 điểm mẫu (762 Overture, 10 OSM; gồm 38 DN xác minh VietQR/GDT; 179 điểm chờ duyệt gồm 170 Overture và 9 OSM), nguồn meta và Overture, theo ",
 				{
 					label: "CDLA-Permissive-2.0",
 					href: "/hue/CDLA-Permissive-2.0.txt",
@@ -365,7 +365,7 @@ const vi: WorkspaceCopy = {
 const en: WorkspaceCopy = {
 	heroTitle: "Huế city market",
 	heroLede:
-		"A study of 40 wards and communes: 2025 population (record total by period), the road network, service points and 772 sample establishments (10 OSM company points, 762 Overture establishments; 37 VietQR/GDT-verified active businesses).",
+		"A study of 40 wards and communes: 2025 population (record total by period), the road network, service points and 772 sample establishments (10 OSM company points, 762 Overture establishments; 38 VietQR/GDT-verified active businesses).",
 	heroCounts: {
 		units: "{count} wards/communes",
 		roads: "{count} road segments",
@@ -508,7 +508,7 @@ const en: WorkspaceCopy = {
 					label: "Overture Maps Places",
 					href: "https://docs.overturemaps.org/guides/places/",
 				},
-				" (18/11/2026) and OSM: 772 sample points (762 Overture, 10 OSM; 37 VietQR/GDT-verified active businesses; 179 under review comprising 170 Overture and 9 OSM), meta and Overture sources, under ",
+				" (18/11/2026) and OSM: 772 sample points (762 Overture, 10 OSM; 38 VietQR/GDT-verified active businesses; 179 under review comprising 170 Overture and 9 OSM), meta and Overture sources, under ",
 				{
 					label: "CDLA-Permissive-2.0",
 					href: "/hue/CDLA-Permissive-2.0.txt",

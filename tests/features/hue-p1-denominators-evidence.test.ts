@@ -7,6 +7,7 @@ import { HueAnalyticsDeck } from "../../src/features/hue/HueAnalyticsDeck";
 import { HueMapFallback } from "../../src/features/hue/HueMap";
 import { HuePointTable } from "../../src/features/hue/HuePointTable";
 import { HueDetailPanel } from "../../src/features/hue/hue-detail-panel";
+import { HUE_ENTERPRISE_DENOMINATORS } from "../../src/features/hue/hue-ward-context";
 import { workspaceCopy } from "../../src/features/hue/hue-workspace-copy";
 import type { Data, Layer } from "../../src/features/hue/model";
 import { PointControls } from "../../src/features/hue/PointControls";
@@ -203,9 +204,9 @@ describe("P1.2 POI denominators (named / total)", () => {
 		expect(deckVi).toContain("2.935");
 		expect(deckVi).toContain("chưa xác minh");
 
-		expect(workspaceCopy.vi.heroLede).toContain("37 DN xác minh VietQR/GDT");
+		expect(workspaceCopy.vi.heroLede).toContain("38 DN xác minh VietQR/GDT");
 		expect(workspaceCopy.en.heroLede).toContain(
-			"37 VietQR/GDT-verified active businesses",
+			"38 VietQR/GDT-verified active businesses",
 		);
 		expect(workspaceCopy.vi.detail.population).toContain(
 			"tổng hồ sơ theo kỳ dữ liệu",
@@ -547,5 +548,39 @@ describe("P1.2 Customers total label and Heritage bridgehead named POIs + CSV", 
 		);
 		expect(htmlVi).not.toContain("85 có tên / 172 POI duy nhất");
 		expect(htmlVi).not.toMatch(/xuất csv/i);
+	});
+
+	test("cross-screen UI copy stays synchronized with published verified business counts", () => {
+		const verified = companies.features.filter(
+			(f) => f.properties?.verifiedBusiness === true,
+		).length;
+		const sampleTotal = companies.features.filter(
+			(f) => f.properties?.sample !== false,
+		).length;
+		const unverifiedSample = sampleTotal - verified;
+		expect(verified).toBe(HUE_ENTERPRISE_DENOMINATORS.verifiedBusinessCount);
+
+		const uiFiles = [
+			"src/features/hue/hue-workspace-copy.ts",
+			"src/features/hue/PointControls.tsx",
+			"src/features/hue/ScopeStats.tsx",
+			"src/features/hue/SiteComparison.tsx",
+			"src/features/hue/market-metrics.ts",
+			"src/features/hue/guide/guide-content.ts",
+			"src/app/credits/page.tsx",
+		];
+		const stalePattern =
+			/\b37(?:\s*(?:DN|VietQR|doanh nghiệp|pháp nhân|of 772|\/772))|\b735\s*(?:điểm|sample)/i;
+		for (const rel of uiFiles) {
+			const content = readFileSync(join(import.meta.dir, "../..", rel), "utf8");
+			expect(content).toContain(String(verified));
+			expect(content).not.toMatch(stalePattern);
+		}
+		const pointControls = readFileSync(
+			join(import.meta.dir, "../../src/features/hue/PointControls.tsx"),
+			"utf8",
+		);
+		expect(pointControls).toContain(`${verified}/${sampleTotal}`);
+		expect(pointControls).toContain(String(unverifiedSample));
 	});
 });

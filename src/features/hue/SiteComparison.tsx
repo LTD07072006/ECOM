@@ -141,7 +141,7 @@ const copy = {
 		method: [
 			[
 				"Nhu cầu",
-				"Mật độ dân số địa bàn tâm × diện tích hình tròn, cộng điểm kinh doanh trong vòng. Mẫu nay gồm 762 cơ sở Overture bên cạnh 10 điểm công ty OSM (trong đó 37 DN đã xác minh VietQR/GDT); loại 179 điểm cần duyệt (9 OSM, 170 Overture). Đã lọc điểm trùng trong 300 m, bản ghi đóng/tạm ngừng và nhiễu phi doanh nghiệp, vẫn có thể sót ngoài phạm vi rà soát. Cột proxy chỉ là phần mật độ × diện tích.",
+				"Mật độ dân số địa bàn tâm × diện tích hình tròn, cộng điểm kinh doanh trong vòng. Mẫu nay gồm 762 cơ sở Overture bên cạnh 10 điểm công ty OSM (trong đó 38 DN đã xác minh VietQR/GDT); loại 179 điểm cần duyệt (9 OSM, 170 Overture). Đã lọc điểm trùng trong 300 m, bản ghi đóng/tạm ngừng và nhiễu phi doanh nghiệp, vẫn có thể sót ngoài phạm vi rà soát. Cột proxy chỉ là phần mật độ × diện tích.",
 			],
 			[
 				"Cạnh tranh",
@@ -267,7 +267,7 @@ const copy = {
 		method: [
 			[
 				"Demand",
-				"Centre-ward population density × circle area, plus business sites in the circle. The 10 OSM company points are supplemented by 762 Overture establishments (including 37 VietQR/GDT-verified active businesses); 179 review sites (9 OSM, 170 Overture) are excluded. Duplicates within 300 m, inactive/suspended tax entities, and clear non-business noise are filtered to review, though misses remain possible. The proxy column is the density × area part alone.",
+				"Centre-ward population density × circle area, plus business sites in the circle. The 10 OSM company points are supplemented by 762 Overture establishments (including 38 VietQR/GDT-verified active businesses); 179 review sites (9 OSM, 170 Overture) are excluded. Duplicates within 300 m, inactive/suspended tax entities, and clear non-business noise are filtered to review, though misses remain possible. The proxy column is the density × area part alone.",
 			],
 			[
 				"Competition",
