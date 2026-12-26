@@ -52,7 +52,7 @@ export function floodVerdict(s: FloodScreening): FloodVerdict {
 		? "partial_data"
 		: severeShare >= 0.1
 			? "high"
-			: mediumOrWorseShare >= 0.1 || s.shareByClass.high > 0
+			: mediumOrWorseShare >= 0.1 || severeShare > 0
 				? "medium"
 				: "low";
 

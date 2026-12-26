@@ -9,17 +9,24 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const DAY_MS = 86_400_000;
+const durationMs = z.number().finite().nonnegative().max(DAY_MS);
+
 const journeyEventSchema = z.object({
 	type: z.literal("journey_performance"),
 	journey: z.string().min(1).max(80),
-	totalMs: z.number().finite().nonnegative().max(86_400_000),
+	totalMs: durationMs,
 	stages: z.object({
-		map: z.number().finite().nonnegative().nullable(),
-		compare: z.number().finite().nonnegative().nullable(),
-		report: z.number().finite().nonnegative().nullable(),
+		map: durationMs.nullable(),
+		compare: durationMs.nullable(),
+		report: durationMs.nullable(),
 	}),
 	completed: z.boolean(),
-	occurredAt: z.number().int().positive(),
+	// Buckets are keyed by this time, so a far-off clock would create rows that retention never reaches.
+	occurredAt: z
+		.number()
+		.int()
+		.refine((value) => Math.abs(Date.now() - value) <= DAY_MS),
 });
 
 export async function POST(request: Request) {

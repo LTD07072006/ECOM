@@ -79,6 +79,13 @@ test("applies high, medium, and low thresholds", () => {
 	expect(
 		floodVerdict({
 			...base,
+			maxDepthClass: "very_high",
+			shareByClass: { low: 0, medium: 0, high: 0, very_high: 0.05 },
+		}).level,
+	).toBe("medium");
+	expect(
+		floodVerdict({
+			...base,
 			maxDepthClass: "low",
 			shareByClass: { low: 0.2, medium: 0, high: 0, very_high: 0 },
 		}).level,
