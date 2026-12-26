@@ -20,8 +20,8 @@ export const SITE_FORMULA_VERSION = "hue-site-score.v2";
 export const SITE_REFERENCE_UNIT = "ward-representative-center-circle";
 
 export const SITE_REFERENCE_UNIT_INFO = {
-	vi: "Mỗi phường có dữ liệu được đại diện bởi 1 tâm (POI ghi nhận gần vị trí trung bình của phường nhất), đánh giá trên cùng vòng bán kính ≤ radiusKm và cùng bộ lọc ngành.",
-	en: "Each covered ward is represented by 1 center (the recorded POI nearest that ward's mean POI position), evaluated over the exact same circle radius ≤ radiusKm and industry filter.",
+	vi: "Mỗi phường có dữ liệu được đại diện bởi 1 tâm (POI ghi nhận gần vị trí trung bình của phường nhất), đánh giá trên cùng bán kính và cùng bộ lọc ngành.",
+	en: "Each covered ward is represented by 1 center (the recorded POI nearest that ward's mean POI position), evaluated over the same radius and industry filter.",
 };
 
 /** Published feature counts; a layer of another size takes the direct path. */

@@ -1,12 +1,12 @@
 "use client";
 
-import "../hue-attribution.css";
 import type { BBox } from "geojson";
 import type { StyleSpecification } from "maplibre-gl";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Locale } from "../../../lib/i18n/locale";
+import { HueBasemapAttribution } from "../HueBasemapAttribution";
 import { hueCoDoPalette } from "../hue-map-palette";
 import {
 	hueLocalContextLayerIds,
@@ -143,11 +143,6 @@ const COPY = {
 		fallbackListLabel: "Địa danh trong khung đang xem",
 		cluster: (count: number, names: string) =>
 			`Cụm ${count} địa danh: ${names}`,
-		attributionLabel: "Ghi công nguồn bản đồ",
-		attributionData: "Dữ liệu: © OpenStreetMap contributors · ODbL 1.0",
-		attributionEngine: "MapLibre GL · BSD 3-Clause",
-		attributionWemap: "Nền: WeMap · © OpenStreetMap contributors",
-		attributionCredits: "Nguồn",
 	},
 	en: {
 		sourceLabel: "Map source",
@@ -177,11 +172,6 @@ const COPY = {
 		fallbackListLabel: "Sights in the current frame",
 		cluster: (count: number, names: string) =>
 			`Cluster of ${count} sights: ${names}`,
-		attributionLabel: "Map source attribution",
-		attributionData: "Data: © OpenStreetMap contributors · ODbL 1.0",
-		attributionEngine: "MapLibre GL · BSD 3-Clause",
-		attributionWemap: "Basemap: WeMap · © OpenStreetMap contributors",
-		attributionCredits: "Credits",
 	},
 } as const;
 
@@ -2017,6 +2007,11 @@ export function HeritageMap({
 					</span>
 				))}
 			</div>
+
+			<HueBasemapAttribution
+				provider={activeSource === "wemap" ? "wemap" : "local"}
+				locale={locale}
+			/>
 
 			<dialog
 				ref={chooser}

@@ -26,8 +26,6 @@
 
 .hue-site-disclosure {
 	margin: 0.375rem 0 0;
-	padding-inline-start: 0.625rem;
-	border-inline-start: 2px solid var(--lane-teal);
 	color: var(--lane-ink-2);
 	font-size: 0.75rem;
 	line-height: 1.5;
@@ -59,7 +57,7 @@
 	font-weight: 600;
 	background: var(--lane-surface);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	cursor: pointer;
 }
 
@@ -93,7 +91,7 @@
 	margin: 0;
 	padding: 0.625rem 0.75rem 0.75rem;
 	border: 1px solid var(--lane-rule);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 }
 
 .hue-site-group legend {
@@ -101,8 +99,6 @@
 	color: var(--lane-ink-3);
 	font-size: 0.75rem;
 	font-weight: 600;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
 }
 
 .hue-site-chiprow {
@@ -120,7 +116,7 @@
 	padding-inline: 0.5rem 0.25rem;
 	background: var(--lane-teal-tint);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 999px;
+	border-radius: var(--r-pill);
 }
 
 .hue-site-pin-name {
@@ -136,7 +132,7 @@
 	line-height: 1;
 	background: transparent;
 	border: 0;
-	border-radius: 999px;
+	border-radius: var(--r-pill);
 }
 
 .hue-site-pin-remove:hover {
@@ -159,7 +155,7 @@
 	font-weight: 400;
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 }
 
 .hue-site-hits,
@@ -201,7 +197,7 @@
 .hue-site-tablewrap {
 	overflow-x: auto;
 	border: 1px solid var(--lane-rule);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 }
 
 .hue-site-table {
@@ -222,8 +218,6 @@
 	color: var(--lane-ink-3);
 	font-size: 0.75rem;
 	font-weight: 600;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
 	background: var(--lane-teal-tint);
 }
 
@@ -255,7 +249,7 @@
 	display: block;
 	margin-block-start: 0.125rem;
 	color: var(--lane-teal-deep);
-	font-size: 0.6875rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 	letter-spacing: 0;
 	text-transform: none;
@@ -267,7 +261,7 @@
 	padding: 0.625rem 0.75rem;
 	background: var(--lane-teal-tint);
 	border: 1px solid var(--lane-rule);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 }
 
 .hue-site-conclusion p {
@@ -322,7 +316,7 @@
 	padding: 0.5rem 0.75rem;
 	background: var(--lane-surface);
 	border: 1px solid var(--lane-rule);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 }
 
 .hue-site-method > summary {
@@ -338,21 +332,21 @@
 }
 
 .hue-site-method dt {
-	font-size: 0.7813rem;
+	font-size: 0.8125rem;
 	font-weight: 700;
 }
 
 .hue-site-method dd {
 	margin: 0.125rem 0 0;
 	color: var(--lane-ink-2);
-	font-size: 0.7813rem;
+	font-size: 0.8125rem;
 	line-height: 1.5;
 	max-inline-size: 90ch;
 }
 
 .hue-site-source-links {
 	margin-block-start: 0.625rem;
-	font-size: 0.7813rem;
+	font-size: 0.8125rem;
 }
 
 .hue-site-source-links a {

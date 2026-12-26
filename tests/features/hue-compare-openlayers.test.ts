@@ -433,7 +433,7 @@ describe("OpenLayersCompareMap & Compare SSR integration and zero default Google
 		expect(htmlVi).not.toContain("hue-map-credits");
 		expect(htmlVi).not.toContain("<details");
 		expect(htmlVi).toContain('class="ol-compare-bottom-dock"');
-		expect(htmlVi).not.toContain('data-testid="hue-map-attribution"');
+		expect(htmlVi).toContain('data-testid="hue-map-attribution"');
 		expect(htmlVi).not.toContain("maps.googleapis.com");
 
 		const htmlEn = renderToStaticMarkup(
@@ -462,7 +462,7 @@ describe("OpenLayersCompareMap & Compare SSR integration and zero default Google
 		expect(htmlEn).toContain("Cursor:");
 		expect(htmlEn).not.toContain("hue-map-credits");
 		expect(htmlEn).not.toContain("<details");
-		expect(htmlEn).not.toContain('data-testid="hue-map-attribution"');
+		expect(htmlEn).toContain('data-testid="hue-map-attribution"');
 		expect(htmlEn).not.toContain("maps.googleapis.com");
 	});
 

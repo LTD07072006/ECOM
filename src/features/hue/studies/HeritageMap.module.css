@@ -81,13 +81,13 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.3rem;
-	border: 1px solid #a98a5d;
-	border-radius: 9px;
-	background: rgba(246, 236, 214, 0.96);
-	color: #3a251c;
-	font-size: 0.82rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: var(--radius-control);
+	background: rgba(255, 255, 255, 0.97);
+	color: var(--lane-ink);
+	font-size: 0.8125rem;
 	font-weight: 600;
-	box-shadow: 0 1px 4px rgb(58 37 28 / 16%);
+	box-shadow: 0 1px 5px rgba(20, 45, 67, 0.14);
 }
 
 .sourceTrigger > span:first-child {
@@ -102,7 +102,7 @@
 }
 
 .sourceTrigger:hover {
-	background: #fbf3df;
+	background: var(--lane-teal-tint);
 }
 
 .sourceTrigger:focus-visible,
@@ -127,10 +127,10 @@
 	padding: 0.35rem;
 	display: grid;
 	gap: 0.2rem;
-	border: 1px solid #a98a5d;
-	border-radius: 10px;
-	background: #fbf3df;
-	color: #3a251c;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: var(--radius-control);
+	background: var(--bg-card);
+	color: var(--lane-ink);
 	box-shadow: 0 6px 18px rgb(58 37 28 / 22%);
 	z-index: 40;
 }
@@ -140,16 +140,16 @@
 	inline-size: 100%;
 	padding: 0.35rem 0.55rem;
 	border: 1px solid transparent;
-	border-radius: 7px;
+	border-radius: var(--r-ctl);
 	background: transparent;
 	color: inherit;
 	text-align: start;
-	font-size: 0.84rem;
+	font-size: 0.875rem;
 }
 
 .sourceOption[aria-checked="true"] {
-	border-color: #9e2a2b;
-	background: #f6e2c1;
+	border-color: var(--accent-teal-deep);
+	background: var(--lane-teal-tint);
 	font-weight: 600;
 }
 
@@ -160,9 +160,9 @@
 
 .sourceDisabledReason {
 	padding: 0 0.4rem 0.2rem;
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 	line-height: 1.35;
-	color: #6b5646;
+	color: var(--lane-ink-3);
 }
 
 .modeDock {
@@ -175,23 +175,23 @@
 	min-block-size: 44px;
 	min-inline-size: 44px;
 	padding: 0;
-	border: 1px solid #a98a5d;
-	border-radius: 9px;
-	background: rgba(246, 236, 214, 0.96);
-	color: #3a251c;
-	font-size: 0.78rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: var(--radius-control);
+	background: rgba(255, 255, 255, 0.97);
+	color: var(--lane-ink);
+	font-size: 0.8125rem;
 	font-weight: 600;
-	box-shadow: 0 1px 4px rgb(58 37 28 / 14%);
+	box-shadow: 0 1px 5px rgba(20, 45, 67, 0.14);
 }
 
 .modeButton[aria-pressed="true"] {
-	border-color: #9e2a2b;
-	background: #9e2a2b;
-	color: #fff8e8;
+	border-color: var(--accent-teal-deep);
+	background: var(--accent-teal-deep);
+	color: #ffffff;
 }
 
 .modeButton:hover:not([aria-pressed="true"]) {
-	background: #fbf3df;
+	background: var(--lane-teal-tint);
 }
 
 /* Keep zoom and rotation in pairs inside the shared rail. */
@@ -216,18 +216,18 @@
 	padding: 0;
 	display: grid;
 	place-items: center;
-	border: 1px solid #a98a5d;
-	border-radius: 10px;
-	background: rgba(246, 236, 214, 0.96);
-	color: #3a251c;
-	font-size: 1.35rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: var(--radius-control);
+	background: rgba(255, 255, 255, 0.97);
+	color: var(--lane-ink);
+	font-size: 1.375rem;
 	font-weight: 600;
 	line-height: 1;
-	box-shadow: 0 1px 4px rgb(58 37 28 / 16%);
+	box-shadow: 0 1px 5px rgba(20, 45, 67, 0.14);
 }
 
 .zoomButton:hover:not(:disabled) {
-	background: #fbf3df;
+	background: var(--lane-teal-tint);
 }
 
 .zoomButton:disabled {
@@ -264,10 +264,10 @@
 	justify-content: center;
 	padding: 0 0.35rem;
 	border: 1px solid #bca57c;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	background: rgba(246, 236, 214, 0.95);
 	color: #3a251c;
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 	line-height: 1;
 	white-space: nowrap;
@@ -285,7 +285,7 @@
 	inline-size: 48px;
 	block-size: 48px;
 	background: transparent;
-	border-radius: 10px;
+	border-radius: var(--r-panel);
 }
 
 .markerWithPhoto {
@@ -301,7 +301,7 @@
 	inline-size: calc(100% - 4px);
 	block-size: calc(100% - 4px);
 	object-fit: cover;
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	display: block;
 }
 
@@ -326,7 +326,7 @@
 	inline-size: 24px;
 	block-size: 24px;
 	padding: 1px;
-	border-radius: 6px;
+	border-radius: var(--r-ctl);
 	background: #f6ecd6;
 	box-shadow: 0 1px 4px rgb(58 37 28 / 28%);
 }
@@ -363,7 +363,7 @@
 	border-radius: 50%;
 	background: #9e2a2b;
 	color: #fff8e8;
-	font-size: 0.9rem;
+	font-size: 0.875rem;
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
 	box-shadow: 0 2px 9px rgb(58 37 28 / 32%);
@@ -381,10 +381,10 @@
 	max-inline-size: calc(100% - 0.7rem);
 	padding: 0.22rem 0.5rem;
 	border: 1px solid #bca57c;
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	background: rgba(246, 236, 214, 0.95);
 	color: #3a251c;
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 	line-height: 1.3;
 	box-shadow: 0 1px 4px rgb(58 37 28 / 12%);
 }
@@ -400,7 +400,7 @@
 	color: #3a251c;
 	background: #fff8e8;
 	border: 1px solid #bca57c;
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	padding: 0.6rem;
 }
 .chooser {
@@ -439,15 +439,15 @@
 	gap: 0.5rem;
 	padding: 0.75rem 0.85rem;
 	border: 1px solid #a98a5d;
-	border-radius: 10px;
+	border-radius: var(--r-panel);
 	background: rgba(246, 236, 214, 0.97);
 	color: #3a251c;
-	font-size: 0.84rem;
+	font-size: 0.875rem;
 	box-shadow: 0 6px 18px rgb(58 37 28 / 18%);
 }
 
 .sourceFailure strong {
-	font-size: 0.95rem;
+	font-size: 1rem;
 }
 
 .sourceFailure p {
@@ -460,10 +460,10 @@
 	min-block-size: 44px;
 	padding: 0.35rem 0.7rem;
 	border: 1px solid #9e2a2b;
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	background: #9e2a2b;
 	color: #fff8e8;
-	font-size: 0.84rem;
+	font-size: 0.875rem;
 	font-weight: 600;
 }
 
@@ -477,10 +477,10 @@
 	gap: 0.7rem;
 	padding: 1rem;
 	border: 1px solid #a98a5d;
-	border-radius: 12px;
+	border-radius: var(--r-panel);
 	background: rgba(246, 236, 214, 0.97);
 	color: #3a251c;
-	font-size: 0.88rem;
+	font-size: 0.875rem;
 	overflow: auto;
 }
 
@@ -505,10 +505,10 @@
 	min-block-size: 44px;
 	padding: 0.35rem 0.6rem;
 	border: 1px solid #a98a5d;
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	background: #fbf3df;
 	color: #3a251c;
-	font-size: 0.84rem;
+	font-size: 0.875rem;
 	text-align: start;
 }
 
@@ -550,7 +550,7 @@
 	}
 
 	.attribution {
-		font-size: 0.66rem;
+		font-size: 0.75rem;
 	}
 }
 

@@ -11,7 +11,7 @@ import {
 } from "react";
 import type { Locale } from "../../../lib/i18n/locale";
 import { formatDecimal, toUtm48N } from "../coordinates";
-import "../hue-attribution.css";
+import { HueBasemapAttribution } from "../HueBasemapAttribution";
 import type { HueRoute } from "../hue-routing";
 import { colors, type Data, type Selection } from "../model";
 import { type Coordinates, distanceKm, pointProperties } from "../points";
@@ -1091,7 +1091,7 @@ export function LeafletFieldworkMap({
 					keyboard: true,
 					icon: L.divIcon({
 						className: "fieldwork-poi-cluster-wrap",
-						html: `<button type="button" class="fieldwork-poi-cluster-pill" aria-label="${escapeHtml(clusterLabel)}" style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 6px;border-radius:999px;background:#0f766e;color:#ffffff;border:1.5px solid #ffffff;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.3);">${item.count}</button>`,
+						html: `<button type="button" class="fieldwork-poi-cluster-pill" aria-label="${escapeHtml(clusterLabel)}" style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 6px;border-radius:999px;background:#0f766e;color:#ffffff;border:1.5px solid #ffffff;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.3);">${item.count}</button>`,
 						iconSize: [28, 24],
 						iconAnchor: [14, 12],
 					}),
@@ -1673,6 +1673,7 @@ export function LeafletFieldworkMap({
 					</button>
 					<button
 						type="button"
+						className="fieldwork-zoom"
 						aria-label={t.zoomIn}
 						onClick={() =>
 							engine === "wemap"
@@ -1684,6 +1685,7 @@ export function LeafletFieldworkMap({
 					</button>
 					<button
 						type="button"
+						className="fieldwork-zoom"
 						aria-label={t.zoomOut}
 						onClick={() =>
 							engine === "wemap"
@@ -1814,6 +1816,16 @@ export function LeafletFieldworkMap({
 				) : (
 					<div ref={containerRef} className="fieldwork-leaflet-canvas" />
 				)}
+				<HueBasemapAttribution
+					provider={
+						engine === "wemap"
+							? wemapStatus === "ready"
+								? "wemap"
+								: "local"
+							: basemap
+					}
+					locale={locale}
+				/>
 			</div>
 		</div>
 	);

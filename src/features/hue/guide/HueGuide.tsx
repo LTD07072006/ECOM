@@ -152,7 +152,6 @@ export function HueGuide({ locale }: { locale: Locale }) {
 		>
 			<article className={styles.sheet}>
 				<header className={styles.hero}>
-					<p className={styles.eyebrow}>{pick(guideMeta.eyebrow, locale)}</p>
 					<h1>{pick(guideMeta.title, locale)}</h1>
 					<p className={styles.lede}>{pick(guideMeta.lede, locale)}</p>
 					<p className={styles.note}>{pick(guideMeta.note, locale)}</p>
@@ -165,7 +164,7 @@ export function HueGuide({ locale }: { locale: Locale }) {
 							<li key={section.id}>
 								<a href={`#${section.id}`}>
 									<span className={styles.tocIndex} aria-hidden="true">
-										{String(index + 1).padStart(2, "0")}
+										{index + 1}
 									</span>
 									<span>{pick(section.nav, locale)}</span>
 								</a>
@@ -181,7 +180,6 @@ export function HueGuide({ locale }: { locale: Locale }) {
 						className={styles.section}
 						aria-labelledby={`${section.id}-title`}
 					>
-						<p className={styles.kicker}>{pick(section.kicker, locale)}</p>
 						<h2 id={`${section.id}-title`}>{pick(section.title, locale)}</h2>
 						{section.lede ? (
 							<p className={styles.sectionLede}>{pick(section.lede, locale)}</p>

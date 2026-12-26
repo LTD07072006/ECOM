@@ -19,13 +19,10 @@
 .hue-river h4 {
 	margin: 0;
 	font-weight: 600;
-	letter-spacing: 0.02em;
 }
 
 .hue-river h2 {
-	font-size: 0.9375rem;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
+	font-size: 1rem;
 }
 
 .hue-river h3 {
@@ -37,7 +34,7 @@
 	margin: 0.125rem 0 0;
 	max-width: 78ch;
 	color: var(--lane-ink-3);
-	font-size: 0.78125rem;
+	font-size: 0.8125rem;
 }
 
 .hue-river section {
@@ -73,8 +70,6 @@
 	color: var(--lane-ink-2);
 	font-size: 0.75rem;
 	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.03em;
 }
 
 .hue-river-table tbody th {
@@ -104,8 +99,7 @@
 .hue-river-codes {
 	display: block;
 	color: var(--lane-ink-3);
-	font-size: 0.71875rem;
-	letter-spacing: 0.04em;
+	font-size: 0.75rem;
 }
 
 .hue-river-warn {
@@ -121,7 +115,7 @@
 	color: var(--lane-teal-deep);
 	background: var(--lane-teal-tint);
 	border: 1px solid var(--river-rule-strong);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	font: inherit;
 	text-align: left;
 	cursor: pointer;

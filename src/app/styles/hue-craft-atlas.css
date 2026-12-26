@@ -15,8 +15,6 @@
 	margin: 0;
 	font-size: 0.8125rem;
 	font-weight: 600;
-	letter-spacing: 0.055em;
-	text-transform: uppercase;
 }
 
 .hue-craft-head .hue-hint {
@@ -43,7 +41,7 @@
 	margin: 0;
 	padding: 0.625rem 0.75rem 0.75rem;
 	border: 1px solid var(--lane-rule);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 }
 
 .hue-craft-filters legend {
@@ -51,8 +49,6 @@
 	color: var(--lane-ink-3);
 	font-size: 0.75rem;
 	font-weight: 600;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
 }
 
 .hue-craft-filters label {
@@ -76,7 +72,7 @@
 	font-size: 0.8125rem;
 	background: var(--bg-card, var(--lane-card));
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 }
 
 .hue-craft-check {
@@ -109,7 +105,7 @@
 	font-weight: 600;
 	background: var(--lane-teal-tint);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 	cursor: pointer;
 }
 
@@ -123,7 +119,7 @@
 .hue-craft-matches {
 	margin: 0;
 	max-inline-size: 44ch;
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 }
 
 .hue-craft-matches {
@@ -151,10 +147,8 @@
 
 .hue-craft-table thead th {
 	color: var(--lane-ink-3);
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 	font-weight: 600;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
 }
 
 .hue-craft-table tbody th[scope="row"] {
@@ -168,7 +162,7 @@
 .hue-craft-craft {
 	display: block;
 	color: var(--lane-ink-3);
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 	font-weight: 500;
 }
 
@@ -225,7 +219,7 @@
 .hue-craft-missing {
 	margin: 0;
 	color: var(--lane-ink-3);
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-style: italic;
 }
 
@@ -240,7 +234,6 @@
 	margin: 0;
 	font-size: 0.8125rem;
 	font-weight: 600;
-	letter-spacing: 0.03em;
 }
 
 .hue-craft-board .hue-hint {
@@ -260,7 +253,7 @@
 	padding: 0.65rem 0.75rem 0.75rem;
 	background: var(--lane-surface);
 	border: 1px solid var(--lane-rule);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 }
 
 .hue-craft-card h4 {
@@ -278,10 +271,8 @@
 
 .hue-craft-card dt {
 	color: var(--lane-ink-3);
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 	font-weight: 600;
-	letter-spacing: 0.02em;
-	text-transform: uppercase;
 }
 
 .hue-craft-card dd {
@@ -294,7 +285,7 @@
 }
 
 .hue-craft-link {
-	font-size: 0.74rem;
+	font-size: 0.75rem;
 }
 
 .hue-craft-link.is-solid {
@@ -314,7 +305,7 @@
 	gap: 0.35rem 0.6rem;
 	margin: 0;
 	color: var(--lane-ink-3);
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 }
 
 .hue-craft-note fieldset {
@@ -323,23 +314,21 @@
 	margin: 0;
 	padding: 0.6rem 0.75rem 0.75rem;
 	border: 1px solid var(--lane-rule);
-	border-radius: 8px;
+	border-radius: var(--r-ctl);
 }
 
 .hue-craft-note legend {
 	padding: 0 0.25rem;
 	color: var(--lane-ink-3);
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 600;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
 }
 
 .hue-craft-note label {
 	display: grid;
 	gap: 0.25rem;
 	color: var(--lane-ink-3);
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 }
 
@@ -402,7 +391,7 @@
 	margin: 0;
 	max-inline-size: 88ch;
 	color: var(--lane-ink-2);
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	line-height: 1.45;
 }
 

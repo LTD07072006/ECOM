@@ -852,8 +852,8 @@ export function Customers({
 								<strong>
 									{industryLabel(scope.industry, locale)} ·{" "}
 									{scope.radiusKm < 1
-										? `${formatNumber(locale, scope.radiusKm * 1000)} m`
-										: `${formatNumber(locale, scope.radiusKm)} km`}
+										? `${formatNumber(locale, scope.radiusKm * 1000)}\u00a0m`
+										: `${formatNumber(locale, scope.radiusKm)}\u00a0km`}
 								</strong>
 								.
 							</>
@@ -884,12 +884,6 @@ export function Customers({
 								: `${selectedWards.length > 1 ? `Areas (${selectedWards.length})` : "Area"}: ${selectedWards.join(", ")}`}
 						</span>
 					) : null}
-					<span>{industryLabel(scope.industry, locale)}</span>
-					<span>
-						{scope.radiusKm < 1
-							? `${formatNumber(locale, scope.radiusKm * 1000)} m`
-							: `${formatNumber(locale, scope.radiusKm)} km`}
-					</span>
 					{centers.length === 2 ? (
 						<button
 							type="button"
@@ -967,23 +961,25 @@ export function Customers({
 								</p>
 							) : null}
 							<p>{c.placeFirstNote}</p>
-							<button
-								type="button"
-								aria-pressed={armed}
-								onClick={() => setArmed((value) => !value)}
-							>
-								{armed ? c.armPickCancel : c.placeFirst}
-							</button>
-							<button
-								type="button"
-								className="hue-customers-secondary-action"
-								onClick={() => {
-									setCenters(demoCenters.slice(0, 2));
-									setArmed(false);
-								}}
-							>
-								{c.loadExamples}
-							</button>
+							<div className="hue-customers-empty-actions">
+								<button
+									type="button"
+									aria-pressed={armed}
+									onClick={() => setArmed((value) => !value)}
+								>
+									{armed ? c.armPickCancel : c.placeFirst}
+								</button>
+								<button
+									type="button"
+									className="hue-customers-secondary-action"
+									onClick={() => {
+										setCenters(demoCenters.slice(0, 2));
+										setArmed(false);
+									}}
+								>
+									{c.loadExamples}
+								</button>
+							</div>
 						</div>
 					) : null}
 				</div>
@@ -1079,7 +1075,11 @@ export function Customers({
 						</button>
 					) : null}
 					{!data.roads && (
-						<button type="button" onClick={loadRoads}>
+						<button
+							type="button"
+							className="hue-customers-load"
+							onClick={loadRoads}
+						>
 							{locale === "vi" ? "Tải lớp đường" : "Load the road layer"}
 						</button>
 					)}

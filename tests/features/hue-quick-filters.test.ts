@@ -7,7 +7,6 @@ import {
 	quickFilterEntries,
 	quickFilters,
 	searchResultSight,
-	searchRowGlyph,
 } from "../../src/features/hue/hue-quick-filters";
 import type { Data, Layer } from "../../src/features/hue/model";
 import {
@@ -108,11 +107,11 @@ describe("quickFilters", () => {
 			"companies",
 		]);
 		for (const chip of quickFilters) {
-			expect(chip.glyph.length).toBeGreaterThan(0);
 			expect(chip.label.vi.length).toBeGreaterThan(0);
 			expect(chip.label.en.length).toBeGreaterThan(0);
 			expect(chip.label.vi).not.toBe(chip.label.en);
 		}
+		expect(new Set(quickFilters.map((chip) => chip.icon)).size).toBe(5);
 	});
 
 	test("counts each chip from the points on screen, and sights from the catalogue", () => {
@@ -276,17 +275,5 @@ describe("result rows", () => {
 		expect(
 			searchResultSight(index.find((e) => e.name === "Cafe 116") as never),
 		).toBeNull();
-	});
-
-	test("gives every row a glyph a reader can tell apart", () => {
-		const byName = (name: string) =>
-			searchRowGlyph(index.find((entry) => entry.name === name) as never);
-		expect(byName("Cafe 116")).toBe("☕");
-		expect(byName("Nhà hàng Bốn Mùa")).toBe("🍜");
-		expect(byName("Khách sạn Hương Giang")).toBe("🏨");
-		expect(byName("Ngọ Môn")).toBe("⛩");
-		expect(byName("Công ty TNHH Mỹ Hoàng")).toBe("🏢");
-		expect(byName("Phường Phú Xuân")).toBe("🏘");
-		expect(byName("Cầu Phú Xuân")).toBe("🛣");
 	});
 });

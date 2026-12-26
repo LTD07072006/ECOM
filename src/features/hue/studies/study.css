@@ -1,6 +1,7 @@
 .hue-study {
 	max-inline-size: 100rem;
 	margin-inline: auto;
+	font-size: 0.875rem;
 	line-height: 1.5;
 	overflow-wrap: anywhere;
 }
@@ -8,12 +9,12 @@
 	margin: 0 0 0.65rem;
 }
 .hue-study h1 {
-	font-size: clamp(1.35rem, 2vw, 2rem);
+	font-size: var(--text-2xl);
 	line-height: 1.2;
 	letter-spacing: -0.025em;
 }
 .hue-study h2 {
-	font-size: 1.15rem;
+	font-size: 1.125rem;
 	line-height: 1.35;
 }
 .hue-study h3 {
@@ -52,18 +53,19 @@
 }
 .study-heading a {
 	font-weight: 600;
-	font-size: 0.9rem;
 }
 .study-heading .study-actions {
 	gap: 0.5rem;
 }
-.study-heading .study-actions a {
+.study-heading .study-actions :is(a, button) {
 	display: inline-flex;
 	align-items: center;
+	min-block-size: 2.65rem;
 	padding: 0.45rem 0.75rem;
 	border-radius: var(--r-ctl);
 	border: 1px solid var(--line-strong);
 	background: var(--surface);
+	font-weight: 600;
 	text-decoration: none;
 	color: var(--ink-2);
 }
@@ -115,8 +117,8 @@
 	flex: 0 0 auto;
 }
 .study-map .hue-map-mode-name {
-	max-inline-size: 5.5rem;
-	font-size: 0.5938rem;
+	max-inline-size: 6.5rem;
+	font-size: 0.75rem;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -164,7 +166,7 @@
 	border-radius: 50%;
 	background: var(--shell-ink);
 	color: white;
-	font-size: 0.6875rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 }
 .study-point-geo {
@@ -204,14 +206,25 @@
 	max-inline-size: 100%;
 	min-block-size: 2.65rem;
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 0.4rem;
+	border-radius: var(--r-ctl);
 	background: var(--lane-card);
 	color: var(--lane-ink);
 	padding: 0.45rem 0.7rem;
 	font: inherit;
 }
+.hue-study :where(button) {
+	font-weight: 500;
+}
 .hue-study :where(button, summary, select) {
 	cursor: pointer;
+}
+.hue-study :where(summary) {
+	padding-block: 0.25rem;
+	font-weight: 600;
+}
+.hue-study summary::marker {
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
 }
 .hue-study :where(button:hover:not(:disabled)) {
 	background: var(--lane-teal-tint);
@@ -268,7 +281,7 @@
 		white-space: nowrap;
 	}
 	.study-map .hue-tools button {
-		font-size: 0.78rem;
+		font-size: 0.8125rem;
 		padding-inline: 0.35rem;
 	}
 }

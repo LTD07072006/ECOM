@@ -928,8 +928,8 @@ function buildVerdict(params: {
 			rankReversal: null,
 			financeConflict,
 			headline: {
-				vi: "Chưa chọn điểm so sánh — hãy chọn điểm A, rồi B (có thể thêm C)",
-				en: "No sites selected — choose site A, then B (optionally C)",
+				vi: "Chưa chọn điểm so sánh. Chọn điểm A, rồi B (có thể thêm C).",
+				en: "No sites selected. Choose site A, then B (optionally C).",
 			},
 			bullets: {
 				vi: [

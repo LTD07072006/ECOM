@@ -38,7 +38,7 @@ describe("Heritage map keeps Cố đô as its first source", () => {
 			expect(html).toContain('data-map-engine="maplibre"');
 			expect(html).toContain('data-map-source="codoco"');
 			expect(html).toContain("Cố đô");
-			expect(html).not.toContain('data-testid="hue-map-attribution"');
+			expect(html).toContain('data-testid="hue-map-attribution"');
 			expect(html).not.toContain("MapLibre GL · BSD 3-Clause");
 			expect(html).not.toContain('data-map-source="wemap"');
 		}
@@ -47,7 +47,7 @@ describe("Heritage map keeps Cố đô as its first source", () => {
 	test("English copy stays bilingual", () => {
 		const html = renderHeritageMap(false, "en");
 		expect(html).toContain("Map source: Cố đô");
-		expect(html).not.toContain('data-testid="hue-map-attribution"');
+		expect(html).toContain('data-testid="hue-map-attribution"');
 	});
 });
 
@@ -89,8 +89,10 @@ describe("WeMap is a lazy genuine 2D SDK source", () => {
 		expect(source).toContain("WeMap is not configured");
 		expect(source).toContain("Không tải được WeMap");
 		expect(source).toContain("WeMap could not be loaded");
-		expect(source).toContain("Nền: WeMap");
-		expect(source).toContain("Basemap: WeMap");
+		// The credit line follows the active source.
+		expect(source).toContain(
+			'provider={activeSource === "wemap" ? "wemap" : "local"}',
+		);
 	});
 
 	test("tears down a failed or superseded switch with a request guard", () => {

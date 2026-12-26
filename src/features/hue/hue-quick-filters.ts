@@ -13,8 +13,8 @@
  */
 import type { Locale } from "../../lib/i18n/locale";
 import { matchesIndustry } from "./competition";
+import type { HueIconKey } from "./hue-map-icons";
 import { featuredLandmarkIds } from "./map-icons";
-import { marketCategoryOf } from "./market-categories";
 import type { Data } from "./model";
 import { coordinatesText, kindLabel, pointProperties } from "./points";
 import { type Sight, sightById, sightFeature, sights } from "./sights-data";
@@ -34,24 +34,27 @@ export type QuickFilterId =
 
 export type QuickFilter = {
 	id: QuickFilterId;
-	/** Emoji only decorates; the label always carries the meaning. */
-	glyph: string;
+	icon: HueIconKey;
 	label: Record<Locale, string>;
 };
 
 /** Chip order as the spec draws it, food first and businesses last. */
 export const quickFilters: readonly QuickFilter[] = [
-	{ id: "cafe", glyph: "☕", label: { vi: "Cà phê", en: "Cafés" } },
+	{ id: "cafe", icon: "coffee", label: { vi: "Cà phê", en: "Cafés" } },
 	{
 		id: "restaurant",
-		glyph: "🍜",
+		icon: "utensils",
 		label: { vi: "Nhà hàng", en: "Restaurants" },
 	},
-	{ id: "hotel", glyph: "🏨", label: { vi: "Khách sạn", en: "Hotels" } },
-	{ id: "sights", glyph: "⛩️", label: { vi: "Di tích", en: "Sights" } },
+	{
+		id: "hotel",
+		icon: "bed-double",
+		label: { vi: "Khách sạn", en: "Hotels" },
+	},
+	{ id: "sights", icon: "landmark", label: { vi: "Di tích", en: "Sights" } },
 	{
 		id: "companies",
-		glyph: "🏢",
+		icon: "building-2",
 		label: { vi: "Doanh nghiệp", en: "Businesses" },
 	},
 ];
@@ -188,36 +191,6 @@ export function searchResultSight(
 ): Sight | null {
 	const id = entry?.feature.properties?.id;
 	return typeof id === "string" ? sightById(id) : null;
-}
-
-const glyphByKind: Record<string, string> = {
-	cafe: "☕",
-	restaurant: "🍜",
-	hotel: "🏨",
-	school: "🎓",
-	shop: "🛒",
-	marketplace: "🛒",
-	hospital: "🏥",
-	pharmacy: "🏥",
-};
-
-const glyphByRole: Record<HueEntry["role"], string> = {
-	wards: "🏘",
-	roads: "🛣",
-	pois: "📍",
-	companies: "🏢",
-	city: "🏙",
-};
-
-/** One glyph per row, so a result list reads without its text. */
-export function searchRowGlyph(entry: HueEntry): string {
-	if (entry.role === "pois") {
-		const kind = pointProperties(entry.feature).kind;
-		if (sightIds.has(pointProperties(entry.feature).id)) return "⛩";
-		if (marketCategoryOf(kind) === "tourism") return "⛩";
-		return glyphByKind[kind] ?? glyphByRole.pois;
-	}
-	return glyphByRole[entry.role];
 }
 
 /**
