@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useI18n } from "../lib/i18n/provider";
 
 const HUE_NAV_ITEMS = [
@@ -14,8 +15,30 @@ const HUE_NAV_ITEMS = [
 ] as const;
 
 export function SiteFooter() {
+	const pathname = usePathname();
 	const { t, locale } = useI18n();
 	const vi = locale === "vi";
+
+	if (pathname === "/hue/heritage" || pathname === "/hue/heritage/") {
+		return (
+			<footer className="site-footer site-footer--compact">
+				<nav
+					className="site-footer-compact-bar"
+					aria-label={vi ? "Nguồn và pháp lý" : "Provenance and legal"}
+				>
+					<Link href="/credits" prefetch={false}>
+						{vi ? "Nguồn dữ liệu & giấy phép" : "Data credits & licences"}
+					</Link>
+					<Link href="/privacy/inquiries" prefetch={false}>
+						{vi ? "Quyền riêng tư" : "Privacy"}
+					</Link>
+					<Link href="/inquiries/status" prefetch={false}>
+						{vi ? "Tra cứu yêu cầu hỗ trợ" : "Track a support request"}
+					</Link>
+				</nav>
+			</footer>
+		);
+	}
 
 	return (
 		<footer className="site-footer">

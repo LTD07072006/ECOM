@@ -52,7 +52,7 @@
 /* Heritage fills one dynamic viewport under the measured header row. */
 body:has(.heritage-map-shell) {
 	display: grid;
-	grid-template-rows: auto minmax(0, 1fr);
+	grid-template-rows: auto minmax(0, 1fr) auto;
 	height: 100dvh;
 	min-height: 0;
 	overflow: hidden;
@@ -696,6 +696,9 @@ body:has(main [data-map-engine="openlayers"])
 	body:has(.heritage-map-shell) .hue-mobile-nav {
 		grid-row: 3;
 	}
+	body:has(.heritage-map-shell) .site-footer--compact {
+		display: none;
+	}
 
 	.hue-mobile-nav a[aria-current="page"] {
 		color: var(--lane-teal);
@@ -753,6 +756,33 @@ body:has(main [data-map-engine="openlayers"])
 	color: var(--lane-ink-2);
 	font-size: var(--text-sm);
 	line-height: 1.5;
+}
+
+.site-footer.site-footer--compact {
+	margin-top: 0;
+	padding: 0;
+}
+
+.site-footer--compact .site-footer-compact-bar {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 1rem;
+	width: min(100%, var(--shell-width));
+	margin-inline: auto;
+	padding: 0.25rem var(--shell-gutter);
+	font-size: 0.75rem;
+	line-height: 1.3;
+}
+
+.site-footer--compact .site-footer-compact-bar a {
+	color: var(--lane-ink-2);
+	text-decoration: none;
+}
+
+.site-footer--compact .site-footer-compact-bar a:hover {
+	color: var(--lane-teal);
+	text-decoration: underline;
 }
 
 .site-footer-inner {
