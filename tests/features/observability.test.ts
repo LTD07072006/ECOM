@@ -98,4 +98,21 @@ describe("observability telemetry", () => {
 		});
 		expect(getJourneyEvents()).toHaveLength(1);
 	});
+
+	test("keeps the in-memory journey list bounded", () => {
+		clearJourneyEvents();
+		for (let totalMs = 0; totalMs < 1_005; totalMs += 1)
+			recordJourneyEvent({
+				type: "journey_performance",
+				journey: "map-compare-report",
+				totalMs,
+				stages: { map: null, compare: null, report: null },
+				completed: true,
+				occurredAt: Date.now(),
+			});
+		const kept = getJourneyEvents();
+		clearJourneyEvents();
+		expect(kept).toHaveLength(1_000);
+		expect(kept[0].totalMs).toBe(5);
+	});
 });

@@ -103,6 +103,7 @@ export function getTelemetryStore() {
 
 export function recordJourneyEvent(event: JourneyEvent): void {
 	journeyEvents.push(event);
+	if (journeyEvents.length > MAX_JOURNEY_EVENTS) journeyEvents.shift();
 	for (const telemetryEvent of journeyMetricToTelemetryEvents(event))
 		telemetryStore.record(telemetryEvent);
 }
@@ -148,4 +149,5 @@ export function journeyMetricToTelemetryEvents(
 	);
 }
 
+const MAX_JOURNEY_EVENTS = 1_000;
 const journeyEvents: JourneyEvent[] = [];

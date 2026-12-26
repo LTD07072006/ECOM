@@ -16,6 +16,7 @@ import {
 	resolveAiModel,
 } from "./client";
 import { redactPii } from "./investor-chat-intent";
+import { DEFAULT_TOTAL_BUDGET_MS } from "./openai-compatible-chat";
 import {
 	groundRequest,
 	parseScreeningRules,
@@ -75,6 +76,7 @@ export type ScreeningResponse = {
 export async function interpretQuery(
 	query: string,
 	useClaude: boolean,
+	signal?: AbortSignal,
 ): Promise<{ request: ScreeningRequest; parser: string; warnings: string[] }> {
 	const { sanitized, redactedKinds } = redactPii(query);
 	const warnings: string[] =
@@ -85,17 +87,21 @@ export async function interpretQuery(
 			: [];
 	if (useClaude && aiConfigured()) {
 		try {
-			const response = await anthropic().beta.messages.parse({
-				model: resolveAiModel("screening"),
-				max_tokens: 4096,
-				...REFUSAL_FALLBACK,
-				system: SYSTEM,
-				output_config: {
-					effort: "low",
-					format: betaZodOutputFormat(screeningRequestSchema),
+			const budget = AbortSignal.timeout(DEFAULT_TOTAL_BUDGET_MS);
+			const response = await anthropic().beta.messages.parse(
+				{
+					model: resolveAiModel("screening"),
+					max_tokens: 4096,
+					...REFUSAL_FALLBACK,
+					system: SYSTEM,
+					output_config: {
+						effort: "low",
+						format: betaZodOutputFormat(screeningRequestSchema),
+					},
+					messages: [{ role: "user", content: sanitized }],
 				},
-				messages: [{ role: "user", content: sanitized }],
-			});
+				{ signal: signal ? AbortSignal.any([signal, budget]) : budget },
+			);
 			if (response.stop_reason !== "refusal" && response.parsed_output) {
 				const grounded = groundRequest(sanitized, response.parsed_output);
 				return {
@@ -144,11 +150,13 @@ async function parkPower(parkIds: string[]) {
 export async function runScreening(
 	query: string,
 	useClaude: boolean,
+	signal?: AbortSignal,
 ): Promise<ScreeningResponse> {
 	const { sanitized } = redactPii(query);
 	const { request, parser, warnings } = await interpretQuery(
 		sanitized,
 		useClaude,
+		signal,
 	);
 	const provinceCodes = [
 		...new Set(
@@ -295,14 +303,17 @@ export async function runScreening(
 		let gatewayMinutes: number | null = null;
 		if (request.gateway) {
 			const g = request.gateway;
-			const near = await getNearInfra(parcel.centroid.lng, parcel.centroid.lat);
+			const near = await getNearInfra(
+				parcel.centroid.lng,
+				parcel.centroid.lat,
+			).catch(() => null);
 			const wanted = g.name ? normalizeProvinceName(g.name) : null;
 			const crow = (p: { lat: number; lng: number }) =>
 				(p.lat - parcel.centroid.lat) ** 2 +
 				((p.lng - parcel.centroid.lng) *
 					Math.cos((parcel.centroid.lat * Math.PI) / 180)) **
 					2;
-			const candidates: TravelTarget[] = near
+			const candidates: TravelTarget[] = (near ?? [])
 				.filter((p) => p.kind === g.kind)
 				.filter(
 					(p) => !wanted || normalizeProvinceName(p.name).includes(wanted),
@@ -315,7 +326,9 @@ export async function runScreening(
 					id: "gateway",
 					label,
 					status: "unknown",
-					detail: "Bản phát hành dữ liệu chưa có điểm hạ tầng này",
+					detail: near
+						? "Bản phát hành dữ liệu chưa có điểm hạ tầng đang hoạt động này"
+						: "Tạm thời chưa đọc được dữ liệu hạ tầng — chưa thể đánh giá",
 					source: null,
 				});
 			else {

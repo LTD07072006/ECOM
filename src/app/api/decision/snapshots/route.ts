@@ -1,9 +1,14 @@
 import { z } from "zod";
+import { parseDecisionScenarioSnapshot } from "../../../../features/decision/decision-snapshot";
 import {
 	createDecisionScenarioSnapshot,
 	getDecisionScenarioSnapshot,
 } from "../../../../features/decision/decision-snapshot-repository";
-import { boundedQuery, observeApi } from "../../../../lib/api-operations";
+import {
+	boundedQuery,
+	errorCode,
+	observeApi,
+} from "../../../../lib/api-operations";
 import { error, json, readBoundedJson } from "../../../../lib/http";
 
 export const dynamic = "force-dynamic";
@@ -21,14 +26,22 @@ export async function POST(request: Request) {
 			})
 			.safeParse(body.value);
 		if (!parsed.success) return error("Invalid decision snapshot.", 400);
+		const input = parseDecisionScenarioSnapshot(
+			JSON.stringify(parsed.data.snapshot),
+		);
+		if (!input || !idSchema.safeParse(input.snapshotId).success)
+			return error("Invalid decision snapshot.", 400);
 		try {
 			const snapshot = await createDecisionScenarioSnapshot({
-				snapshot: parsed.data.snapshot as never,
+				snapshot: input,
 				createdBy: parsed.data.createdBy,
 			});
 			return json({ snapshot }, { status: 201 });
-		} catch {
-			return error("Invalid decision snapshot.", 400);
+		} catch (cause) {
+			// SQLSTATE classes 22 and 23: the caller's data (bad value, duplicate id), not an outage.
+			if (/^2[23]/.test(errorCode(cause)))
+				return error("Invalid decision snapshot.", 400);
+			throw cause;
 		}
 	});
 }

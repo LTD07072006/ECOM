@@ -101,6 +101,26 @@ export type ChatMarketActorEvidence = {
 	verifiedAt: string | null;
 };
 
+export type ChatEvidenceSource = "parcels" | "surveys" | "marketActors";
+
+export const unavailableSourceText: Record<
+	ChatEvidenceSource,
+	{ vi: string; en: string }
+> = {
+	parcels: {
+		vi: "Danh mục lô KCN tạm thời không đọc được, vui lòng thử lại sau.",
+		en: "The industrial parcel catalog is temporarily unavailable. Please try again later.",
+	},
+	surveys: {
+		vi: "Dữ liệu khảo sát khách hàng tạm thời không đọc được, vui lòng thử lại sau.",
+		en: "Customer survey data is temporarily unavailable. Please try again later.",
+	},
+	marketActors: {
+		vi: "Dữ liệu đối thủ và nhà cung cấp tạm thời không đọc được, vui lòng thử lại sau.",
+		en: "Competitor and supplier data is temporarily unavailable. Please try again later.",
+	},
+};
+
 export type ChatEvidenceBundle = {
 	provinces: ChatProvinceEvidence[];
 	parcels: ChatParcelEvidence[];
@@ -108,6 +128,8 @@ export type ChatEvidenceBundle = {
 	incentives: ChatIncentiveEvidence[];
 	surveys: ChatSurveyEvidence[];
 	marketActors?: ChatMarketActorEvidence[];
+	/** Sources whose read failed: an empty list there is an outage, not an answer. */
+	unavailable?: ChatEvidenceSource[];
 	citations: ChatCitation[];
 	dataGaps: string[];
 	geographyIds: string[];
@@ -433,6 +455,8 @@ export function composeDeterministicReply(
 ): GroundedChatResult {
 	const sections: string[] = [];
 	const numLocale = locale === "vi" ? "vi-VN" : "en-US";
+	const unavailable = (source: ChatEvidenceSource) =>
+		evidence.unavailable?.includes(source) ?? false;
 
 	if (
 		context.intents.includes("general_help") &&
@@ -486,7 +510,9 @@ export function composeDeterministicReply(
 		context.intents.includes("parcels") ||
 		context.intents.includes("flood")
 	) {
-		if (evidence.parcels.length === 0) {
+		if (unavailable("parcels")) {
+			sections.push(unavailableSourceText.parcels[locale]);
+		} else if (evidence.parcels.length === 0) {
 			sections.push(
 				locale === "vi"
 					? "Mặt bằng KCN & ngập lụt: Chưa có lô KCN phù hợp trong danh mục đã công bố cho địa bàn đang hỏi."
@@ -551,7 +577,9 @@ export function composeDeterministicReply(
 		const verifiedSurveys = evidence.surveys.filter(
 			(s) => s.verified && !s.isDemo,
 		);
-		if (verifiedSurveys.length === 0) {
+		if (unavailable("surveys")) {
+			sections.push(unavailableSourceText.surveys[locale]);
+		} else if (verifiedSurveys.length === 0) {
 			sections.push(
 				locale === "vi"
 					? "Hiện chưa có nghiên cứu khảo sát thực tế được xác minh độc lập cho lựa chọn này. Không thể suy ra nhu cầu từ mật độ dân số hay dữ liệu mẫu."
@@ -572,7 +600,9 @@ export function composeDeterministicReply(
 
 	if (context.intents.includes("competition")) {
 		const verifiedActors = evidence.marketActors ?? [];
-		if (verifiedActors.length === 0) {
+		if (unavailable("marketActors")) {
+			sections.push(unavailableSourceText.marketActors[locale]);
+		} else if (verifiedActors.length === 0) {
 			sections.push(marketActorDataGap[locale]);
 		} else {
 			const header =

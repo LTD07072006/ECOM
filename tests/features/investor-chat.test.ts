@@ -1,5 +1,10 @@
-import { expect, test } from "bun:test";
-import { AI_MODEL, resolveAiModel } from "../../src/features/ai/client";
+import { expect, spyOn, test } from "bun:test";
+import {
+	AI_MODEL,
+	anthropic,
+	resolveAiModel,
+} from "../../src/features/ai/client";
+import { runInvestorChat } from "../../src/features/ai/investor-chat";
 import {
 	type ChatEvidenceBundle,
 	composeDeterministicReply,
@@ -196,4 +201,64 @@ test("verifyChatReply rejects fabricated numbers and unknown citation IDs, and e
 	]);
 	expect(validLegal.answer).toContain("không thay thế tư vấn luật sư");
 	expect(validLegal.suggestInquiry).toBe(true);
+});
+
+test("composeDeterministicReply says a source is unreachable instead of reporting no records", () => {
+	const query = "Có lô đất công nghiệp, đối thủ và khảo sát nhu cầu nào?";
+	const context = extractChatContext([{ role: "user", content: query }]);
+	context.intents = ["parcels", "competition", "survey_needs"];
+	const evidence = { ...sampleEvidence(), parcels: [], marketActors: [] };
+	const outage = composeDeterministicReply(
+		context,
+		{ ...evidence, unavailable: ["parcels", "surveys", "marketActors"] },
+		"vi",
+	);
+	expect(outage.answer.match(/tạm thời không đọc được/g)).toHaveLength(3);
+	expect(outage.answer).not.toContain("Chưa có");
+	expect(outage.answer).not.toContain("chưa có nghiên cứu");
+
+	const empty = composeDeterministicReply(context, evidence, "vi");
+	expect(empty.answer).toContain("Chưa có lô KCN phù hợp");
+	expect(empty.answer).not.toContain("tạm thời");
+});
+
+test("a cancelled chat stops the Anthropic request and still returns the grounded reply", async () => {
+	const settings = {
+		ECOM_AI_CHAT_PROVIDER: "anthropic",
+		ECOM_AI_SETTINGS_DIR: undefined,
+		ANTHROPIC_API_KEY: "test-only",
+	};
+	const old = Object.keys(settings).map(
+		(key) => [key, process.env[key]] as const,
+	);
+	const setEnv = (key: string, value: string | undefined) => {
+		if (value === undefined) delete process.env[key];
+		else process.env[key] = value;
+	};
+	for (const [key, value] of Object.entries(settings)) setEnv(key, value);
+	const abort = new AbortController();
+	const parse = spyOn(anthropic().beta.messages, "parse").mockImplementation(
+		((_body: unknown, options?: { signal?: AbortSignal }) =>
+			new Promise((_, reject) => {
+				if (!options?.signal) return reject(new Error("missing signal"));
+				options.signal.addEventListener("abort", () =>
+					reject(new Error("aborted")),
+				);
+				abort.abort();
+			})) as never,
+	);
+	try {
+		const reply = await runInvestorChat({
+			messages: [{ role: "user", content: "Xin chào" }],
+			locale: "vi",
+			useAi: true,
+			signal: abort.signal,
+		});
+		expect(reply.model).toBe("grounded-rules");
+		expect(parse).toHaveBeenCalledTimes(1);
+		expect(parse.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+	} finally {
+		parse.mockRestore();
+		for (const [key, value] of old) setEnv(key, value);
+	}
 });
