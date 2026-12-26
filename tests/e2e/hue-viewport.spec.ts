@@ -169,11 +169,11 @@ test.describe("Huế desktop 1366x768", () => {
 		page,
 	}) => {
 		await openHue(page);
-		await expect(
-			page.locator(
-				".hue-map .maplibregl-ctrl-logo, .hue-map .mapboxgl-ctrl-logo",
-			),
-		).toBeHidden();
+		for (const logo of await page
+			.locator(".hue-map .maplibregl-ctrl-logo, .hue-map .mapboxgl-ctrl-logo")
+			.all()) {
+			await expect(logo).toBeHidden();
+		}
 		const credits = await creditBoxes(page);
 		await expect(
 			page.locator('footer.site-footer a[href="/credits"]'),
@@ -319,7 +319,11 @@ test.describe("Huế mobile 390x844", () => {
 		page,
 	}) => {
 		await openHue(page);
-		await expect(page.locator(".hue-map .maplibregl-ctrl-logo")).toBeHidden();
+		for (const logo of await page
+			.locator(".hue-map .maplibregl-ctrl-logo")
+			.all()) {
+			await expect(logo).toBeHidden();
+		}
 		const summary = page.locator(".hue-toolbox > summary");
 		await expect(summary).toBeVisible();
 		await summary.click();

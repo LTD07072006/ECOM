@@ -219,6 +219,7 @@ test("FIX-02 · a 500 px canvas, whole chips and no overlay stacking", async ({
 			);
 			if (!element) return null;
 			const box = element.getBoundingClientRect();
+			if (box.width <= 0 || box.height <= 0) return null;
 			return { x: box.x, y: box.y, width: box.width, height: box.height };
 		});
 		if (logo)

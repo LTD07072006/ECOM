@@ -1224,8 +1224,8 @@ export function PrimarySurveyPanel({
 						<div>
 							<p className="rf-survey-subtitle">
 								{isVi
-									? `Điểm khảo sát: ${siteName || siteId}`
-									: `Site: ${siteName || siteId}`}
+									? `Điểm khảo sát: ${siteName ? `${siteName} (${siteId})` : siteId}`
+									: `Site: ${siteName ? `${siteName} (${siteId})` : siteId}`}
 							</p>
 						</div>
 						{onConsentChange ? (

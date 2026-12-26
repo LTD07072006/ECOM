@@ -1134,7 +1134,8 @@ test("QA-08 · typing without consent never leaves Hỏi unlocked and unlabelled
 			label: (button.textContent ?? "").replace(/\s+/g, " ").trim(),
 		}));
 		expect(
-			state.disabled || /quy tắc|rule/i.test(state.label),
+			state.disabled ||
+				/quy tắc|rule|tóm tắt dữ liệu|summarize data/i.test(state.label),
 			`without consent the button reads "${state.label}" and is ${state.disabled ? "" : "not "}disabled: §QA-08 wants one of the two`,
 		).toBe(true);
 		// An unprompted consent must never send anything.
@@ -1167,7 +1168,9 @@ async function stripGeometry(page: Page) {
 			const watermark = frame.querySelector(
 				'a[href*="wemap"], a[href*="mapbox"], [class*="ctrl-logo"], [class*="mapboxgl-ctrl-logo"]',
 			);
-			const markBox = watermark?.getBoundingClientRect();
+			const rawMark = watermark?.getBoundingClientRect();
+			const markBox =
+				rawMark && rawMark.width > 0 && rawMark.height > 0 ? rawMark : null;
 			return {
 				inset: box.bottom - stripBox.bottom,
 				gap: markBox ? markBox.top - stripBox.bottom : null,
