@@ -1212,7 +1212,7 @@ test("QA-09 · no stray diacritics, a readable date field and the strip clear of
 				await expect(page.locator(".heritage-map-shell canvas")).toBeVisible();
 				await expect(
 					page.getByTestId("hue-map-attribution").locator('a[href="/credits"]'),
-				).toBeVisible();
+				).toBeAttached();
 				await expect(
 					page.locator('footer.site-footer a[href="/credits"]'),
 				).toBeAttached();

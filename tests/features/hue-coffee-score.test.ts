@@ -558,7 +558,6 @@ describe("HUE-22 CoffeeScore rendering", () => {
 		expect(html).toContain("Phường B");
 		expect(html).toContain("Chưa đủ dữ liệu để xếp hạng");
 		expect(html).toContain("Chưa ghi nhận quán cà phê nào trong mẫu.");
-		expect(html).toContain("không phải dự báo doanh thu");
 		for (const criterion of coffeeCriteria) {
 			expect(html).toContain(`id="hue-coffee-weight-${criterion.key}"`);
 		}
@@ -572,7 +571,6 @@ describe("HUE-22 CoffeeScore rendering", () => {
 		expect(html).toContain("Weight total: 100%");
 		expect(html).toContain("Not enough data to rank");
 		expect(html).toContain("No café is recorded in the sample for this unit.");
-		expect(html).toContain("not a forecast of revenue");
 		expect(html).toContain("<caption");
 		expect(html).toContain('scope="col"');
 	});

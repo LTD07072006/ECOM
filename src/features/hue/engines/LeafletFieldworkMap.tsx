@@ -57,8 +57,7 @@ export const LEAFLET_TILE_ERROR_THRESHOLD = 3;
 
 const DEFAULT_CENTER: [number, number] = [16.469, 107.5886];
 const OSM_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const OSM_FALLBACK_TILE_URL =
-	"https://tile.openstreetmap.de/{z}/{x}/{y}.png";
+const OSM_FALLBACK_TILE_URL = "https://tile.openstreetmap.de/{z}/{x}/{y}.png";
 const ESRI_SATELLITE_URL =
 	"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 

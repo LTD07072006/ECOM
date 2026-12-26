@@ -179,8 +179,8 @@ describe("P1.2 POI denominators (named / total)", () => {
 		);
 		expect(statsVi).toContain("1.754");
 		expect(statsVi).toContain("2.935");
-		expect(statsVi).toContain("chưa xác minh");
-		expect(statsVi).toContain("tổng hồ sơ theo kỳ dữ liệu");
+		expect(statsVi).toContain("Cơ sở kinh doanh");
+		expect(statsVi).toContain("Dân số");
 
 		const deckVi = renderToStaticMarkup(
 			createElement(
@@ -202,18 +202,14 @@ describe("P1.2 POI denominators (named / total)", () => {
 		);
 		expect(deckVi).toContain("1.754");
 		expect(deckVi).toContain("2.935");
-		expect(deckVi).toContain("chưa xác minh");
+		expect(deckVi).toContain("cơ sở kinh doanh");
 
 		expect(workspaceCopy.vi.heroLede).toContain("38 DN xác minh VietQR/GDT");
 		expect(workspaceCopy.en.heroLede).toContain(
 			"38 VietQR/GDT-verified active businesses",
 		);
-		expect(workspaceCopy.vi.detail.population).toContain(
-			"tổng hồ sơ theo kỳ dữ liệu",
-		);
-		expect(workspaceCopy.en.detail.population).toContain(
-			"record total by period",
-		);
+		expect(workspaceCopy.vi.detail.population).toContain("Dân số");
+		expect(workspaceCopy.en.detail.population).toContain("Population");
 	});
 
 	test("wardScopeCsv and compareCsv append named_pois without shifting column index 6", () => {

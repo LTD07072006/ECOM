@@ -1418,7 +1418,10 @@ export const guideSections: readonly GuideSection[] = [
 						],
 					},
 					{
-						title: ["Dân số hồ sơ hành chính", "Administrative profile population"],
+						title: [
+							"Dân số hồ sơ hành chính",
+							"Administrative profile population",
+						],
 						meta: [
 							"Hồ sơ sắp xếp đơn vị hành chính · đơn vị người",
 							"Administrative reorganisation profiles · unit: people",

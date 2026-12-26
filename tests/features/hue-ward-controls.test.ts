@@ -151,7 +151,7 @@ describe("WardControls", () => {
 		expect(html).toContain("Legend: Profile population");
 		expect(html).toContain("Export CSV table");
 		expect(html).toContain("No data · 1 unit");
-		expect(html).toContain("administrative reorganisation profile");
+		expect(html).toContain("Administrative reorganisation profile");
 		expect(html).not.toContain("Phạm vi phường, xã");
 	});
 
@@ -187,7 +187,7 @@ describe("WardControls", () => {
 
 	test("labels the legend with unit, period and class counts", () => {
 		const html = renderControls("vi");
-		expect(html).toContain("Hồ sơ sắp xếp đơn vị hành chính 2025");
+		expect(html).toContain("Hồ sơ sắp xếp đơn vị hành chính");
 		expect(html).toContain("người · ");
 		expect(html).toContain("1 địa bàn");
 	});
@@ -243,7 +243,7 @@ describe("WardDetailMetric", () => {
 		expect(html).toContain("130.247 người");
 		expect(html).toContain("1/3");
 		expect(html).toContain("1 đơn vị: Xã Phong Điền");
-		expect(html).toContain("Hồ sơ sắp xếp đơn vị hành chính 2025");
+		expect(html).toContain("Hồ sơ sắp xếp đơn vị hành chính");
 		expect(html).toContain("Mã phường, xã");
 		expect(html).toContain("90001");
 	});

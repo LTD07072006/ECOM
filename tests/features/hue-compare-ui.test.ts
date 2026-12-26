@@ -389,7 +389,6 @@ describe("P1.1 · 4×5 matrix, SiteMultiRadiusChart & industry-accurate SiteRada
 		expect(htmlVi.match(/<circle /g) ?? []).toHaveLength(3);
 		expect(htmlVi.match(/<polyline /g) ?? []).toHaveLength(1);
 		expect(htmlVi).toContain("Cầu Nguyễn Hoàng · 89 m");
-		expect(htmlVi).toContain("Mỗi bán kính dùng bộ tham chiếu riêng.");
 		expect(htmlVi).toContain("250 m");
 		expect(htmlVi).toContain("750 m");
 	});

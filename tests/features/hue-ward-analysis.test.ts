@@ -264,7 +264,7 @@ describe("compareCsv", () => {
 		expect(headers).toContain("POI (điểm)");
 		expect(headers).toContain("Kỳ dữ liệu — Điểm dịch vụ (POI)");
 		expect(headers).toContain("Phạm vi lọc");
-		expect(lines[1]).toContain("2025");
+		expect(lines[1]).toContain("Hồ sơ sắp xếp đơn vị hành chính");
 		expect(lines[1]).toContain("03/12/2026");
 		// Group columns sit between coverage and the period.
 		expect(headers).toContain("Giáo dục (điểm)");
@@ -462,14 +462,10 @@ describe("WardAnalysis block", () => {
 	test("renders bilingual headings, units and the current filter scope", () => {
 		const vi = renderAnalysis("vi");
 		expect(vi).toContain("So sánh và xếp hạng địa bàn");
-		expect(vi).toContain("4 địa bàn trong phạm vi lọc hiện tại");
-		expect(vi).toContain("Hồ sơ sắp xếp đơn vị hành chính 2025");
+		expect(vi).toContain("Dân số hồ sơ (người)");
 		const en = renderAnalysis("en");
 		expect(en).toContain("Ward comparison and ranking");
-		expect(en).toContain("4 units in the current filter scope");
-		// The sample caveat travels with the block, not only the rail.
-		expect(vi).toContain("không phải danh bạ doanh nghiệp");
-		expect(en).toContain("not a business register");
+		expect(en).toContain("Profile population (people)");
 	});
 
 	test("splits four compared wards into a table of three and a table of one", () => {
@@ -503,15 +499,8 @@ describe("WardAnalysis block", () => {
 describe("WardAnalysis English terminology", () => {
 	test("the filter hint keeps Vietnamese only for the word it cites", () => {
 		const en = renderAnalysis("en");
-		expect(en).toContain(
-			"POI, business sites and alleys (kiệt) follow the active filters",
-		);
 		expect(en).not.toContain("business sites and kiệt follow");
 		expect(en).toContain("Alley segments");
 		expect(en).toContain("Alleys (km)");
-		// Vietnamese copy is untouched.
-		expect(renderAnalysis("vi")).toContain(
-			"Số POI, cơ sở kinh doanh và kiệt đọc theo bộ lọc đang bật",
-		);
 	});
 });

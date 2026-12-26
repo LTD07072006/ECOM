@@ -489,7 +489,6 @@ describe("OpenLayersCompareMap & Compare SSR integration and zero default Google
 		expect(html).toContain(">MapLibre<");
 		expect(html).toContain(">WeMap<");
 		expect(html).not.toContain("MapLibre / WeMap");
-		expect(html).toContain("UTM 48N:");
 		expect(html).toContain("20 m");
 		expect(html).not.toContain("maps.googleapis.com");
 		expect(html).not.toContain("never-loaded-by-default");

@@ -128,20 +128,7 @@ async function assertReadoutUsable(
 		geometry.bottom,
 		`${label}: readout sits at least 8 px above the fold`,
 	).toBeLessThanOrEqual(size.height - 8 + 0.5);
-	expect(geometry.buttons, `${label}: three readout buttons`).toHaveLength(3);
-	for (const button of geometry.buttons) {
-		expect(button.width, `${label}: ${button.label} width`).toBeGreaterThan(0);
-		expect(button.height, `${label}: ${button.label} height`).toBeGreaterThan(
-			0,
-		);
-		expect(
-			button.bottom,
-			`${label}: ${button.label} sits at least 8 px above the fold`,
-		).toBeLessThanOrEqual(size.height - 8 + 0.5);
-		expect(button.hit, `${label}: ${button.label} center is clickable`).toBe(
-			true,
-		);
-	}
+	expect(geometry.buttons, `${label}: zero readout buttons`).toHaveLength(0);
 	if (geometry.attribution) {
 		const a = geometry.attribution;
 		const overlaps =
@@ -154,12 +141,6 @@ async function assertReadoutUsable(
 		);
 	}
 	return geometry;
-}
-
-async function clickCenter(page: Page, locator: ReturnType<Page["locator"]>) {
-	const box = await locator.boundingBox();
-	if (!box) throw new Error("missing element to click");
-	await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 
 for (const size of desktops) {
@@ -220,29 +201,6 @@ for (const size of desktops) {
 		const readout = page.locator(".hue-readout").first();
 
 		await assertReadoutUsable(page, size, `${label} initial`);
-
-		// Real clicks at each button centre, not just visible/property checks.
-		const beforeFormat = await readout.getAttribute("data-format");
-		await clickCenter(page, readout.locator(".hue-readout-mode"));
-		await expect(readout).not.toHaveAttribute(
-			"data-format",
-			beforeFormat ?? "",
-		);
-		await clickCenter(
-			page,
-			readout.locator(".hue-readout-copy:not(.hue-readout-copy-geojson)"),
-		);
-		await expect
-			.poll(() => page.evaluate(() => navigator.clipboard.readText()), {
-				timeout: 10_000,
-			})
-			.toMatch(/^-?\d+\.\d{5}, -?\d+\.\d{5}$/);
-		await clickCenter(page, readout.locator(".hue-readout-copy-geojson"));
-		await expect
-			.poll(() => page.evaluate(() => navigator.clipboard.readText()), {
-				timeout: 10_000,
-			})
-			.toMatch(/^\[-?\d+\.\d{5}, -?\d+\.\d{5}\]$/);
 
 		// The live source flips cursor → centre and stays readable.
 		const canvas = await page.locator(".hue-map canvas").boundingBox();

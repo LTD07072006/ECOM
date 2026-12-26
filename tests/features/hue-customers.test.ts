@@ -537,7 +537,6 @@ describe("customers page", () => {
 		expect(html).toContain("Tâm A");
 		expect(html).toContain("Tâm B");
 		expect(html).toContain("điểm dịch vụ trong vùng");
-		expect(html).toContain("không diễn giải thành số khách thực");
 		expect(html).toContain('data-center="A"');
 		expect(html).toContain('data-center="B"');
 	});
@@ -601,15 +600,12 @@ describe("customers page", () => {
 		// that repeats a word states its filter next to the numbers.
 		const vi = render("vi");
 		expect(vi).toContain("Trường học (mã OSM)");
-		expect(vi).toContain("chỉ là mã OSM school");
-		// The count table always counts all four sources; the map follows the switches.
-		expect(vi).toContain("Bảng này đếm cả bốn nguồn");
-		expect(vi).toContain("phân loại thị trường với du lịch");
+		expect(vi).toContain("Bảng đếm điểm POI từ 4 nguồn trong vòng tròn.");
 		const en = render("en");
-		expect(en).toContain("counts all four sources above");
-		expect(en).toContain("tourism market category");
 		expect(en).toContain("Schools (OSM kind)");
-		expect(en).toContain("is the OSM school kind only");
+		expect(en).toContain(
+			"Counts recorded POI points from 4 sources inside each circle (not customer headcount or footfall).",
+		);
 	});
 
 	test("the map frame paints the map paper, so no white strip shows above the canvas", () => {
@@ -718,7 +714,6 @@ describe("customers page", () => {
 		expect(vi).toContain('id="hue-customers-counts"');
 		expect(vi).toContain("Lưu trú khác");
 		expect(vi).toContain("61 + 36 = 97");
-		expect(vi).toContain("không trùng lặp");
 
 		const en = renderToStaticMarkup(
 			createElement(Customers, {
@@ -733,6 +728,5 @@ describe("customers page", () => {
 		expect(en).toContain('id="hue-customers-counts"');
 		expect(en).toContain("Other lodging");
 		expect(en).toContain("61 + 36 = 97");
-		expect(en).toContain("disjoint buckets");
 	});
 });

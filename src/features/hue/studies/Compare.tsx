@@ -132,9 +132,7 @@ import {
 	DASYMETRIC_PREVIEW_VERSION,
 	estimateDasymetricCirclePopulation,
 } from "../dasymetric-population";
-import {
-	campusesForWards,
-} from "../hue-ward-context";
+import { campusesForWards } from "../hue-ward-context";
 import {
 	ACCESS_V3_FORMULA_VERSION,
 	compareAccessV3,

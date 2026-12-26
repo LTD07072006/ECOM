@@ -240,12 +240,12 @@ describe("FLD-01/02 · WeMap fieldwork engine, camera and overlays", () => {
 			loadRoads: () => {},
 		};
 		const vi = renderToStaticMarkup(createElement(Fieldwork, props));
-		expect(vi).toContain("Kéo ghim trên bản đồ hoặc dùng nút dịch theo mét");
+		expect(vi).toContain("fieldwork-pin-card");
 		expect(vi).not.toContain("trên bản đồ Leaflet");
 		const en = renderToStaticMarkup(
 			createElement(Fieldwork, { ...props, locale: "en" }),
 		);
-		expect(en).toContain("Drag the pin on the map or use the metre nudge");
+		expect(en).toContain("fieldwork-pin-card");
 		expect(en).not.toContain("on the Leaflet map");
 	});
 

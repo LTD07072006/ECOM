@@ -83,7 +83,8 @@ const copy = {
 		reset: "Toàn cảnh",
 		labelsToggle: "Bật, tắt nhãn địa danh",
 		categories: "Nhóm thị trường",
-		categoryHint: "Chỉ hiện địa điểm có tên. Phân tích vẫn tính cả điểm chưa có tên.",
+		categoryHint:
+			"Chỉ hiện địa điểm có tên. Phân tích vẫn tính cả điểm chưa có tên.",
 		labelsOn: "Nhãn: bật",
 		labelsOff: "Nhãn: tắt",
 		fullscreen: "Toàn màn hình",

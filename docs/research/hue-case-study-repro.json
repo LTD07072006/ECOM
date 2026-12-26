@@ -1,12 +1,12 @@
 {
   "meta": {
-    "reproducedAt": "2026-12-25T10:38:03.171Z",
-    "dataVersion": "13a65ceef0a1cd9d",
+    "reproducedAt": "2026-12-26T19:12:57.731Z",
+    "dataVersion": "051cbfad4d0aabe9",
     "formulaVersion": "hue-site-score.v2",
     "demandNormFormulaVersion": "hue-site-score.v3-norm-preview",
     "referenceUnit": "ward-representative-center-circle",
     "baselineCommit": "11c3a96",
-    "baselineReferenceVersion": "bbd65b10320ea05a",
+    "baselineReferenceVersion": "051cbfad4d0aabe9",
     "checkedDate": "24/12/2026",
     "wardCode": "19789",
     "wardName": "Phường Thuận Hóa",
@@ -109,7 +109,7 @@
         "accessPct": 84.2105,
         "cafesOsm": 14,
         "broadGroupCount": 41,
-        "companies": 36,
+        "companies": 37,
         "proxyRaw": 10169.36,
         "mainRoads": 1,
         "localRoads": 56,
@@ -214,7 +214,7 @@
         "accessPct": 94.7368,
         "cafesOsm": 73,
         "broadGroupCount": 176,
-        "companies": 121,
+        "companies": 122,
         "proxyRaw": 37118.55,
         "mainRoads": 25,
         "localRoads": 196,
@@ -861,8 +861,8 @@
   },
   "top5Citywide": {
     "0.5km": {
-      "key": "v=13a65ceef0a1cd9d|layers=1,40,30444,2935,951|f=hue-site-score.v2|rf=hue-top-ranking.v3-smoothed|rules=hue-site-candidates.v2|mode=multi-ward|scope=city|industry=cafe|radius=0.5|weights=40,35,25|roads=1|excl=|diverse=1:250",
-      "dataVersion": "13a65ceef0a1cd9d",
+      "key": "v=051cbfad4d0aabe9|layers=1,40,30444,2935,951|f=hue-site-score.v2|rf=hue-top-ranking.v3-smoothed|rules=hue-site-candidates.v2|mode=multi-ward|scope=city|industry=cafe|radius=0.5|weights=40,35,25|roads=1|excl=|diverse=1:250",
+      "dataVersion": "051cbfad4d0aabe9",
       "formulaVersion": "hue-site-score.v2",
       "industry": "cafe",
       "radiusKm": 0.5,
@@ -1136,8 +1136,8 @@
       ]
     },
     "1km": {
-      "key": "v=13a65ceef0a1cd9d|layers=1,40,30444,2935,951|f=hue-site-score.v2|rf=hue-top-ranking.v3-smoothed|rules=hue-site-candidates.v2|mode=multi-ward|scope=city|industry=cafe|radius=1|weights=40,35,25|roads=1|excl=|diverse=1:250",
-      "dataVersion": "13a65ceef0a1cd9d",
+      "key": "v=051cbfad4d0aabe9|layers=1,40,30444,2935,951|f=hue-site-score.v2|rf=hue-top-ranking.v3-smoothed|rules=hue-site-candidates.v2|mode=multi-ward|scope=city|industry=cafe|radius=1|weights=40,35,25|roads=1|excl=|diverse=1:250",
+      "dataVersion": "051cbfad4d0aabe9",
       "formulaVersion": "hue-site-score.v2",
       "industry": "cafe",
       "radiusKm": 1,
@@ -1171,7 +1171,7 @@
           "competitionPct": 7.8947,
           "accessPct": 97.3684,
           "matchedPoiCount": 40,
-          "companies": 79,
+          "companies": 80,
           "proxyRaw": 40724.88,
           "thinSample": false
         },
@@ -1196,7 +1196,7 @@
           "competitionPct": 7.8947,
           "accessPct": 94.7368,
           "matchedPoiCount": 40,
-          "companies": 53,
+          "companies": 54,
           "proxyRaw": 40743.37,
           "thinSample": false
         },
@@ -1221,7 +1221,7 @@
           "competitionPct": 7.8947,
           "accessPct": 92.1053,
           "matchedPoiCount": 46,
-          "companies": 46,
+          "companies": 47,
           "proxyRaw": 40572.64,
           "thinSample": false
         },
@@ -1246,7 +1246,7 @@
           "competitionPct": 7.8947,
           "accessPct": 100,
           "matchedPoiCount": 31,
-          "companies": 68,
+          "companies": 69,
           "proxyRaw": 36788.09,
           "thinSample": false
         },
@@ -1409,8 +1409,8 @@
   },
   "top5ThuanHoa": {
     "0.5km": {
-      "key": "v=13a65ceef0a1cd9d|layers=1,40,30444,2935,951|f=hue-site-score.v2|rf=hue-top-ranking.v3-smoothed|rules=hue-site-candidates.v2|mode=multi-ward|scope=19789|industry=cafe|radius=0.5|weights=40,35,25|roads=1|excl=|diverse=1:250",
-      "dataVersion": "13a65ceef0a1cd9d",
+      "key": "v=051cbfad4d0aabe9|layers=1,40,30444,2935,951|f=hue-site-score.v2|rf=hue-top-ranking.v3-smoothed|rules=hue-site-candidates.v2|mode=multi-ward|scope=19789|industry=cafe|radius=0.5|weights=40,35,25|roads=1|excl=|diverse=1:250",
+      "dataVersion": "051cbfad4d0aabe9",
       "formulaVersion": "hue-site-score.v2",
       "industry": "cafe",
       "radiusKm": 0.5,
@@ -1544,7 +1544,7 @@
           "competitionPct": 5.2632,
           "accessPct": 94.7368,
           "matchedPoiCount": 10,
-          "companies": 22,
+          "companies": 23,
           "proxyRaw": 10263.4,
           "thinSample": false
         }
@@ -1681,8 +1681,8 @@
       ]
     },
     "1km": {
-      "key": "v=13a65ceef0a1cd9d|layers=1,40,30444,2935,951|f=hue-site-score.v2|rf=hue-top-ranking.v3-smoothed|rules=hue-site-candidates.v2|mode=multi-ward|scope=19789|industry=cafe|radius=1|weights=40,35,25|roads=1|excl=|diverse=1:250",
-      "dataVersion": "13a65ceef0a1cd9d",
+      "key": "v=051cbfad4d0aabe9|layers=1,40,30444,2935,951|f=hue-site-score.v2|rf=hue-top-ranking.v3-smoothed|rules=hue-site-candidates.v2|mode=multi-ward|scope=19789|industry=cafe|radius=1|weights=40,35,25|roads=1|excl=|diverse=1:250",
+      "dataVersion": "051cbfad4d0aabe9",
       "formulaVersion": "hue-site-score.v2",
       "industry": "cafe",
       "radiusKm": 1,
@@ -1716,7 +1716,7 @@
           "competitionPct": 7.8947,
           "accessPct": 97.3684,
           "matchedPoiCount": 40,
-          "companies": 79,
+          "companies": 80,
           "proxyRaw": 40724.88,
           "thinSample": false
         },
@@ -1741,7 +1741,7 @@
           "competitionPct": 7.8947,
           "accessPct": 94.7368,
           "matchedPoiCount": 40,
-          "companies": 53,
+          "companies": 54,
           "proxyRaw": 40743.37,
           "thinSample": false
         },
@@ -1766,7 +1766,7 @@
           "competitionPct": 7.8947,
           "accessPct": 92.1053,
           "matchedPoiCount": 46,
-          "companies": 46,
+          "companies": 47,
           "proxyRaw": 40572.64,
           "thinSample": false
         },
@@ -1791,7 +1791,7 @@
           "competitionPct": 7.8947,
           "accessPct": 100,
           "matchedPoiCount": 31,
-          "companies": 68,
+          "companies": 69,
           "proxyRaw": 36788.09,
           "thinSample": false
         },
@@ -1867,7 +1867,7 @@
         "address": "50A Hùng Vương",
         "lon": 107.5942459,
         "lat": 16.4628089,
-        "anchorNote": "way/749331141 (Vincom Plaza Huế)"
+        "anchorNote": "Tọa độ neo ước lượng theo công trình OSM way/749331141 (Vincom Plaza Huế)"
       },
       {
         "id": "sim/highlands-vtv-02-ly-thuong-kiet",
@@ -1875,7 +1875,7 @@
         "address": "02 Lý Thường Kiệt",
         "lon": 107.5908844,
         "lat": 16.4635796,
-        "anchorNote": "way/39421529 north end"
+        "anchorNote": "Tọa độ neo ước lượng tại đầu bắc đoạn đường OSM way/39421529"
       },
       {
         "id": "sim/july-coffee-109-nguyen-hue",
@@ -1883,7 +1883,7 @@
         "address": "109 Nguyễn Huệ",
         "lon": 107.5909898,
         "lat": 16.4581855,
-        "anchorNote": "adjacent node/6448927585 (100 Nguyễn Huệ)"
+        "anchorNote": "Tọa độ neo ước lượng kế cận điểm OSM node/6448927585 (100 Nguyễn Huệ)"
       }
     ],
     "results": [
@@ -2132,22 +2132,22 @@
   "evidence": {
     "disclosure": {
       "badge": {
-        "vi": "P1-02 · Nghiên cứu thứ cấp & kế hoạch thực địa",
-        "en": "P1-02 · Secondary research & fieldwork plan"
+        "vi": "Nghiên cứu thứ cấp & kế hoạch thực địa",
+        "en": "Secondary research & fieldwork plan"
       },
       "headline": {
-        "vi": "Nghiên cứu thứ cấp kết hợp kế hoạch khảo sát thực địa — chưa có khảo sát sơ cấp thực tế, không dùng số liệu giả.",
-        "en": "Secondary research paired with a fieldwork plan — no primary field survey collected yet, zero fabricated data."
+        "vi": "Nghiên cứu thứ cấp kết hợp kế hoạch khảo sát thực địa, chưa có khảo sát sơ cấp thực tế.",
+        "en": "Secondary research paired with a fieldwork plan; no primary field survey has been collected yet."
       },
       "detail": {
-        "vi": "Hồ sơ tách bạch 4 tầng bằng chứng: (1) Công bố (published), (2) Xác minh công khai từ xa (observed / remote-verified), (3) Giả định tài chính (assumed), và (4) Chỉ số tính toán (computed). Mọi lượt phỏng vấn khách hàng, đếm lưu lượng và báo giá thuê chốt chủ nhà đều đang ở trạng thái chờ khảo sát thực địa (chưa có mẫu sơ cấp nào).",
-        "en": "This dossier separates 4 evidence tiers: (1) Published, (2) Observed / remote-verified from public sources, (3) Assumed financial inputs, and (4) Computed indices. Primary customer interviews, footfall counts, and landlord-confirmed lease quotes remain pending fieldwork (no primary samples collected yet)."
+        "vi": "Hồ sơ tách bạch 4 tầng bằng chứng: (1) Công bố, (2) Xác minh công khai từ xa, (3) Giả định tài chính, và (4) Chỉ số tính toán. Mọi lượt phỏng vấn khách hàng, đếm lưu lượng và báo giá thuê chốt chủ nhà đều đang chờ khảo sát thực địa (chưa có mẫu sơ cấp nào).",
+        "en": "This dossier separates 4 evidence tiers: (1) Published, (2) Remote-verified from public sources, (3) Assumed financial inputs, and (4) Computed indices. Primary customer interviews, footfall counts, and landlord-confirmed lease quotes remain pending fieldwork (no primary samples collected yet)."
       },
       "layers": [
         {
           "key": "published",
           "label": {
-            "vi": "Công bố (published)",
+            "vi": "Công bố",
             "en": "Published"
           },
           "description": {
@@ -2158,34 +2158,34 @@
         {
           "key": "observed",
           "label": {
-            "vi": "Xác minh từ xa (observed)",
-            "en": "Remote-verified (observed)"
+            "vi": "Xác minh từ xa",
+            "en": "Remote-verified"
           },
           "description": {
-            "vi": "15 quán đối thủ, 6 tin rao mặt bằng có mã tin, lũ lịch sử 10/2025 & 10 điểm đối chiếu P2 (24/12/2026).",
-            "en": "15 competitors, 6 rental listings with listing IDs, Oct 2025 flood records & 10 P2 remote checks (24/12/2026)."
+            "vi": "15 quán đối thủ, 6 tin rao mặt bằng có mã tin.",
+            "en": "15 competitors, 6 rental listings with listing IDs."
           }
         },
         {
           "key": "assumed",
           "label": {
-            "vi": "Giả định (assumed)",
+            "vi": "Giả định",
             "en": "Assumed"
           },
           "description": {
-            "vi": "Đơn giá, định phí, fit-out và sản lượng ly/ngày do người phân tích nhập để chạy kịch bản hòa vốn.",
+            "vi": "Đơn giá, định phí, chi phí cải tạo và sản lượng ly/ngày do người phân tích nhập để chạy kịch bản hòa vốn.",
             "en": "Unit price, fixed costs, fit-out and daily cups entered by the analyst for break-even scenarios."
           }
         },
         {
           "key": "computed",
           "label": {
-            "vi": "Tính toán (computed)",
+            "vi": "Tính toán",
             "en": "Computed"
           },
           "description": {
-            "vi": "Bách phân vị GIS v2, chuẩn hóa P1.3, ma trận độ nhạy 4×5, ngưỡng hòa vốn và mô phỏng OSM S0–S3.",
-            "en": "GIS v2 percentiles, P1.3 normalization, 4×5 sensitivity matrix, break-even thresholds and OSM S0–S3 simulation."
+            "vi": "Bách phân vị điểm vị trí, điểm chuẩn hóa, ma trận độ nhạy 4×5, ngưỡng hòa vốn và các kịch bản kiểm tra độ phủ OSM.",
+            "en": "Site-score percentiles, normalized scores, 4×5 sensitivity matrix, break-even thresholds and OSM coverage scenarios."
           }
         }
       ]
@@ -2220,12 +2220,12 @@
           "lat": 16.4695754
         },
         "osmNote": {
-          "vi": "Có OSM (thiếu openingHours)",
-          "en": "In OSM (missing openingHours)"
+          "vi": "Có OSM (thiếu giờ mở cửa); 318/318 quán trên OSM Live vẫn giữ nhãn quán cà phê nên không tự phát hiện quán đóng cửa",
+          "en": "In OSM (missing opening hours); all 318 cafes on live OSM still keep the café tag, so OSM diffs alone miss closures"
         },
         "operatingStatus": {
-          "vi": "Đang mở",
-          "en": "Open"
+          "vi": "Đóng cửa vĩnh viễn trên Google Maps (kiểm tra 25/12/2026; thông báo chủ quán 06/07/2026; quán Cheo thay thế; giữ làm mốc lịch sử OSM 03/12/2026)",
+          "en": "Permanently closed on Google Maps (checked 2026-12-25; owner notice 2026-07-06; replaced by Cheo; kept as historical 2026-12-03 OSM benchmark)"
         },
         "openingHours": "07:00–22:00",
         "segmentKey": "study_local",
@@ -2261,8 +2261,8 @@
           "lat": 16.4695401
         },
         "osmNote": {
-          "vi": "Có OSM (thiếu openingHours)",
-          "en": "In OSM (missing openingHours)"
+          "vi": "Có OSM (thiếu giờ mở cửa)",
+          "en": "In OSM (missing opening hours)"
         },
         "operatingStatus": {
           "vi": "Đang mở",
@@ -2302,8 +2302,8 @@
           "lat": 16.4699654
         },
         "osmNote": {
-          "vi": "Có OSM (thiếu openingHours)",
-          "en": "In OSM (missing openingHours)"
+          "vi": "Có OSM (thiếu giờ mở cửa)",
+          "en": "In OSM (missing opening hours)"
         },
         "operatingStatus": {
           "vi": "Chưa xác nhận được giờ/trạng thái mới nhất",
@@ -2343,8 +2343,8 @@
           "lat": 16.4706761
         },
         "osmNote": {
-          "vi": "Có OSM (có openingHours)",
-          "en": "In OSM (with openingHours)"
+          "vi": "Có OSM (có giờ mở cửa)",
+          "en": "In OSM (with opening hours)"
         },
         "operatingStatus": {
           "vi": "Đang mở",
@@ -2429,8 +2429,8 @@
           "lat": 16.468863
         },
         "osmNote": {
-          "vi": "Có OSM (thiếu openingHours)",
-          "en": "In OSM (missing openingHours)"
+          "vi": "Có OSM (thiếu giờ mở cửa)",
+          "en": "In OSM (missing opening hours)"
         },
         "operatingStatus": {
           "vi": "Đang mở",
@@ -2474,8 +2474,8 @@
           "lat": 16.4716702
         },
         "osmNote": {
-          "vi": "Có OSM (thiếu openingHours)",
-          "en": "In OSM (missing openingHours)"
+          "vi": "Có OSM (thiếu giờ mở cửa)",
+          "en": "In OSM (missing opening hours)"
         },
         "operatingStatus": {
           "vi": "Đang mở",
@@ -2602,7 +2602,7 @@
           "lat": 16.4670921
         },
         "osmNote": {
-          "vi": "Có OSM nhưng thiếu address (tên 'Phê-La')",
+          "vi": "Có OSM nhưng thiếu địa chỉ (tên 'Phê-La')",
           "en": "In OSM, missing address (named 'Phê-La')"
         },
         "operatingStatus": {
@@ -2643,7 +2643,7 @@
           "lat": 16.4692099
         },
         "osmNote": {
-          "vi": "Có OSM nhưng thiếu address",
+          "vi": "Có OSM nhưng thiếu địa chỉ",
           "en": "In OSM, missing address"
         },
         "operatingStatus": {
@@ -2688,7 +2688,7 @@
           "lat": 16.4660102
         },
         "osmNote": {
-          "vi": "Có OSM nhưng thiếu address (07:00–23:30)",
+          "vi": "Có OSM nhưng thiếu địa chỉ (07:00–23:30)",
           "en": "In OSM, missing address (07:00–23:30)"
         },
         "operatingStatus": {
@@ -2954,7 +2954,7 @@
         },
         "postedDate": null,
         "depositNote": {
-          "vi": "Chưa công bố trên tin rao — cần gọi xác nhận chủ nhà",
+          "vi": "Chưa công bố trên tin rao, cần gọi xác nhận chủ nhà",
           "en": "Unpublished in listing — confirm with landlord"
         },
         "platform": "Guland",
@@ -2998,7 +2998,7 @@
         },
         "postedDate": "16/11/2026",
         "depositNote": {
-          "vi": "Chưa công bố trên tin rao — cần gọi xác nhận chủ nhà",
+          "vi": "Chưa công bố trên tin rao, cần gọi xác nhận chủ nhà",
           "en": "Unpublished in listing — confirm with landlord"
         },
         "platform": "Alonhadat",
@@ -3039,7 +3039,7 @@
         },
         "postedDate": "13/11/2026",
         "depositNote": {
-          "vi": "Chưa công bố trên tin rao — cần gọi xác nhận chủ nhà",
+          "vi": "Chưa công bố trên tin rao, cần gọi xác nhận chủ nhà",
           "en": "Unpublished in listing — confirm with landlord"
         },
         "platform": "Alonhadat",
@@ -3064,7 +3064,7 @@
         },
         "frontageM": null,
         "frontageNote": {
-          "vi": "Chưa công bố trên tin rao — cần gọi xác nhận chủ nhà",
+          "vi": "Chưa công bố trên tin rao, cần gọi xác nhận chủ nhà",
           "en": "Unpublished — confirm with landlord"
         },
         "floors": 2,
@@ -3080,7 +3080,7 @@
         },
         "postedDate": "05/12/2026",
         "depositNote": {
-          "vi": "Chưa công bố trên tin rao — cần gọi xác nhận chủ nhà",
+          "vi": "Chưa công bố trên tin rao, cần gọi xác nhận chủ nhà",
           "en": "Unpublished in listing — confirm with landlord"
         },
         "platform": "Alonhadat",
@@ -3144,8 +3144,8 @@
           "en": "Major arterial commercial house"
         },
         "areaNote": {
-          "vi": "225 m² mô tả (9×25 m; lưu ý slug URL ghi 8x25 = 200 m²)",
-          "en": "225 m² in text (9×25 m; URL slug notes 8x25 = 200 m²)"
+          "vi": "225 m² mô tả (9×25 m; lưu ý đường dẫn tin rao ghi 8x25 = 200 m²)",
+          "en": "225 m² in text (9×25 m; listing link notes 8x25 = 200 m²)"
         },
         "frontageM": 9,
         "frontageNote": {
@@ -3172,7 +3172,7 @@
         "listingId": "18680506",
         "url": "https://alonhadat.com.vn/-cho-thue-8x25-d-42tr-18680506.html",
         "verificationNote": {
-          "vi": "Mốc trần tham chiếu (>120 m²); cần đo lại kích thước do chênh giữa mô tả và slug URL.",
+          "vi": "Mốc trần tham chiếu (>120 m²); cần đo lại kích thước do chênh giữa mô tả và đường dẫn tin rao.",
           "en": "Upper-tier benchmark (>120 m²); re-measure due to 8×25 vs 9×25 discrepancy."
         }
       }
@@ -3192,7 +3192,17 @@
         "p11InputHint": {
           "vi": "8–12 tr/tháng (tiết kiệm định phí)",
           "en": "8–12M VND/month (lean fixed cost)"
-        }
+        },
+        "sources": [
+          {
+            "label": "TC-02 · Alonhadat (#dp8680) / TimBDS (#1073557)",
+            "url": "https://timbdsvn.com/properties/1073557"
+          },
+          {
+            "label": "Alonhadat (Nguyễn Công Trứ #dp8680)",
+            "url": "https://alonhadat.com.vn/nha-dat/cho-thue/nha-dat/duong-nguyen-cong-tru-thanh-pho-hue-dp8680.html"
+          }
+        ]
       },
       {
         "key": "secondary_street",
@@ -3208,7 +3218,13 @@
         "p11InputHint": {
           "vi": "15–22 tr/tháng (cân bằng lưu lượng & chi phí)",
           "en": "15–22M VND/month (balanced traffic & cost)"
-        }
+        },
+        "sources": [
+          {
+            "label": "TC-01 · Alonhadat (Mặt bằng Nguyễn Công Trứ #dp8680)",
+            "url": "https://alonhadat.com.vn/nha-dat/cho-thue/mat-bang/duong-nguyen-cong-tru-thanh-pho-hue-dp8680.html"
+          }
+        ]
       },
       {
         "key": "primary_arterial",
@@ -3354,7 +3370,20 @@
             "vi": "Đo cao độ từng kiệt cụ thể (vd Kiệt 64 quanh Mọt) và miệng cống thoát nước.",
             "en": "Inspect exact alley elevation (e.g., Alley 64 near Mọt) and storm drains."
           },
-          "sources": []
+          "sources": [
+            {
+              "label": "Tuổi Trẻ (lũ TP. Huế 10/2025)",
+              "url": "https://tuoitre.vn/hue-mua-to-kinh-khung-co-noi-hon-1-300mm-nhieu-duong-trung-tam-ngap-nang-20251027122850971.htm"
+            },
+            {
+              "label": "Báo Văn Hóa (32/40 phường, xã ngập)",
+              "url": "https://baovanhoa.vn/mua-lu-lich-su-o-hue-32-phuong-xa-chim-trong-nuoc-177444.html"
+            },
+            {
+              "label": "VietnamPlus (lũ lịch sử 10–11/2025)",
+              "url": "https://www.vietnamplus.vn/hue-lu-song-huong-len-lai-canh-bao-ngap-lut-keo-dai-o-ha-luu-cac-song-post1073568.vnp"
+            }
+          ]
         },
         {
           "street": "Nguyễn Huệ",
@@ -3393,7 +3422,7 @@
         "en": "Actual frontage width, usable floor area per level, and any listing discrepancies (e.g., MB-06 8×25 vs 9×25)."
       },
       {
-        "vi": "Cho phép cải tạo điện/nước công suất cao cho máy pha cà phê, lắp biển hiệu và thời gian miễn thuê thi công (grace period).",
+        "vi": "Cho phép cải tạo điện/nước công suất cao cho máy pha cà phê, lắp biển hiệu và thời gian miễn thuê khi thi công.",
         "en": "Permission for high-load electrical/plumbing F&B fit-out, signage, and rent-free grace period."
       },
       {
@@ -3418,7 +3447,7 @@
         },
         "verdict": "Mâu thuẫn",
         "verdictNote": {
-          "vi": "OSM blind-spot rõ rệt gần ĐH Nông Lâm.",
+          "vi": "Khoảng trống dữ liệu OSM rõ rệt gần ĐH Nông Lâm.",
           "en": "Clear OSM blind spot near Univ. of Agriculture & Forestry."
         },
         "sources": [
@@ -3538,7 +3567,7 @@
         },
         "verdict": "Mâu thuẫn",
         "verdictNote": {
-          "vi": "OSM blind-spot thuần túy tại trung tâm thị trấn.",
+          "vi": "Khoảng trống dữ liệu OSM thuần túy tại trung tâm thị trấn.",
           "en": "Pure OSM blind spot at town center."
         },
         "sources": [
@@ -3563,13 +3592,13 @@
           "en": "Trio: 0.5 km #2 (59.87) · 1.0 km #1 (63.16)"
         },
         "digitalTraceSummary": {
-          "vi": "Đang mở (07:00–22:00), Google Rating 4,5/5 (trích qua Queolua); kiệt sâu yên tĩnh, ô tô không vào được.",
-          "en": "Open (07:00–22:00), Google 4.5/5 (via Queolua); quiet deep alley, no car access."
+          "vi": "Google Maps đóng cửa vĩnh viễn (kiểm tra 25/12/2026; thông báo chủ quán 06/07/2026, quán Cheo thay thế; giữ làm mốc lịch sử OSM 03/12/2026 với 07:00–22:00 & 4,5/5 cũ); kiệt sâu yên tĩnh, ô tô không vào được.",
+          "en": "Google Maps Permanently closed (verified 2026-12-25; owner notice 2026-07-06, replaced by Cheo; kept as historical 2026-12-03 OSM benchmark with prior 07:00–22:00 & 4.5/5 trace); quiet deep alley, no car access."
         },
         "verdict": "Khớp",
         "verdictNote": {
-          "vi": "Lưu ý điểm trừ đỗ ô tô mà biến access chưa đo.",
-          "en": "Note car-parking limit not captured by access proxy."
+          "vi": "Khớp tọa độ và bản lưu OSM 03/12/2026, nhưng thực địa đã đổi chủ/đóng cửa vĩnh viễn (chỉ dùng làm mốc lịch sử) và thiếu chỗ đỗ ô tô.",
+          "en": "Matches OSM 2026-12-03 snapshot geometry, but ground truth shows permanent closure / replacement (historical benchmark only) plus no car parking."
         },
         "sources": [
           {
@@ -3657,7 +3686,7 @@
           "en": "Thuận Hóa 0.5 km #2 (67.17)"
         },
         "digitalTraceSummary": {
-          "vi": "Dấu vết số rất mỏng (chỉ thấy Mapcarta/Maptons); thiếu trên ShopeeFood/Grab/Foody; phản ánh nhạc đôi khi to.",
+          "vi": "Thông tin trực tuyến rất mỏng (chỉ thấy Mapcarta/Maptons); thiếu trên ShopeeFood/Grab/Foody; phản ánh nhạc đôi khi to.",
           "en": "Very thin digital footprint (Mapcarta/Maptons only); absent from major delivery apps."
         },
         "verdict": "Cần xác minh thực địa",

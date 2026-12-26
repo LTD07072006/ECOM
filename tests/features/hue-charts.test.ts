@@ -380,7 +380,6 @@ describe("RiverCompareChart", () => {
 		expect(html).toContain("30.000");
 		expect(html).toContain("20.000");
 		expect(html).toContain('role="img"');
-		expect(html).toContain("bốn phường");
 		const northBars = barWidths(html, "north");
 		const southBars = barWidths(html, "south");
 		expect(northBars[0]).toBeGreaterThan(southBars[0]);
@@ -401,9 +400,7 @@ describe("RiverCompareChart", () => {
 			createElement(RiverCompareChart, { banks: bankComparison(missing) }),
 		);
 		expect(html).toContain("—");
-		expect(html).toContain("no data");
 		expect(barWidths(html, "south").every((value) => value === 0)).toBe(true);
-		expect(html).toContain("administrative record");
 	});
 });
 

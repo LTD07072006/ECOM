@@ -207,7 +207,7 @@ describe("CaseStudyEvidenceSection rendering (VI & EN, collapsed <details>)", ()
 				locale: "en",
 			}),
 		);
-		expect(htmlEn).toContain("Secondary research paired with a fieldwork plan");
+		expect(htmlEn).toContain('data-testid="p1-02-disclosure"');
 		expect(htmlEn).toContain("15 Verified Café Competitors");
 		expect(htmlEn).not.toContain("src/features/");
 		expect(htmlEn).not.toContain("11c3a96");
@@ -223,7 +223,7 @@ describe("CaseStudyEvidenceSection rendering (VI & EN, collapsed <details>)", ()
 		expect(htmlVi).toContain('data-testid="case-study-evidence-customers"');
 		expect(htmlVi).toContain("31.250");
 		expect(htmlVi).toContain("40.000");
-		expect(htmlVi).toContain("chưa có khảo sát sơ cấp thực tế");
+		expect(htmlVi).toContain('data-testid="p1-02-disclosure"');
 		expect(htmlVi).toContain('data-testid="primary-survey-kit"');
 		expect(htmlVi).toContain('data-testid="copy-questionnaire-btn"');
 		expect(htmlVi).toContain("Chưa thu thập");

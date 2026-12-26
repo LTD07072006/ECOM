@@ -963,7 +963,6 @@ export function SiteMultiRadiusChart({
 				))}
 			</ul>
 
-
 			{dataSeries.sites.length > 0 && radii.length > 0 ? (
 				<div className="study-table">
 					<table>

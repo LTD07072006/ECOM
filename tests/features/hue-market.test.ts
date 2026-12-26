@@ -653,7 +653,6 @@ describe("MarketAnalysis markup", () => {
 		expect(html).toContain("Từng điểm");
 		expect(html).toContain("Gom cụm");
 		expect(html).toContain("Bản đồ nhiệt");
-		expect(html).toContain("mã loại OSM");
 		expect(html).toContain(">5<");
 	});
 
@@ -732,7 +731,6 @@ describe("MarketAnalysis markup", () => {
 		expect(heat).toContain("Độ trong suốt");
 		expect(heat.match(/type="range"/g)).toHaveLength(3);
 		expect(heat).toContain("Chưa vẽ được lớp nhiệt");
-		expect(heat).toContain("khác nhu cầu thị trường");
 
 		const empty = render("vi", {
 			mode: "heat" as PointMode,

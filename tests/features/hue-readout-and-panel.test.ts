@@ -284,8 +284,6 @@ describe("§4.3 · coordinate HUD copy formatting, precision, and source clarity
 		expect(viSelected).toContain('data-source="selected"');
 		expect(viSelected).toContain("Điểm đã chọn");
 		expect(viSelected).toContain("16.47388, 107.57602");
-		expect(viSelected).toContain("hue-readout-copy-geojson");
-		expect(viSelected).toContain("[107.57602, 16.47388]");
 		expect(viSelected).toContain("Bỏ ghim điểm");
 
 		const enSelected = renderWithLocale(

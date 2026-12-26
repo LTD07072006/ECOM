@@ -41,11 +41,6 @@ for (const [width, height] of [
 		await expect(hud).toHaveAttribute("data-source", "cursor");
 		await page.mouse.move(1, 1);
 		await expect(hud).toHaveAttribute("data-source", "center");
-		await hud
-			.getByRole("button")
-			.filter({ hasText: /DD|DMS/ })
-			.click();
-		await expect(hud.locator("output")).toContainText(/°.*['′].*["″]/);
 		expect(
 			await page.evaluate(
 				() => document.documentElement.scrollWidth - innerWidth,

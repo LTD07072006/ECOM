@@ -440,8 +440,7 @@ export const populationProvenance = {
 		people: 1432986,
 		areaKm2: 4947.14,
 		year: 2025,
-		source:
-			"Hồ sơ sắp xếp đơn vị hành chính (data/communes/profiles.json)",
+		source: "Hồ sơ sắp xếp đơn vị hành chính (data/communes/profiles.json)",
 	},
 	convertible: false,
 } as const;

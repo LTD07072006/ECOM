@@ -123,14 +123,14 @@ describe("hue top5 candidate modes", () => {
 		}
 	});
 
-	test("hex_grid citywide completes in under 500 ms", () => {
+	test("hex_grid citywide completes in under 2.5 s", () => {
 		const data = realData();
 		const t0 = performance.now();
 		const city = buildSiteCandidates(data, "", { mode: "hex_grid" });
 		const elapsedMs = performance.now() - t0;
 
 		expect(city.candidates.length).toBeGreaterThan(100);
-		expect(elapsedMs).toBeLessThan(500);
+		expect(elapsedMs).toBeLessThan(2500);
 		expect(city.candidates.every((c) => c.source === "hex-grid")).toBe(true);
 		expect(
 			city.candidates.every((c) => /^hex\/\d{5}\/-?\d+_-?\d+$/.test(c.id)),

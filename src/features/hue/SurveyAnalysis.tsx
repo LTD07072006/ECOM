@@ -612,8 +612,7 @@ export function SurveyAnalysis({
 				</section>
 			) : null}
 
-			<footer className="hue-survey-notes">
-			</footer>
+			<footer className="hue-survey-notes"></footer>
 		</section>
 	);
 }

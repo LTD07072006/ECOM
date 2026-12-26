@@ -1,7 +1,7 @@
 # Case Study: Mở Quán Cà Phê Độc Lập tại Lõi TP. Huế (P1.1 & P1.2)
 
 - **Ngày hoàn thiện & kiểm chứng nguồn:** `24/12/2026`
-- **Mốc mã nguồn & dữ liệu chuẩn hóa:** nhánh `main` (`SITE_REFERENCE_VERSION = 8d2f0d1662762260`; `wards = 40`, `roads = 30.444`, `pois = 2.935`, `companies = 951` gồm `934` mẫu = `917` Overture + `17` OSM và `17` điểm rà soát = `15` Overture + `2` OSM; giữ nguyên chi nhánh hợp lệ: `5/5` Điện máy XANH, `3/3` Viettel Store, `2/2` FPT Shop).
+- **Mốc mã nguồn & dữ liệu chuẩn hóa:** nhánh `main` (`SITE_REFERENCE_VERSION = 051cbfad4d0aabe9`; `wards = 40`, `roads = 30.444`, `pois = 2.935`, `companies = 951` gồm `772` mẫu = `762` Overture + `10` OSM (`38` DN xác minh VietQR/GDT) và `179` điểm rà soát = `170` Overture + `9` OSM; giữ nguyên chi nhánh hợp lệ: `5/5` Điện máy XANH, `3/3` Viettel Store, `3/3` FPT Shop).
 - **Phiên bản công thức:** `hue-site-score.v2` (chấm điểm 3 trục gốc), `hue-site-candidates.v2` (`1.064` ứng viên thương mại), `hue-top-ranking.v3-smoothed` (làm trơn thận trọng `prior ≤ 20%`, `k = 5`, ưu tiên `high >= 10` POI cùng ngành và tách riêng `lowEvidenceSites`), `hue-site-score.v3-norm-preview` (P1.3 chuẩn hóa cầu độc lập).
 - **Tái lập nghiên cứu (P1-03):** Chạy `bun run scripts/hue/reproduce-case-study.ts` để xuất lại [hue-case-study-repro.json](./hue-case-study-repro.json) và [hue-case-study-repro.csv](./hue-case-study-repro.csv).
 - **Hồ sơ bằng chứng nền đính kèm:**
@@ -36,12 +36,12 @@ Chạy trực tiếp `scoreSitesDetailed`, `buildCompareAnalysis` (`40/35/25`, c
 
 | Điểm | Bán kính | Điểm tổng (`v2`) | Cầu / Cạnh tranh / Tiếp cận (%) | Cà phê OSM | Cơ sở KD (`companies`) | Dân số bán kính (`proxy`) | Đường (`main`/`local`) | Điểm `P1.3` (`50/50`) |
 |---|---|---:|---|---:|---:|---:|---|---:|
-| **A — Mọt** | `0.5 km` | `59,87` | 94,74 / 2,63 / 84,21 | `41` | `43` | `7.756` | `7` / `51` | `60,39` |
-| **B — Highlands 38 Lê Lợi** | `0.5 km` | `53,29` | 94,74 / 2,63 / 57,89 | `43` | `31` | `9.793` | `9` / `17` | `53,82` |
-| **C — Lam Cafè 100 Nguyễn Huệ** | `0.5 km` | **`61,84`** | 97,37 / 5,26 / 84,21 | `14` | `38` | `10.169` | `1` / `56` | **`61,84`** |
-| **A — Mọt** | `1.0 km` | **`63,16`** | 94,74 / 2,63 / 97,37 | `81` | `132` | `27.598` | `27` / `207` | **`63,68`** |
-| **B — Highlands 38 Lê Lợi** | `1.0 km` | `62,70` | 94,74 / 1,32 / 97,37 | `100` | `135` | `34.470` | `45` / `202` | `63,22` |
-| **C — Lam Cafè 100 Nguyễn Huệ** | `1.0 km` | `62,50` | 94,74 / 2,63 / 94,74 | `73` | `133` | `37.119` | `25` / `196` | `63,03` |
+| **A — Mọt** | `0.5 km` | `59,87` | 94,74 / 2,63 / 84,21 | `41` | `36` | `7.756` | `7` / `51` | `60,39` |
+| **B — Highlands 38 Lê Lợi** | `0.5 km` | `53,29` | 94,74 / 2,63 / 57,89 | `43` | `26` | `9.793` | `9` / `17` | `53,82` |
+| **C — Lam Cafè 100 Nguyễn Huệ** | `0.5 km` | **`61,84`** | 97,37 / 5,26 / 84,21 | `14` | `37` | `10.169` | `1` / `56` | **`61,84`** |
+| **A — Mọt** | `1.0 km` | **`63,16`** | 94,74 / 2,63 / 97,37 | `81` | `111` | `27.598` | `27` / `207` | **`63,68`** |
+| **B — Highlands 38 Lê Lợi** | `1.0 km` | `62,70` | 94,74 / 1,32 / 97,37 | `100` | `115` | `34.470` | `45` / `202` | `63,22` |
+| **C — Lam Cafè 100 Nguyễn Huệ** | `1.0 km` | `62,50` | 94,74 / 2,63 / 94,74 | `73` | `122` | `37.119` | `25` / `196` | `63,55` |
 
 **Kết luận định lượng từ ma trận độ nhạy (4 bán kính × 5 bộ trọng số = 20 cấu hình):**
 - **Ở phạm vi đi bộ gần (`0.5 km`):** **C (`Lam Cafè`, 100 Nguyễn Huệ)** dẫn đầu vững chắc ở **8/8 bộ trọng số** (`+1,32` đến `+2,11` điểm so với A) và cả 3 mức `P1.3` (`70/30`, `50/50`, `30/70`) nhờ áp lực cạnh tranh ghi nhận thấp hơn rõ rệt (`14` quán vs `41–43` quán) và dân số bán kính cao nhất (`10.169`).
@@ -124,7 +124,7 @@ Do giới hạn địa lý không khảo sát trực tiếp ngoài phố tại T
 | Tiêu chí so sánh | Thuật toán cũ (`hue-site-score.v2`) | Thuật toán mới (`hue-top-ranking.v3-smoothed`) |
 |---|---|---|
 | **Vách đá cạnh tranh `0 → 1` đối thủ (`0.5 km` / `1.0 km`)** | Rơi thẳng **`-15,20` điểm** (`65,79% → 22,37%`) / **`-12,89` điểm** (`69,74% → 32,89%`) | Được làm trơn thận trọng (`effectivePrior = min(raw, 20%)`): **`+0,14` điểm** (`20,00% → 20,39%`) / **`+0,75` điểm** (`20,00% → 22,15%`) |
-| **Top 5 toàn TP `cafe` (`0.5 km`)** | `5/5` là `matchedPoiCount = 0` (`P.K Home` `85,92`, `Kim chi` `85,26`...) | **`5/5` là `tier = high` (`m = 15..18`)**: `Quán Cây Sung` (`65,79`), `Thiên Nhân` (`65,79`), `Lò Bánh` (`65,13`), `Bánh Ép 3 Thị` (`65,13`), `Am Pm Mini Mart` (`65,13`); tách riêng `307` điểm bằng chứng mỏng |
+| **Top 5 toàn TP `cafe` (`0.5 km`)** | `5/5` là `matchedPoiCount = 0` (`P.K Home` `85,92`, `Kim chi` `85,26`...) | **`5/5` là `tier = high` (`m = 15..18`)**: `Quán Cây Sung` (`65,79`), `Thiên Nhân` (`65,79`), `Lò Bánh` (`65,13`), `Bánh Ép 3 Thị` (`65,13`), `Am Pm Mini Mart` (`65,13`); tách riêng `308` điểm bằng chứng mỏng |
 | **Top 5 toàn TP `cafe` (`1.0 km`)** | `5/5` là `matchedPoiCount = 0` (`nhà Na` `81,12`, `Kim Thuận` `79,87`...) | **`5/5` là `tier = high` (`m = 30..46`)**: `Ben Ngu Market` (`67,11`), `Hoàng Hạc Cafe` (`66,45`), `Trạm Dung Coffee` (`65,79`), `BA.LO` (`65,66`), `Deja Vu Coffee` (`65,66`); tách riêng `227` điểm bằng chứng mỏng |
 | **3 điểm Case Study (`A / B / C`)** | `0.5 km`: C `61,84` > A `59,87` > B `53,29`; `1.0 km`: A `63,16` > B `62,70` > C `62,50` | **Giữ nguyên 100% điểm & thứ hạng** (cả 3 đều `tier = high`, `m = 14..100`) — đồng bộ nhất quán 3 chiều giữa **Bản đồ Top 5**, **Bảng xếp hạng** và **PDF** |
 

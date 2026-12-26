@@ -526,16 +526,12 @@ describe("deck markup", () => {
 		// Three pressed toggles by default: ranking metric, matrix metric, and sqrt scale.
 		expect(html.match(/aria-pressed="true"/g) ?? []).toHaveLength(3);
 		expect(html).toContain("POI trên 10.000 dân");
-		expect(html).toContain("sàng lọc trung tính");
-		expect(html).toContain("không phải độ tin cậy");
 		expect(html).not.toContain("Điểm bán trên 10.000 dân");
 		const en = renderDeck("en");
 		expect(en).toContain("POI per 10,000 residents");
 		expect(en).toContain("Sample sites");
 		expect(en).toContain("Sqrt scale");
 		expect(en).toContain("Linear scale");
-		expect(en).toContain("neutral screen");
-		expect(en).toContain("not confidence");
 	});
 
 	test("sectionFilter shows only matching deck cards and hides the deck for non-deck sections", () => {

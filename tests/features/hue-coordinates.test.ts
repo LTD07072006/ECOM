@@ -424,16 +424,16 @@ describe("§4.1 · the live HUD switches format in one tap", () => {
 			createElement(HueMapReadout, { map: null, locale: "vi" }),
 		);
 		expect(html).toContain("hue-readout");
-		expect(html).toContain("hue-readout-mode");
-		expect(html).toContain("DMS");
-		expect(html).toContain("Sao chép");
+		expect(html).toContain('data-format="dd"');
+		expect(html).toContain("hue-readout-value");
+		expect(html).not.toContain("hue-readout-mode");
 	});
 
 	test("prints the live point in the chosen format and reads the zoom", () => {
 		expect(readoutSource).toContain("formatDms");
 		expect(readoutSource).toContain("formatHuePoint");
-		expect(readoutSource).toContain("getZoom");
-		expect(readoutSource).toContain("hue-readout-zoom");
+		expect(readoutSource).toContain("hueReadoutText");
+		expect(readoutSource).toContain('data-format="dd"');
 	});
 });
 

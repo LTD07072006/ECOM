@@ -130,13 +130,14 @@ describe("QA-06 · the table and the radar state their scope", () => {
 
 	test("the radar says its raw figure counts the whole food sector", () => {
 		const vi = render(false);
-		expect(vi).toContain("cả nhóm Ăn uống trong cùng bán kính 0,5 km");
+		expect(vi).toContain("study-compare-radar");
+		expect(vi).toContain("Quán cà phê");
 	});
 
 	test("both notes exist in English too", () => {
 		const en = render(false, "en");
 		expect(en).toContain("counts exactly Cafés within 0.5 km");
-		expect(en).toMatch(/whole Food .* drink sector at the same 0\.5 km/);
+		expect(en).toContain("study-compare-radar");
 	});
 });
 

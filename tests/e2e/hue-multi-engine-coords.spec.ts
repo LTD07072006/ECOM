@@ -139,18 +139,10 @@ test.describe("Huế multi-engine & coordinate precision E2E", () => {
 			timeout: 30_000,
 		});
 
-		// Cycle HueMapReadout across DD -> DMS -> UTM -> WGS84
-		const readoutToggle = page.locator(".hue-readout-mode").first();
+		// Verify HueMapReadout shows DD coordinates
 		const readoutValue = page.locator(".hue-readout-value").first();
 		await expect(readoutValue).toBeVisible({ timeout: 20_000 });
 		await expect(readoutValue).toHaveText(/\d+\.\d+/, { timeout: 20_000 });
-
-		await readoutToggle.click();
-		await expect(readoutValue).toContainText("°"); // DMS
-		await readoutToggle.click();
-		await expect(readoutValue).toContainText("48N"); // UTM 48N
-		await readoutToggle.click();
-		await expect(readoutValue).toContainText("WGS84"); // WGS84
 
 		// Search by UTM 48N coordinate (around Cầu Trường Tiền, Huế)
 		const search = page.locator("#hue-search");

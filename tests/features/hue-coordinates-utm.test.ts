@@ -384,7 +384,7 @@ describe("multi-format UI components and draggable jump pin", () => {
 			createElement(HueMapReadout, { map: null, locale: "vi" }),
 		);
 		expect(html).toContain('data-format="dd"');
-		expect(html).toContain("DMS");
+		expect(html).toContain("hue-readout-value");
 	});
 
 	test("StudyPointReadout renders UTM/WGS84, copy buttons, and optional fine-tune bar", () => {

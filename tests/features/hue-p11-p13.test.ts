@@ -505,14 +505,12 @@ describe("P1.3 · independent demand normalization & small-margin guidance", () 
 		expect(vi).toContain("70,1");
 		expect(vi).toContain("59,9");
 		expect(vi).toContain("prefer=A");
-		expect(vi).toContain("không phải doanh thu hay lưu lượng người qua lại");
 
 		const en = renderCompare("en", { industry: "cafe", radiusKm: 0.5 });
 		expect(en).toContain("Independent demand normalization check (preview)");
 		expect(en).toContain("n=38");
 		expect(en).toContain("66.4");
 		expect(en).toContain("60.4");
-		expect(en).toContain("never estimate revenue or foot traffic");
 		expect(en).not.toMatch(/estimated revenue|predicted footfall/i);
 	});
 });

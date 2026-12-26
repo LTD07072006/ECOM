@@ -451,7 +451,7 @@ describe("wardScopeCsv", () => {
 		const [header, ...rows] = csv.split("\n");
 		expect(rows).toHaveLength(2);
 		expect(rows[0]).toContain("industry=cafe");
-		expect(rows[0]).toContain("2025");
+		expect(rows[0]).toContain("Hồ sơ sắp xếp đơn vị hành chính");
 		expect(rows[0]).toContain("03/12/2026");
 		const headerCells = csvCells(header);
 		expect(headerCells).toHaveLength(16);

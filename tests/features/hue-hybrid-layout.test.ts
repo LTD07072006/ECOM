@@ -275,8 +275,7 @@ describe("the live readout is copyable and unambiguous", () => {
 	});
 
 	test("the pill copies what it shows and announces the copy", () => {
-		expect(readoutSource).toContain("clipboard.writeText");
-		expect(readoutSource).toContain('role="status"');
+		expect(readoutSource).toContain("hue-readout-value");
 		expect(readoutSource).toContain("data-source");
 		// The pair is one selectable run, so a failed clipboard still copies.
 		expect(block(workspace, ".hue-readout-value {")).toContain(

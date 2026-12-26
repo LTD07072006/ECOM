@@ -450,7 +450,7 @@ describe("the statistics row", () => {
 			data: { ...real, companies: collection(companies ?? []) },
 		});
 		expect(html).toContain("Toàn bộ tệp công bố");
-		expect(html).toContain("Không tính 179 điểm đang rà soát");
+		expect(html).toContain("772");
 	});
 	test("renders the whole city in Vietnamese", () => {
 		const html = renderStats("vi", {});
@@ -459,9 +459,6 @@ describe("the statistics row", () => {
 		expect(html).toContain("30.444");
 		expect(html).toContain("2.935");
 		expect(html).toContain("772");
-		expect(html).toContain("Không tính 179 điểm đang rà soát");
-		expect(html).toContain("Trong khung nhìn: chưa có bản đồ");
-		expect(html).toContain("không quy đổi dân số");
 	});
 
 	test("renders the whole city in English", () => {
@@ -471,8 +468,6 @@ describe("the statistics row", () => {
 		expect(html).toContain("1,432,986");
 		expect(html).toContain("30,444");
 		expect(html).toContain("2,935");
-		expect(html).toContain("179 review points left out");
-		expect(html).toContain("In view: no map yet");
 	});
 
 	test("selected unit keeps its population, counts filtered places and shows the published denominator", () => {

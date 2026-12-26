@@ -254,15 +254,15 @@ test.describe("Huế desktop 1366x768", () => {
 	test("the AI launcher clears the coordinate readout", async ({ page }) => {
 		await openHue(page);
 		const launcher = page.locator(".site-header .site-ai-trigger");
-		const geojson = page.locator(".hue-readout-copy-geojson");
-		await expect(geojson).toBeVisible();
+		const readout = page.locator(".hue-readout");
+		await expect(readout).toBeVisible();
 		await expect(launcher).toBeVisible();
 		for (const y of [0, 50, 110, 145]) {
 			await page.evaluate(
 				(top) => window.scrollTo({ top, behavior: "instant" }),
 				y,
 			);
-			for (const control of [geojson, page.locator(".hue-story-tour-start")]) {
+			for (const control of [readout, page.locator(".hue-story-tour-start")]) {
 				await expect
 					.poll(
 						async () =>

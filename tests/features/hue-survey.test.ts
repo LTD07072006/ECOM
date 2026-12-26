@@ -634,7 +634,6 @@ describe("SurveyAnalysis", () => {
 		expect(html).toContain("Chiều dài đường đã cắt");
 		expect(html).toContain("đoạn");
 		expect(html).toContain("POI theo nhóm");
-		expect(html).toContain("Dân số chỉ công bố theo phường, xã");
 		// One pressed preset and five unpressed.
 		expect(html.match(/aria-pressed="true"/g) ?? []).toHaveLength(1);
 		expect(html.match(/aria-pressed="false"/g) ?? []).toHaveLength(5);
@@ -646,7 +645,6 @@ describe("SurveyAnalysis", () => {
 		const html = render("en");
 		expect(html).toContain("Radius and survey area");
 		expect(html).toContain("Clipped road length");
-		expect(html).toContain("Population is published per ward only");
 		expect(html).not.toContain("Bán kính và vùng khảo sát");
 	});
 
