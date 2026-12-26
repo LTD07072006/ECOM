@@ -89,12 +89,24 @@ export async function persistObservabilityEvent(
 	`;
 }
 
-export async function pruneObservabilityBuckets(days = 30): Promise<void> {
+export async function pruneObservabilityBuckets(days = 30): Promise<number> {
 	const sql = databasePool();
-	await sql`
-		delete from market_entry.api_observability_buckets
-		where bucket_start < now() - (${days} * interval '1 day')
-	`;
+	const batch = 10_000;
+	let total = 0;
+	let deleted: number;
+	// Batches keep a first run over a long backlog inside the pool's statement timeout.
+	do {
+		({ count: deleted } = await sql`
+			delete from market_entry.api_observability_buckets
+			where ctid in (
+				select ctid from market_entry.api_observability_buckets
+				where bucket_start < now() - (${days} * interval '1 day')
+				limit ${batch}
+			)
+		`);
+		total += deleted;
+	} while (deleted === batch);
+	return total;
 }
 
 function percentile(values: number[], fraction: number): number {

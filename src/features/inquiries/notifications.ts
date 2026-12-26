@@ -114,7 +114,7 @@ export function buildNotificationMail(
 			text: [
 				"A new investor inquiry was submitted and is awaiting steward triage.",
 				...summaryParts,
-				"Open /internal/inquiries to review details and record follow-up actions.",
+				"Contact details are not included in this email. Look up the reference code in the inquiry records to follow up.",
 			].join("\n"),
 		},
 	};
@@ -253,7 +253,11 @@ export async function flushPendingNotifications(
           i.anonymized_at
         from market_entry.inquiry_notifications n
         join market_entry.investor_inquiries i on i.inquiry_id = n.inquiry_id
-        where (n.status = 'pending' or (n.status = 'failed' and n.attempts < ${MAX_NOTIFICATION_ATTEMPTS}))
+        where (n.status = 'pending' or (
+            n.status = 'failed' and n.attempts < ${MAX_NOTIFICATION_ATTEMPTS}
+            -- The scheduler runs every minute: doubling delays stretch the attempts over hours, not minutes.
+            and n.created_at + make_interval(mins => (2 ^ n.attempts)::int) <= now()
+          ))
           and i.anonymized_at is null
           and i.retention_at > now()
           and (${options.inquiryId ?? null}::uuid is null or n.inquiry_id = ${options.inquiryId ?? null}::uuid)
@@ -293,7 +297,9 @@ export async function flushPendingNotifications(
 
 				// Perform external HTTP delivery outside any open DB transaction so
 				// slow providers never hit idle_in_transaction_session_timeout or roll back sent mails.
-				const result = await sendImpl(built.message);
+				const result = await sendImpl(built.message, {
+					idempotencyKey: `ecom-inquiry/${row.notification_id}`,
+				});
 				const next = nextNotificationState(row.attempts, result, transport);
 				if (next.status === "sent") summary.sent += 1;
 				else if (next.status === "failed") summary.failed += 1;

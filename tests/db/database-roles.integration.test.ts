@@ -177,6 +177,21 @@ databaseTest(
       values (${snapshotId}, 'role-test', 'created')
     `;
 
+		const bucketRoute = `retention-test-${randomUUID()}`;
+		await sql`
+      insert into market_entry.api_observability_buckets
+        (bucket_start, route, provider, status, requests, errors, quota, fallbacks, cache_hits, cache_misses, latencies)
+      select now() - days * interval '1 day', ${bucketRoute}, 'none', 200, 1, 0, 0, 0, 0, 0, '[1]'::jsonb
+      from unnest(array[31, 29]) as age(days)
+    `;
+		const expiredSession = randomUUID();
+		const activeSession = randomUUID();
+		await sql`
+      insert into market_entry.revoked_operator_sessions (jti, actor, expires_at)
+      values (${expiredSession}, 'role-test', now() - interval '1 minute'),
+        (${activeSession}, 'role-test', now() + interval '1 hour')
+    `;
+
 		const tempUser = `ecom_retention_test_${randomBytes(6).toString("hex")}`;
 		const tempPassword = randomBytes(24).toString("base64url");
 		const retentionUrl = new URL(process.env.DATABASE_URL ?? "");
@@ -236,8 +251,21 @@ databaseTest(
         where snapshot_id = ${snapshotId}
       `;
 			expect(afterSnapshot).toBeUndefined();
+
+			const buckets = await sql<{ recent: boolean }[]>`
+        select bucket_start > now() - interval '30 days' as recent
+        from market_entry.api_observability_buckets where route = ${bucketRoute}
+      `;
+			expect([...buckets]).toEqual([{ recent: true }]);
+			const sessions = await sql<{ jti: string }[]>`
+        select jti from market_entry.revoked_operator_sessions
+        where jti in (${expiredSession}, ${activeSession})
+      `;
+			expect([...sessions]).toEqual([{ jti: activeSession }]);
 		} finally {
 			await sql.unsafe(`drop user if exists "${tempUser}"`);
+			await sql`delete from market_entry.api_observability_buckets where route = ${bucketRoute}`;
+			await sql`delete from market_entry.revoked_operator_sessions where jti = ${activeSession}`;
 		}
 	},
 	30_000,

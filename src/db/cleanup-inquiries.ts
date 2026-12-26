@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { cleanupExpiredInquiries } from "../features/inquiries/repository";
 import { cleanupExpiredInquiryReportSnapshots } from "../features/inquiries/snapshots";
+import { pruneObservabilityBuckets } from "../features/observability/repository";
 import { errorCode } from "../lib/api-operations";
 import { databasePool } from "./pool";
 
@@ -85,6 +86,10 @@ try {
 			try {
 				const result = await cleanupExpiredInquiries(apply);
 				const snapshots = await cleanupExpiredInquiryReportSnapshots(apply);
+				const observabilityBuckets = await pruneObservabilityBuckets();
+				// An expired session is rejected by its own expiry, so its revocation row is no longer needed.
+				const { count: revokedSessions } =
+					await sql`delete from market_entry.revoked_operator_sessions where expires_at < now()`;
 				await lock`update market_entry.inquiry_retention_runs set status = 'succeeded', finished_at = now(),
           inquiries_processed = ${result.count}, snapshots_processed = ${snapshots.count} where run_id = ${run.run_id}`;
 				console.log(
@@ -92,6 +97,8 @@ try {
 						event: "retention_completed",
 						inquiries: result.count,
 						snapshots: snapshots.count,
+						observabilityBuckets,
+						revokedSessions,
 					}),
 				);
 			} catch (cause) {
