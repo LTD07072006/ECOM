@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { saveChatSettings } from "../../src/features/ai/admin-settings";
 import { runInvestorChat } from "../../src/features/ai/investor-chat";
+import { searchParcels } from "../../src/features/parcels/repository";
 
 const run = process.env.RUN_DB_TESTS === "1";
 
@@ -160,6 +161,28 @@ describe.skipIf(!run)(
 					else process.env[k] = v;
 				await rm(dir, { recursive: true, force: true });
 			}
+		});
+		test("default comparison provinces do not hide parcels elsewhere", async () => {
+			const listed = await searchParcels(
+				{ leaseStatuses: ["available", "reserved", "unknown"] },
+				8,
+			);
+			expect(new Set(listed.map((p) => p.provinceCode)).size).toBeGreaterThan(
+				1,
+			);
+			const reply = await runInvestorChat({
+				messages: [
+					{ role: "user", content: "So sánh các lô đất công nghiệp trên 5 ha" },
+				],
+				locale: "vi",
+				useClaude: false,
+			});
+			expect(
+				reply.citations
+					.map((c) => c.id)
+					.filter((id) => id.startsWith("parcel-"))
+					.sort(),
+			).toEqual(listed.map((p) => `parcel-${p.id}`).sort());
 		});
 		test("carries province and retail sector context across turns and cites published legal/survey gaps", async () => {
 			const turn1 = await runInvestorChat({

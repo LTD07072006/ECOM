@@ -4,7 +4,7 @@ import { loadInvestmentIncentives } from "../decision/investment-incentives-repo
 import { loadLegalChecklistBySector } from "../decision/legal-readiness-repository";
 import { marketActorDataGap } from "../decision/market-actors";
 import { loadVerifiedMarketActors } from "../decision/market-actors-repository";
-import { loadPublishedSurveyStudies } from "../decision/survey-evidence-repository";
+import { loadPublishedSurveyStudiesResult } from "../decision/survey-evidence-repository";
 import { loadDatabaseCatalog } from "../geography/database-repository";
 import { searchParcels } from "../parcels/repository";
 import { chatRouteSignal, chatSettings } from "./admin-settings";
@@ -25,12 +25,14 @@ import { runClipProxyChatCompletion } from "./cliproxy-chat";
 import {
 	type ChatCitation,
 	type ChatEvidenceBundle,
+	type ChatEvidenceSource,
 	type ChatMessage,
 	chatReplySchema,
 	composeDeterministicReply,
 	extractChatContext,
 	type GroundedChatResult,
 	redactPii,
+	unavailableSourceText,
 	verifyChatReply,
 } from "./investor-chat-intent";
 import { DEFAULT_TOTAL_BUDGET_MS } from "./openai-compatible-chat";
@@ -170,13 +172,17 @@ export async function runInvestorChat(input: {
 		context.intents.includes("compare");
 	const needCompetition = context.intents.includes("competition");
 
-	const targetCodes = general
-		? []
-		: context.provinceCodes.length > 0
-			? context.provinceCodes.slice(0, 4)
-			: needStats
-				? ["01", "79", "48"]
-				: [];
+	const askedCodes = general ? [] : context.provinceCodes.slice(0, 4);
+	// Default provinces only illustrate statistics; they never narrow other sources.
+	const targetCodes =
+		askedCodes.length === 0 && !general && needStats
+			? ["01", "79", "48"]
+			: askedCodes;
+	const unavailable: ChatEvidenceSource[] = [];
+	const readFailed = (source: ChatEvidenceSource) => () => {
+		unavailable.push(source);
+		return [];
+	};
 
 	const [catalog, parcels, legalBySector, incentives, surveys, rawActors] =
 		await Promise.all([
@@ -186,11 +192,11 @@ export async function runInvestorChat(input: {
 			needParcels
 				? searchParcels(
 						{
-							provinceCodes: targetCodes.length ? targetCodes : undefined,
+							provinceCodes: askedCodes.length ? askedCodes : undefined,
 							leaseStatuses: ["available", "reserved", "unknown"],
 						},
 						8,
-					).catch(() => [])
+					).catch(readFailed("parcels"))
 				: Promise.resolve([]),
 			needLegal
 				? loadLegalChecklistBySector().catch(() => null)
@@ -199,15 +205,16 @@ export async function runInvestorChat(input: {
 				? loadInvestmentIncentives(context.sector ?? undefined).catch(() => [])
 				: Promise.resolve([]),
 			needSurveys
-				? loadPublishedSurveyStudies(context.sector ?? undefined).catch(
-						() => [],
+				? loadPublishedSurveyStudiesResult(context.sector ?? undefined).then(
+						(read) =>
+							read.status === "ok" ? read.studies : readFailed("surveys")(),
 					)
 				: Promise.resolve([]),
 			needCompetition
 				? loadVerifiedMarketActors({
 						sector: context.sector ?? undefined,
 						limit: 20,
-					}).catch(() => [])
+					}).catch(readFailed("marketActors"))
 				: Promise.resolve([]),
 		]);
 
@@ -297,7 +304,9 @@ export async function runInvestorChat(input: {
 	});
 
 	if (needParcels) {
-		if (parcelEvidence.length === 0) {
+		if (unavailable.includes("parcels")) {
+			dataGaps.push(unavailableSourceText.parcels[input.locale]);
+		} else if (parcelEvidence.length === 0) {
 			dataGaps.push(
 				input.locale === "vi"
 					? "Chưa có lô KCN phù hợp được công bố cho địa bàn đang hỏi."
@@ -384,7 +393,9 @@ export async function runInvestorChat(input: {
 		};
 	});
 
-	if (
+	if (unavailable.includes("surveys")) {
+		dataGaps.push(unavailableSourceText.surveys[input.locale]);
+	} else if (
 		needSurveys &&
 		surveyEvidence.filter((s) => s.verified && !s.isDemo).length === 0
 	) {
@@ -396,8 +407,8 @@ export async function runInvestorChat(input: {
 	}
 
 	const filteredActors =
-		targetCodes.length > 0
-			? rawActors.filter((actor) => targetCodes.includes(actor.provinceCode))
+		askedCodes.length > 0
+			? rawActors.filter((actor) => askedCodes.includes(actor.provinceCode))
 			: rawActors;
 	const marketActorEvidence = filteredActors.map((actor) => {
 		addCitation({
@@ -419,7 +430,9 @@ export async function runInvestorChat(input: {
 			verifiedAt: actor.verifiedAt,
 		};
 	});
-	if (needCompetition && marketActorEvidence.length === 0) {
+	if (unavailable.includes("marketActors")) {
+		dataGaps.push(unavailableSourceText.marketActors[input.locale]);
+	} else if (needCompetition && marketActorEvidence.length === 0) {
 		dataGaps.push(marketActorDataGap[input.locale]);
 	}
 
@@ -432,6 +445,7 @@ export async function runInvestorChat(input: {
 		...(needCompetition || marketActorEvidence.length > 0
 			? { marketActors: marketActorEvidence }
 			: {}),
+		...(unavailable.length > 0 ? { unavailable } : {}),
 		citations: [...citationsMap.values()],
 		dataGaps: [...new Set(dataGaps)],
 		geographyIds: provinceEvidence.map((p) => p.geoId),
@@ -522,17 +536,25 @@ export async function runInvestorChat(input: {
 					modelReply = { output: completion.parsed, model: completion.model };
 				}
 			} else {
-				const response = await anthropic().beta.messages.parse({
-					model: resolveAiModel("chat"),
-					max_tokens: 2048,
-					...REFUSAL_FALLBACK,
-					system: activeSystemPrompt,
-					output_config: {
-						effort: "low",
-						format: betaZodOutputFormat(chatReplySchema),
+				const budget = AbortSignal.timeout(Math.max(0, deadline - Date.now()));
+				const response = await anthropic().beta.messages.parse(
+					{
+						model: resolveAiModel("chat"),
+						max_tokens: 2048,
+						...REFUSAL_FALLBACK,
+						system: activeSystemPrompt,
+						output_config: {
+							effort: "low",
+							format: betaZodOutputFormat(chatReplySchema),
+						},
+						messages: llmMessages,
 					},
-					messages: llmMessages,
-				});
+					{
+						signal: routeSignal
+							? AbortSignal.any([routeSignal, budget])
+							: budget,
+					},
+				);
 				if (response.stop_reason !== "refusal" && response.parsed_output) {
 					modelReply = {
 						output: response.parsed_output,

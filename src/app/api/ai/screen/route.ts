@@ -23,7 +23,11 @@ export function POST(request: Request) {
 			const parsed = bodySchema.safeParse(body.value);
 			if (!parsed.success) return error("Mô tả yêu cầu 5–1000 ký tự.", 400);
 			const identity = await projectIdentity(request);
-			const result = await runScreening(parsed.data.query, identity !== null);
+			const result = await runScreening(
+				parsed.data.query,
+				identity !== null,
+				request.signal,
+			);
 			return json({ data: result });
 		},
 		true,
