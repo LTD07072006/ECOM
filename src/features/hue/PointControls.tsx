@@ -97,7 +97,7 @@ const controlsCopy = {
 		companies: "Công ty và cơ sở trong tệp",
 		evidence: "Phân loại bằng chứng doanh nghiệp",
 		evidenceEmpty:
-			"Không có cơ sở nào có bằng chứng doanh nghiệp đạt bộ lọc hiện tại (toàn thành phố hiện có 37/772 cơ sở mẫu đã xác minh MST qua VietQR/GDT; 735 điểm mẫu còn lại chưa xác minh pháp nhân).",
+			"Không có cơ sở nào có bằng chứng doanh nghiệp đạt bộ lọc hiện tại (toàn thành phố hiện có 38/772 cơ sở mẫu đã xác minh MST qua VietQR/GDT; 734 điểm mẫu còn lại chưa xác minh pháp nhân).",
 		verification: "Mức xác minh",
 		siteTypes: "Loại cơ sở",
 		industrial: "Khu công nghiệp",
@@ -140,7 +140,7 @@ const controlsCopy = {
 		companies: "Businesses and sites in the file",
 		evidence: "Business evidence classification",
 		evidenceEmpty:
-			"No establishments have verified business evidence under the active filters (citywide, 37 of 772 sample sites are VietQR/GDT-verified active businesses; the remaining 735 sample rows are unverified).",
+			"No establishments have verified business evidence under the active filters (citywide, 38 of 772 sample sites are VietQR/GDT-verified active businesses; the remaining 734 sample rows are unverified).",
 		verification: "Verification",
 		siteTypes: "Site type",
 		industrial: "Industrial park",

@@ -7,7 +7,7 @@
  *
  * - `poi` is every row of the POI file, named or not, not a business count;
  * - `sample` is the analytical sample (762 Overture rows + 10 OSM rows of
- *   18/11/2026 and 03/12/2026, including 37 VietQR/GDT-verified active businesses;
+ *   18/11/2026 and 03/12/2026, including 38 VietQR/GDT-verified active businesses;
  *   179 rows under review are left out: 9 OSM, 170 Overture);
  * - `sector` is a competitor of the four market categories in
  *   `market-categories.ts` — cafés, restaurants, hotels and tourism, where
@@ -63,8 +63,8 @@ export const matrixMetrics: readonly MatrixMetric[] = [
 			en: "Sample sites per 10,000 residents",
 		},
 		definition: {
-			vi: "Cơ sở thuộc mẫu gồm 762 dòng Overture và 10 dòng OSM (trong đó 37 DN đã xác minh MST qua VietQR/GDT); 179 dòng chờ rà soát (9 OSM, 170 Overture) không tính và các điểm chưa xác minh không đại diện pháp nhân.",
-			en: "Sample establishments covering 762 Overture rows and 10 OSM rows (including 37 VietQR/GDT-verified active businesses); 179 rows under review (9 OSM, 170 Overture) are excluded and unverified rows are not legal entities.",
+			vi: "Cơ sở thuộc mẫu gồm 762 dòng Overture và 10 dòng OSM (trong đó 38 DN đã xác minh MST qua VietQR/GDT); 179 dòng chờ rà soát (9 OSM, 170 Overture) không tính và các điểm chưa xác minh không đại diện pháp nhân.",
+			en: "Sample establishments covering 762 Overture rows and 10 OSM rows (including 38 VietQR/GDT-verified active businesses); 179 rows under review (9 OSM, 170 Overture) are excluded and unverified rows are not legal entities.",
 		},
 	},
 	{
