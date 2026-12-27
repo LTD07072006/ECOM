@@ -31,17 +31,23 @@ function renderHeritageMap(onlineBasemap: boolean, locale: "vi" | "en" = "vi") {
 	);
 }
 
-describe("Heritage map keeps Cố đô as its first source", () => {
-	test("SSR opens on the local MapLibre Cố đô source even when WeMap is configured", () => {
-		for (const online of [false, true]) {
-			const html = renderHeritageMap(online);
-			expect(html).toContain('data-map-engine="maplibre"');
-			expect(html).toContain('data-map-source="codoco"');
-			expect(html).toContain("Cố đô");
-			expect(html).toContain('data-testid="hue-map-attribution"');
-			expect(html).not.toContain("MapLibre GL · BSD 3-Clause");
-			expect(html).not.toContain('data-map-source="wemap"');
-		}
+describe("Heritage map defaults to WeMap when configured and Cố đô otherwise", () => {
+	test("SSR opens on WeMap when configured and falls back to local MapLibre Cố đô without a token", () => {
+		const offline = renderHeritageMap(false);
+		expect(offline).toContain('data-map-engine="maplibre"');
+		expect(offline).toContain('data-map-source="codoco"');
+		expect(offline).toContain("Cố đô");
+		expect(offline).toContain('data-testid="hue-map-attribution"');
+		expect(offline).not.toContain("MapLibre GL · BSD 3-Clause");
+		expect(offline).not.toContain('data-map-source="wemap"');
+
+		const online = renderHeritageMap(true);
+		expect(online).toContain('data-map-engine="wemap"');
+		expect(online).toContain('data-map-source="wemap"');
+		expect(online).toContain('data-map-mode="2d"');
+		expect(online).toContain("WeMap");
+		expect(online).toContain('data-testid="hue-map-attribution"');
+		expect(online).not.toContain("MapLibre GL · BSD 3-Clause");
 	});
 
 	test("English copy stays bilingual", () => {

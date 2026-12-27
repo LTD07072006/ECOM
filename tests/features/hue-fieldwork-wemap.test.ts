@@ -58,15 +58,19 @@ function renderLeaflet(
 }
 
 describe("FLD-01/02 · WeMap fieldwork engine, camera and overlays", () => {
-	test("keeps Leaflet + OSM as the default even when a WeMap token is available", () => {
+	test("defaults to WeMap when a token is available and falls back to Leaflet + OSM without one", () => {
 		const withToken = renderLeaflet("vi", true);
 		expect(withToken).toContain('aria-pressed="true">Tập trung điểm</button>');
 		expect(withToken).toContain(">Tất cả</button>");
-		expect(withToken).toContain('data-map-engine="leaflet"');
-		expect(withToken).toContain('data-map-basemap="osm"');
-		expect(withToken).not.toContain('data-map-engine="wemap"');
+		expect(withToken).toContain('data-map-engine="wemap"');
+		expect(withToken).toContain('data-map-basemap="wemap"');
+		expect(withToken).not.toContain('data-map-engine="leaflet"');
 		expect(withToken).not.toMatch(/<button[^>]*disabled[^>]*>WeMap<\/button>/);
 		expect(withToken).toContain(">WeMap</button>");
+
+		const withoutToken = renderLeaflet("vi", false);
+		expect(withoutToken).toContain('data-map-engine="leaflet"');
+		expect(withoutToken).toContain('data-map-basemap="osm"');
 	});
 
 	test("shows a disabled WeMap option with a localized reason when no token is configured", () => {
@@ -101,8 +105,8 @@ describe("FLD-01/02 · WeMap fieldwork engine, camera and overlays", () => {
 			loadRoads: () => {},
 		};
 		const html = renderToStaticMarkup(createElement(Fieldwork, props));
-		expect(html).toContain('data-map-engine="leaflet"');
-		expect(html).toContain('data-map-basemap="osm"');
+		expect(html).toContain('data-map-engine="wemap"');
+		expect(html).toContain('data-map-basemap="wemap"');
 		expect(html).toContain(">WeMap</button>");
 		expect(html).toContain("Chưa bật dịch vụ định tuyến trực tuyến");
 
