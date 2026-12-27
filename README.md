@@ -260,7 +260,7 @@ Các bài test có xác thực được bỏ qua khi chưa cấu hình token tư
 
 ### Kiểm tra phát hành và chạy test thủ công
 
-Workflow **Release checks** chạy khi mở PR và khi cập nhật `main`. CI kiểm tra dữ liệu Huế, kiểu, lint, định dạng, schema Drizzle và bảo mật, rồi build image Docker. Chỉ khi cập nhật `main`, CI mới tải image production lên để triển khai. Các bộ test không chạy tự động. Khi cần, chạy thủ công bằng các lệnh sau:
+Workflow **Release checks** chạy khi mở PR và khi cập nhật `main`. CI kiểm tra dữ liệu Huế, kiểu, lint, định dạng, schema Drizzle và bảo mật, rồi build image Docker. Chỉ khi cập nhật `main`, CI mới tải image production lên để triển khai. Playwright chạy song song trên 4 runner, mỗi runner có một server và PostGIS riêng. CI chạy pilot một vòng trên nhóm đầu, kiểm tra fixture Huế, unit, tích hợp PostGIS và smoke test container trước khi phát hành. Chạy thủ công bằng các lệnh sau:
 
 | Lệnh | Môi trường thử cần chuẩn bị |
 | --- | --- |

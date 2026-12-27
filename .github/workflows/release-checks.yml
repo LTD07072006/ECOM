@@ -9,17 +9,109 @@ permissions:
   contents: read
 
 jobs:
+  browser:
+    name: Browser tests (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      REQUIRE_RELEASE_APPROVAL: "0"
+      ECOM_ALLOW_DIRECT_INGRESS: "1"
+      E2E_BASE_URL: http://127.0.0.1:3000
+      INQUIRY_PRIVACY_CONTROLLER: ECOM test operator
+      INQUIRY_PRIVACY_EMAIL: privacy@example.test
+      ECOM_E2E_SHARD: ${{ matrix.shard }}/4
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile
+      - &database
+        name: Start disposable PostgreSQL and generate test tokens
+        run: |
+          export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          steward="$(openssl rand -hex 32)"
+          reviewer="$(openssl rand -hex 32)"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          echo "::add-mask::$steward"
+          echo "::add-mask::$reviewer"
+          docker run -d --name ecom-release-db -p 127.0.0.1::5432 \
+            -e POSTGRES_PASSWORD \
+            -e POSTGRES_USER=market_entry -e POSTGRES_DB=ecom_inquiry_it_ci \
+            postgis/postgis:16-3.4@sha256:\
+          44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
+          timeout 90 bash -c 'until docker exec ecom-release-db \
+            pg_isready -h 127.0.0.1 -U market_entry -d ecom_inquiry_it_ci;
+            do sleep 1; done'
+          port="$(docker port ecom-release-db 5432/tcp)"
+          base="postgresql://market_entry:$POSTGRES_PASSWORD@$port"
+          {
+            echo "DATABASE_URL=$base/ecom_inquiry_it_ci"
+            echo "RELEASE_STEWARD_TOKEN=$steward"
+            echo "RELEASE_REVIEWER_TOKEN=$reviewer"
+            echo "E2E_RELEASE_STEWARD_TOKEN=$steward"
+            echo "E2E_RELEASE_REVIEWER_TOKEN=$reviewer"
+            echo "ECOM_OPERATORS=$(jq -cn \
+              --arg s "$steward" --arg r "$reviewer" '[
+                {id:"ci-steward",role:"steward",token:$s},
+                {id:"ci-reviewer",role:"reviewer",token:$r}
+              ]')"
+          } >> "$GITHUB_ENV"
+      - &seed
+        name: Apply migrations and load published data
+        run: |
+          bun run db:migrate
+          bun run db:import --publish
+          bun run db:import:wave2 --publish
+          bun run db:seed:parcels
+          bun run db:seed:flood
+          bun run db:check
+      - name: Compile production
+        run: bun run build
+      - name: Install Chromium
+        run: bun x --no-install playwright install --with-deps chromium
+      - name: Run all required browser tests against production
+        run: |
+          bun run start --hostname 127.0.0.1 \
+            > "$RUNNER_TEMP/ecom-server.log" 2>&1 &
+          app=$!
+          trap 'kill "$app" 2>/dev/null || true' EXIT
+          timeout 60 bash -c 'until curl --silent --fail \
+            "$E2E_BASE_URL/api/health" |
+            jq -e ".status == \"ok\" and .publicationStatus == \"published\"" \
+            >/dev/null; do sleep 1; done'
+          if [[ "$ECOM_E2E_SHARD" == 1/* ]]; then
+            bun run test:pilot "$E2E_BASE_URL" 1
+          fi
+          bun run test:release e2e
+      - name: Stop disposable PostgreSQL
+        if: always()
+        run: docker rm -f ecom-release-db || true
+
   required:
     name: Required release checks
-    needs: hue-quality
+    needs: [hue-quality, browser]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
       NEXT_TELEMETRY_DISABLED: "1"
+      REQUIRE_RELEASE_APPROVAL: "0"
+      ECOM_ALLOW_DIRECT_INGRESS: "1"
+      E2E_BASE_URL: http://127.0.0.1:3000
+      INQUIRY_PRIVACY_CONTROLLER: ECOM test operator
+      INQUIRY_PRIVACY_EMAIL: privacy@example.test
     steps:
-      - name: Require passing Huế data quality
-        if: needs.hue-quality.result != 'success'
+      - name: Require passing data quality and browser tests
+        if: >-
+          needs.hue-quality.result != 'success' ||
+          needs.browser.result != 'success'
         run: exit 1
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -32,22 +124,49 @@ jobs:
       - run: bun run typecheck
       - run: bun run lint
       - run: bun run format:check
+      - *database
+      - *seed
       - name: Check Drizzle schema and migrations are in sync
         run: |
           bun run db:generate
           test -z "$(git status --porcelain -- drizzle)"
+      - name: Run unit tests and required PostGIS integration
+        run: ECOM_OPERATORS= bun run test:release db
+      - name: Verify customer survey seed script against CI PostGIS
+        run: bun run db:seed:surveys
       - name: Build production and maintenance container images
         run: |
           docker build --target production -t ecom-app:ci \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" .
           docker build --target maintenance -t ecom-maint:ci .
+      - name: Smoke-test production and maintenance containers
+        run: |
+          docker run -d --name ecom-app-ci --network host \
+            -e PORT=3100 -e HOSTNAME=127.0.0.1 \
+            -e DATABASE_URL -e ECOM_ALLOW_DIRECT_INGRESS=1 \
+            ecom-app:ci
+          timeout 60 bash -c 'until curl --silent --fail \
+            "http://127.0.0.1:3100/api/health" |
+            jq -e ".status == \"ok\" and .publicationStatus == \"published\"" \
+            >/dev/null; do sleep 1; done'
+          test "$(docker exec ecom-app-ci id -u)" != "0"
+          set +e
+          monitor_out="$(docker run --rm --network host \
+            -e DATABASE_URL ecom-maint:ci bun run db:retention:monitor)"
+          monitor_status=$?
+          set -e
+          test "$monitor_status" -eq 0 -o "$monitor_status" -eq 1
+          printf '%s\n' "$monitor_out" | grep -q '"retention_health"'
+      - name: Stop smoke container
+        if: always()
+        run: docker rm -f ecom-app-ci || true
       - name: Scan production container image with Trivy
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             aquasec/trivy:0.76.2@sha256:\
           8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
             image --severity CRITICAL --ignore-unfixed --exit-code 1 ecom-app:ci
-      # The production host deploys this exact image (scanned above).
+      # Deploy the scanned image.
       - name: Export the production image for deployment
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
@@ -68,6 +187,9 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
+      - name: Stop disposable PostgreSQL
+        if: always()
+        run: docker rm -f ecom-release-db || true
 
   hue-quality:
     name: Huế data quality gate (HUE-25)
@@ -85,3 +207,8 @@ jobs:
         run: >-
           uv run --with shapely==2.2.0 --with pyproj==3.8.0 --with numpy
           scripts/hue/quality.py --check
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.5"
+      - name: Run the gate's dedicated fixture tests
+        run: bun test scripts/hue/quality.test.ts

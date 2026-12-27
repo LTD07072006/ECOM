@@ -99,6 +99,7 @@ try {
 				"playwright",
 				"test",
 				"tests/e2e",
+				...(mode.ECOM_E2E_SHARD ? [`--shard=${mode.ECOM_E2E_SHARD}`] : []),
 				"--forbid-only",
 				"--fail-on-flaky-tests",
 				"--reporter=line,json",
