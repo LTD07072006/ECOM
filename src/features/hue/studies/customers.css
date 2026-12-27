@@ -398,6 +398,176 @@
 	white-space: nowrap;
 }
 
+/* F08: Nearest competitors interactive list */
+.hue-customers-nearest {
+	display: grid;
+	gap: 0.45rem;
+	margin: 0.5rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hue-nearest-item {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.35rem 0.75rem;
+	inline-size: 100%;
+	padding: 0.55rem 0.7rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: var(--radius-control, 6px);
+	background: var(--lane-paper);
+	color: var(--lane-ink);
+	text-align: start;
+	cursor: pointer;
+	font-size: 0.875rem;
+}
+
+.hue-nearest-item:hover {
+	border-color: var(--accent-teal-deep);
+	background: var(--lane-card);
+}
+
+.hue-nearest-item[aria-pressed="true"] {
+	border-color: var(--accent-teal-deep);
+	background: var(--lane-teal-tint);
+}
+
+.hue-nearest-main {
+	display: grid;
+	gap: 0.15rem;
+	min-inline-size: 0;
+	flex: 1 1 14rem;
+}
+
+.hue-nearest-name {
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--lane-ink);
+}
+
+.hue-nearest-meta {
+	font-size: 0.75rem;
+	color: var(--lane-ink-2);
+}
+
+.hue-nearest-right {
+	display: grid;
+	justify-items: end;
+	gap: 0.1rem;
+	flex: 0 0 auto;
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-nearest-dist {
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--accent-teal-deep);
+}
+
+.hue-nearest-dist-type {
+	font-size: 0.75rem;
+	font-weight: 400;
+	color: var(--lane-ink-2);
+}
+
+.hue-nearest-source {
+	font-size: 0.75rem;
+	color: var(--lane-ink-2);
+}
+
+/* F06: Market gaps threshold bar, pills, and evidence table */
+.hue-market-gaps-thresholds {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem 0.85rem;
+	align-items: center;
+	margin: 0.5rem 0 0.65rem;
+	padding: 0.5rem 0.7rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: var(--radius-control, 6px);
+	background: var(--lane-surface, var(--lane-paper));
+	font-size: 0.8125rem;
+	color: var(--lane-ink-2);
+}
+
+.hue-market-gaps-thresholds strong {
+	color: var(--lane-ink);
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-market-gaps-pills {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin: 0 0 0.75rem;
+}
+
+.hue-market-gap-pill {
+	padding: 0.35rem 0.65rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: var(--r-pill, 999px);
+	background: var(--lane-card);
+	color: var(--lane-ink);
+	font-size: 0.8125rem;
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.hue-market-gap-pill[aria-pressed="true"] {
+	border-color: var(--accent-teal-deep);
+	background: var(--accent-teal-deep);
+	color: white;
+}
+
+.hue-market-gap-pill.is-needs-verification[aria-pressed="true"] {
+	border-color: #7d2419;
+	background: #7d2419;
+	color: white;
+}
+
+.hue-market-gaps-table .hue-market-gaps-evidence-cell {
+	text-align: start;
+	min-inline-size: 12rem;
+}
+
+.hue-market-gap-badge {
+	display: inline-block;
+	padding: 0.15rem 0.45rem;
+	border-radius: var(--r-pill, 999px);
+	border: 1px solid var(--lane-rule-strong);
+	background: var(--lane-paper);
+	color: var(--lane-ink);
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.hue-market-gap-badge.is-high-demand-low-competition {
+	border-color: var(--accent-teal-deep);
+	background: var(--lane-teal-tint);
+	color: var(--accent-teal-deep);
+}
+
+.hue-market-gap-badge.is-needs-verification {
+	border-color: #7d2419;
+	background: #fdf2f0;
+	color: #7d2419;
+}
+
+.hue-market-gap-reasons {
+	display: block;
+	margin-block-start: 0.2rem;
+	font-size: 0.75rem;
+	color: var(--lane-ink-2);
+	line-height: 1.35;
+}
+
+.hue-market-gaps-more {
+	margin-block-start: 0.6rem;
+}
+
 @media (max-width: 64rem) {
 	.hue-customers-intro {
 		align-items: flex-start;

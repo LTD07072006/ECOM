@@ -2328,3 +2328,317 @@
 		flex-direction: column;
 	}
 }
+
+/* ============================================ F02 · Top 3 & Explainability */
+.study-compare-top3 {
+	display: grid;
+	gap: 0.75rem;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	padding: 0.9rem 1rem;
+	border: 1px solid #c5d6e0;
+	border-radius: var(--r-panel);
+	background: #f8fbfd;
+}
+
+.study-compare-top3-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 0.5rem 0.85rem;
+	min-inline-size: 0;
+}
+
+.study-compare-top3-title-group {
+	display: grid;
+	gap: 0.2rem;
+	min-inline-size: 0;
+	flex: 1 1 18rem;
+}
+
+.study-compare-top3-title-group h2 {
+	margin: 0;
+	font-size: 1.125rem;
+	line-height: 1.3;
+}
+
+.study-compare-top3-title-group .hue-hint {
+	margin: 0;
+	font-size: 0.8125rem;
+	line-height: 1.4;
+}
+
+.study-compare-top3-scope-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.18rem 0.6rem;
+	border-radius: var(--r-pill);
+	background: #e6f0f5;
+	color: #123c54;
+	font-size: 0.75rem;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+.study-compare-top3-narrow {
+	margin: 0;
+	padding: 0.45rem 0.7rem;
+	border: 1px solid var(--status-warning-border);
+	border-radius: var(--r-ctl);
+	background: var(--status-warning-bg);
+	color: var(--status-warning-fg);
+	font-size: 0.8125rem;
+	line-height: 1.45;
+}
+
+.study-compare-top3-grid {
+	display: grid;
+	gap: 0.7rem;
+	grid-template-columns: minmax(0, 1fr);
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	min-inline-size: 0;
+}
+
+@media (min-width: 48rem) {
+	.study-compare-top3-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 68rem) {
+	.study-compare-top3-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+.study-compare-top3-card {
+	display: grid;
+	grid-template-rows: auto auto 1fr auto auto;
+	gap: 0.5rem;
+	padding: 0.75rem 0.85rem;
+	border: 1px solid var(--lane-rule, #d6e0e6);
+	border-radius: var(--r-ctl, 0.5rem);
+	background: var(--lane-card, #fff);
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.study-compare-top3-card.is-leader {
+	border-color: #174b68;
+	box-shadow: inset 0 2px 0 #174b68;
+}
+
+.study-compare-top3-card.is-thin {
+	border-color: var(--status-warning-border);
+}
+
+.study-compare-top3-card-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+.study-compare-top3-rank {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.1rem 0.45rem;
+	border-radius: var(--r-pill);
+	background: #edf3f7;
+	color: #123c54;
+	font-size: 0.75rem;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.study-compare-top3-card.is-leader .study-compare-top3-rank {
+	background: #174b68;
+	color: #fff;
+}
+
+.study-compare-top3-score-wrap {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 0.25rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.study-compare-top3-score {
+	font-size: 1.125rem;
+	line-height: 1.1;
+	color: #102a38;
+}
+
+.study-compare-top3-unit {
+	font-size: 0.75rem;
+	color: var(--lane-ink-2);
+}
+
+.study-compare-top3-identity {
+	display: grid;
+	gap: 0.15rem;
+	min-inline-size: 0;
+}
+
+.study-compare-top3-name {
+	margin: 0;
+	font-size: 1rem;
+	line-height: 1.3;
+}
+
+.study-compare-top3-ward {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem;
+	margin: 0;
+	color: var(--lane-ink-2);
+	font-size: 0.8125rem;
+}
+
+.study-compare-top3-thin-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.08rem 0.4rem;
+	border-radius: var(--r-pill);
+	background: var(--status-warning-bg);
+	border: 1px solid var(--status-warning-border);
+	color: var(--status-warning-fg);
+	font-size: 0.75rem;
+	font-weight: 700;
+}
+
+.study-compare-top3-block {
+	display: grid;
+	gap: 0.2rem;
+	align-content: start;
+}
+
+.study-compare-top3-label {
+	font-size: 0.75rem;
+	font-weight: 700;
+	color: var(--lane-ink-2);
+}
+
+.study-compare-top3-reasons {
+	display: grid;
+	gap: 0.2rem;
+	margin: 0;
+	padding-inline-start: 1.05rem;
+	font-size: 0.8125rem;
+	line-height: 1.4;
+}
+
+.study-compare-top3-risk {
+	margin: 0;
+	padding: 0.35rem 0.5rem;
+	border-radius: 0.35rem;
+	background: #f4f6f8;
+	font-size: 0.8125rem;
+	line-height: 1.4;
+	color: #2c3e48;
+}
+
+.study-compare-top3-card.is-thin .study-compare-top3-risk {
+	background: var(--status-warning-bg);
+	color: var(--status-warning-fg);
+}
+
+.study-compare-top3-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem;
+	padding-block-start: 0.25rem;
+	border-block-start: 1px solid var(--lane-rule, #e4ecef);
+}
+
+.study-compare-top3-actions button,
+.hue-study a.study-compare-top3-link,
+.study-compare-top3-link {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-block-size: 1.85rem;
+	padding: 0.22rem 0.55rem;
+	border: 1px solid #b9ccd7;
+	border-radius: var(--r-ctl, 0.35rem);
+	background: #fff;
+	color: #174b68;
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.2;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.study-compare-top3-actions button:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.hue-study a.study-compare-top3-link,
+.study-compare-top3-link {
+	background: #174b68;
+	border-color: #174b68;
+	color: #fff;
+}
+
+.study-compare-top3-low {
+	border-block-start: 1px solid var(--lane-rule, #d6e0e6);
+	padding-block-start: 0.55rem;
+	min-inline-size: 0;
+}
+
+.study-compare-top3-low > summary {
+	cursor: pointer;
+	color: var(--status-warning-fg);
+	font-size: 0.8125rem;
+	font-weight: 700;
+	margin-block-end: 0.5rem;
+}
+
+.channel-finance-flood {
+	display: grid;
+	gap: 0.5rem;
+	padding: 0.65rem 0.75rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: var(--r-ctl, 0.35rem);
+	background: var(--lane-surface);
+	font-size: 0.8125rem;
+}
+
+.channel-finance-flood-head {
+	margin: 0;
+	font-size: 0.8125rem;
+	color: var(--lane-ink);
+}
+
+.channel-finance-flood-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 0.65rem;
+}
+
+.channel-finance-flood-controls > label {
+	display: grid;
+	gap: 0.2rem;
+	font-size: 0.75rem;
+	color: var(--lane-ink-2);
+}
+
+.channel-finance-flood-controls input {
+	inline-size: 7rem;
+	padding: 0.25rem 0.4rem;
+	font-size: 0.8125rem;
+}
+
+.channel-finance-flood-controls button {
+	padding: 0.3rem 0.6rem;
+	font-size: 0.75rem;
+	font-weight: 600;
+}

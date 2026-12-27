@@ -15,6 +15,7 @@ import {
 	circleAreaKm2,
 	competitorSampleMinimum,
 	competitorsWithin,
+	dedupeFeaturesById,
 	type Industry,
 	industries,
 	industryLabel,
@@ -27,6 +28,7 @@ import {
 	type Coordinates,
 	coordinatesOf,
 	distanceKm,
+	osmSnapshot,
 	poiGroup,
 	pointProperties,
 } from "../points";
@@ -204,6 +206,122 @@ export function namedCompetitors(
 	return competitorsWithin(data, industry, center, radiusKm)
 		.filter((row) => row.name !== "")
 		.slice(0, limit);
+}
+
+export type NearestCompetitorsStatus = "missing-pois" | "empty" | "ok";
+
+export type NearestCompetitorItem = {
+	id: string;
+	name: string;
+	hasName: boolean;
+	kind: string;
+	ward: string;
+	distanceKm: number;
+	distanceM: number;
+	distanceType: "straight-line";
+	sourceLabel: "OSM" | "Overture";
+	snapshotDate: string;
+	coordinates: Coordinates;
+	feature: GeoJSON.Feature;
+};
+
+export type NearestCompetitorsResult = {
+	status: NearestCompetitorsStatus;
+	items: NearestCompetitorItem[];
+};
+
+export type NearestCompetitorsInput = {
+	data: Data;
+	industry: Industry;
+	center: Coordinates;
+	radiusKm: number;
+	limit?: number;
+	excludeIds?: readonly string[];
+	minDistanceKm?: number;
+};
+
+function formatSnapshotDate(iso: string | null): string {
+	const raw = (iso ?? osmSnapshot).trim();
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+	if (!match) return raw || "03/12/2026";
+	return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+/**
+ * Nearest same-industry competitors inside `radiusKm` of `center`, deduplicated
+ * by stable feature ID, excluding the centre itself (`distKm < minDistanceKm`
+ * or `id` in `excludeIds`), sorted ascending by straight-line distance then ID.
+ * Unnamed POIs fall back to their OSM ID and set `hasName: false`.
+ */
+export function nearestCompetitors(
+	input: NearestCompetitorsInput,
+): NearestCompetitorsResult {
+	const { data, industry, center } = input;
+	if (!data.pois) {
+		return { status: "missing-pois", items: [] };
+	}
+	const radius = positiveKm(input.radiusKm);
+	const limit =
+		input.limit === undefined
+			? 5
+			: Number.isFinite(input.limit)
+				? Math.max(0, Math.floor(input.limit))
+				: 5;
+	const minDistanceKm =
+		input.minDistanceKm === undefined
+			? 0.005
+			: Number.isFinite(input.minDistanceKm) && input.minDistanceKm >= 0
+				? input.minDistanceKm
+				: 0.005;
+
+	if (radius <= 0 || limit <= 0) {
+		return { status: "empty", items: [] };
+	}
+
+	const excluded = new Set(
+		(input.excludeIds ?? []).map((id) => id.trim()).filter((id) => id !== ""),
+	);
+
+	const unique = dedupeFeaturesById(data.pois.features);
+	const items: NearestCompetitorItem[] = [];
+
+	for (const feature of unique) {
+		if (!matchesIndustry(feature, industry)) continue;
+		const coordinates = coordinatesOf(feature);
+		if (!coordinates) continue;
+		const distKm = distanceKm(center, coordinates);
+		if (!(distKm <= radius) || distKm < minDistanceKm) continue;
+
+		const props = pointProperties(feature);
+		if (props.id && excluded.has(props.id)) continue;
+
+		const hasName = props.name !== "";
+		const fallbackName = props.id || props.kind || "OSM";
+		const sourceLabel: "OSM" | "Overture" =
+			props.source?.toLowerCase() === "overture" ? "Overture" : "OSM";
+
+		items.push({
+			id: props.id,
+			name: hasName ? props.name : fallbackName,
+			hasName,
+			kind: props.kind,
+			ward: props.ward,
+			distanceKm: distKm,
+			distanceM: Math.round(distKm * 1000),
+			distanceType: "straight-line",
+			sourceLabel,
+			snapshotDate: formatSnapshotDate(props.sourceDate),
+			coordinates,
+			feature,
+		});
+	}
+
+	items.sort((a, b) => a.distanceKm - b.distanceKm || a.id.localeCompare(b.id));
+	const sliced = items.slice(0, limit);
+	return {
+		status: sliced.length > 0 ? "ok" : "empty",
+		items: sliced,
+	};
 }
 
 export type GapStatus = "missing" | "zero" | "known";

@@ -16,6 +16,7 @@ import type { HueRoute } from "../hue-routing";
 import { colors, type Data, type Selection } from "../model";
 import { type Coordinates, distanceKm, pointProperties } from "../points";
 import { roadProperties } from "../roads";
+import type { FieldworkCatchmentResult } from "../studies/fieldwork-catchment";
 import type { FieldCorridor } from "../studies/fieldwork-corridor";
 import type { FieldPlanRow } from "../studies/fieldwork-plan";
 import { formatPointDD, formatPointDMS } from "../studies/point-readout";
@@ -490,6 +491,8 @@ export type LeafletFieldworkMapProps = {
 	onSelect: (selection: Selection | null) => void;
 	onSelectAnchor?: (anchor: FieldAnchorSelection) => void;
 	route?: HueRoute | null;
+	walkingCatchment?: FieldworkCatchmentResult | null;
+	showWalkingCatchment?: boolean;
 	fieldPin: Coordinates;
 	onFieldPinChange: (point: Coordinates) => void;
 	gps: GpsState;
@@ -515,6 +518,8 @@ export function LeafletFieldworkMap({
 	onSelect,
 	onSelectAnchor,
 	route = null,
+	walkingCatchment = null,
+	showWalkingCatchment = true,
 	fieldPin,
 	onFieldPinChange,
 	gps,
@@ -528,11 +533,13 @@ export function LeafletFieldworkMap({
 	const mapRef = useRef<LeafletNS.Map | null>(null);
 	const canvasRendererRef = useRef<LeafletNS.Canvas | null>(null);
 	const baseRendererRef = useRef<LeafletNS.Canvas | null>(null);
+	const catchmentRendererRef = useRef<LeafletNS.Canvas | null>(null);
 	const poiRendererRef = useRef<LeafletNS.Canvas | null>(null);
 	const routeRendererRef = useRef<LeafletNS.Canvas | null>(null);
 	const gpsRendererRef = useRef<LeafletNS.Canvas | null>(null);
 	const tileLayerRef = useRef<LeafletNS.GridLayer | null>(null);
 	const baseGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
+	const catchmentGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
 	const poiGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
 	const corridorGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
 	const routeGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
@@ -711,6 +718,8 @@ export function LeafletFieldworkMap({
 			// always sit cleanly above POIs, corridor lines, route, and GPS.
 			const basePane = map.createPane("basePane");
 			basePane.style.zIndex = "350";
+			const catchmentPane = map.createPane("catchmentPane");
+			catchmentPane.style.zIndex = "390";
 			const poiPane = map.createPane("poiPane");
 			poiPane.style.zIndex = "410";
 			const corridorPane = map.createPane("corridorPane");
@@ -721,6 +730,10 @@ export function LeafletFieldworkMap({
 			gpsPane.style.zIndex = "470";
 
 			baseRendererRef.current = L.canvas({ padding: 0.5, pane: "basePane" });
+			catchmentRendererRef.current = L.canvas({
+				padding: 0.5,
+				pane: "catchmentPane",
+			});
 			poiRendererRef.current = L.canvas({ padding: 0.5, pane: "poiPane" });
 			canvasRendererRef.current = L.canvas({
 				padding: 0.5,
@@ -730,6 +743,7 @@ export function LeafletFieldworkMap({
 			gpsRendererRef.current = L.canvas({ padding: 0.5, pane: "gpsPane" });
 
 			baseGroupRef.current = L.layerGroup().addTo(map);
+			catchmentGroupRef.current = L.layerGroup().addTo(map);
 			poiGroupRef.current = L.layerGroup().addTo(map);
 			corridorGroupRef.current = L.layerGroup().addTo(map);
 			routeGroupRef.current = L.layerGroup().addTo(map);
@@ -783,6 +797,8 @@ export function LeafletFieldworkMap({
 			leafletRef.current = null;
 			tileLayerRef.current = null;
 			baseGroupRef.current = null;
+			catchmentGroupRef.current = null;
+			catchmentRendererRef.current = null;
 			poiGroupRef.current = null;
 			corridorGroupRef.current = null;
 			routeGroupRef.current = null;
@@ -1036,6 +1052,53 @@ export function LeafletFieldworkMap({
 			}).addTo(group);
 		}
 	}, [mapReady, data.city, data.wards, roadSlices, selectedCodes, basemap]);
+
+	// Sync 5 / 10 / 15 min walking catchment rings outer-to-inner (15 → 10 → 5).
+	useEffect(() => {
+		const L = leafletRef.current;
+		const group = catchmentGroupRef.current;
+		const renderer = catchmentRendererRef.current ?? canvasRendererRef.current;
+		if (!mapReady || !L || !group || !renderer) return;
+
+		group.clearLayers();
+		if (!showWalkingCatchment || !walkingCatchment) return;
+
+		const isFallback = walkingCatchment.mode === "radius-fallback";
+		const ringStyles: Record<
+			5 | 10 | 15,
+			{ color: string; weight: number; opacity: number; fillOpacity: number }
+		> = {
+			15: { color: "#0f766e", weight: 1.5, opacity: 0.72, fillOpacity: 0.07 },
+			10: { color: "#0b6e75", weight: 1.8, opacity: 0.82, fillOpacity: 0.11 },
+			5: { color: "#0a5a54", weight: 2.2, opacity: 0.92, fillOpacity: 0.16 },
+		};
+
+		const orderedRings = [...walkingCatchment.rings].sort(
+			(a, b) => b.minutes - a.minutes,
+		);
+		for (const ring of orderedRings) {
+			if (!ring.geometry) continue;
+			const visual = ringStyles[ring.minutes];
+			const feature: GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon> = {
+				type: "Feature",
+				properties: { minutes: ring.minutes, mode: walkingCatchment.mode },
+				geometry: ring.geometry,
+			};
+			L.geoJSON(feature, {
+				interactive: false,
+				style: {
+					renderer,
+					pane: "catchmentPane",
+					color: visual.color,
+					weight: visual.weight,
+					opacity: visual.opacity,
+					fillColor: visual.color,
+					fillOpacity: visual.fillOpacity,
+					dashArray: isFallback ? "6 5" : undefined,
+				},
+			}).addTo(group);
+		}
+	}, [mapReady, walkingCatchment, showWalkingCatchment]);
 
 	// Sync named POI markers with corridor filtering & screen-grid clustering.
 	useEffect(() => {

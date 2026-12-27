@@ -2177,3 +2177,684 @@ export async function downloadPdf(snapshot: ReportSnapshot): Promise<void> {
 		setTimeout(() => URL.revokeObjectURL(url), 1500);
 	}
 }
+
+/**
+ * Download file name for the 1-page A4 decision brief:
+ * `Hue-Decision-Brief_<industry>_<radius-m>m_<YYYY-MM-DD>.pdf`
+ */
+export function onePageDecisionFileName(snapshot: ReportSnapshot): string {
+	const industryRaw =
+		snapshot.analysis?.industry ?? snapshot.top?.industry ?? "hue";
+	const radiusRaw = Number.isFinite(snapshot.analysis?.radiusKm)
+		? snapshot.analysis.radiusKm
+		: (snapshot.top?.radiusKm ?? 0);
+	const radiusMeters = Math.max(1, Math.round(radiusRaw * 1000));
+	const industry = safeSlug(String(industryRaw));
+	const dateStamp = vietnamDateStamp(asDate(snapshot.createdAt));
+	return `Hue-Decision-Brief_${industry}_${radiusMeters}m_${dateStamp}.pdf`;
+}
+
+function fitLines(
+	text: string,
+	maxWidth: number,
+	maxLines: number,
+	measure: (value: string) => number,
+): string[] {
+	const wrapped = wrapText(text, maxWidth, measure).filter(
+		(line, _index, all) => line.length > 0 || all.length === 1,
+	);
+	if (wrapped.length <= maxLines) return wrapped;
+	const clipped = wrapped.slice(0, maxLines);
+	clipped[maxLines - 1] = truncateText(
+		`${clipped[maxLines - 1]} ${wrapped[maxLines] ?? ""}`.trim(),
+		maxWidth,
+		measure,
+	);
+	return clipped;
+}
+
+type OnePageCandidate = {
+	badge: string;
+	name: string;
+	ward: string;
+	scoreText: string;
+	reason: string;
+};
+
+function selectOnePageCandidates(
+	snapshot: ReportSnapshot,
+	locale: "vi" | "en",
+): OnePageCandidate[] {
+	const vi = locale === "vi";
+	if (snapshot.includeComparison && snapshot.analysis.sites.length > 0) {
+		const ordered = [...snapshot.analysis.sites].sort(
+			(a, b) => (a.rank ?? 99) - (b.rank ?? 99) || a.index - b.index,
+		);
+		return ordered.slice(0, 3).map((site) => {
+			const res = site.scoreResult;
+			const scoreVal = res.scoreRaw ?? res.score;
+			const scoreText =
+				typeof scoreVal === "number" && Number.isFinite(scoreVal)
+					? `${fmtNumber(locale, scoreVal, 1)}/100`
+					: "—";
+			const p = res.percentiles;
+			const parts: string[] = [];
+			if (p) {
+				parts.push(
+					vi
+						? `Nhu cầu ${fmtNumber(locale, p.demand, 0)} · Cạnh tranh ${fmtNumber(locale, p.competition, 0)} · Tiếp cận ${fmtNumber(locale, p.access, 0)}`
+						: `Demand ${fmtNumber(locale, p.demand, 0)} · Competition ${fmtNumber(locale, p.competition, 0)} · Access ${fmtNumber(locale, p.access, 0)}`,
+				);
+			} else {
+				parts.push(vi ? "Thiếu trục chấm điểm" : "Missing scoring axes");
+			}
+			if (res.thinSample) {
+				parts.push(
+					vi
+						? `Ít dữ liệu (${fmtInteger(locale, res.matchedPoiCount ?? 0)} POI)`
+						: `Limited data (${fmtInteger(locale, res.matchedPoiCount ?? 0)} POIs)`,
+				);
+			} else if (typeof res.countedCompetitorCount === "number") {
+				parts.push(
+					vi
+						? `${fmtInteger(locale, res.countedCompetitorCount)} đối thủ cùng ngành`
+						: `${fmtInteger(locale, res.countedCompetitorCount)} same-industry competitors`,
+				);
+			}
+			return {
+				badge: site.rank ? `#${site.rank} · ${site.letter}` : site.letter,
+				name: site.name || site.letter,
+				ward: res.wardName || res.ward || "—",
+				scoreText,
+				reason: parts.join(" · "),
+			};
+		});
+	}
+	return sortedTopSites(snapshot)
+		.slice(0, 3)
+		.map((site, idx) => {
+			const scoreVal =
+				site.smoothedScore ?? site.result.scoreRaw ?? site.result.score;
+			const scoreText =
+				typeof scoreVal === "number" && Number.isFinite(scoreVal)
+					? `${fmtNumber(locale, scoreVal, 1)}/100`
+					: "—";
+			const p = site.result.percentiles;
+			const parts: string[] = [];
+			if (p) {
+				parts.push(
+					vi
+						? `Nhu cầu ${fmtNumber(locale, p.demand, 0)} · Cạnh tranh ${fmtNumber(locale, p.competition, 0)} · Tiếp cận ${fmtNumber(locale, p.access, 0)}`
+						: `Demand ${fmtNumber(locale, p.demand, 0)} · Competition ${fmtNumber(locale, p.competition, 0)} · Access ${fmtNumber(locale, p.access, 0)}`,
+				);
+			}
+			if (site.result.thinSample) {
+				parts.push(
+					vi
+						? "Ít dữ liệu — cần kiểm chứng tại chỗ"
+						: "Limited data — verify on-site",
+				);
+			}
+			return {
+				badge: `#${idx + 1}`,
+				name: site.name || `#${idx + 1}`,
+				ward: site.wardName || site.wardCode || "—",
+				scoreText,
+				reason:
+					parts.join(" · ") ||
+					(vi ? "Điểm tham chiếu sàng lọc" : "Screening reference site"),
+			};
+		});
+}
+
+function buildOnePageFinanceLines(
+	snapshot: ReportSnapshot,
+	locale: "vi" | "en",
+): string[] {
+	if (!snapshot.includeFinance) return [];
+	const vi = locale === "vi";
+	const lines: string[] = [];
+	const addon = snapshot.researchAddon
+		? scrubResearchAddonFinance(snapshot.researchAddon, true)
+		: null;
+	if (addon?.siteFinance && addon.siteFinance.length > 0) {
+		for (const row of addon.siteFinance.slice(0, 3)) {
+			const rent =
+				typeof row.monthlyRentVnd === "number"
+					? `${fmtInteger(locale, row.monthlyRentVnd)} ₫`
+					: "—";
+			const fixed =
+				typeof row.fixedCostVnd === "number"
+					? `${fmtInteger(locale, row.fixedCostVnd)} ₫`
+					: "—";
+			const beDay =
+				typeof row.breakEvenOrdersPerDay === "number"
+					? `${fmtNumber(locale, row.breakEvenOrdersPerDay, 1)}`
+					: "—";
+			const surplus =
+				typeof row.surplus === "number"
+					? `${fmtInteger(locale, row.surplus)} ₫`
+					: "—";
+			lines.push(
+				vi
+					? `${row.label}: thuê ${rent} · định phí ${fixed} · hòa vốn ${beDay} đơn/ngày · thặng dư ${surplus}`
+					: `${row.label}: rent ${rent} · fixed ${fixed} · break-even ${beDay} orders/day · surplus ${surplus}`,
+			);
+		}
+	} else if (addon?.financeSummary) {
+		const fs = addon.financeSummary;
+		lines.push(
+			vi
+				? `Thuê tháng: ${typeof fs.monthlyRentVnd === "number" ? `${fmtInteger(locale, fs.monthlyRentVnd)} ₫` : "—"} · Định phí: ${typeof fs.fixedCostVnd === "number" ? `${fmtInteger(locale, fs.fixedCostVnd)} ₫` : "—"} · Hòa vốn: ${typeof fs.breakEvenOrdersPerDay === "number" ? `${fmtNumber(locale, fs.breakEvenOrdersPerDay, 1)} đơn/ngày` : "—"}`
+				: `Monthly rent: ${typeof fs.monthlyRentVnd === "number" ? `${fmtInteger(locale, fs.monthlyRentVnd)} ₫` : "—"} · Fixed cost: ${typeof fs.fixedCostVnd === "number" ? `${fmtInteger(locale, fs.fixedCostVnd)} ₫` : "—"} · Break-even: ${typeof fs.breakEvenOrdersPerDay === "number" ? `${fmtNumber(locale, fs.breakEvenOrdersPerDay, 1)} orders/day` : "—"}`,
+		);
+	}
+	const conflict = snapshot.analysis.verdict.financeConflict;
+	if (conflict && conflict.status !== "missing") {
+		const note = conflict.note?.[locale];
+		if (note) lines.push(note);
+	}
+	if (lines.length === 0) {
+		lines.push(
+			vi
+				? "Chưa có dòng chi phí/hòa vốn chi tiết trong ảnh chụp này; hãy nhập số liệu tài chính để tính ngưỡng hòa vốn."
+				: "No itemized cost or break-even entries in this snapshot; enter financial inputs to calculate break-even.",
+		);
+	}
+	lines.push(
+		vi
+			? "Số liệu tài chính do người dùng nhập để ước tính."
+			: "Financial figures are user-entered estimates.",
+	);
+	return lines;
+}
+
+/**
+ * Build a strictly 1-page A4 executive decision brief PDF with embedded
+ * BeVietnamPro fonts, fixed line caps, zero overflow, and strict finance/privacy
+ * isolation. Calls `doc.addPage` exactly once.
+ */
+export async function buildOnePageDecisionPdf(
+	snapshot: ReportSnapshot,
+	fonts: ReportPdfFonts,
+): Promise<Uint8Array> {
+	const [pdfLib, fontkitModule] = await Promise.all([
+		import("pdf-lib"),
+		import("@pdf-lib/fontkit"),
+	]);
+	const fontkit = ((fontkitModule as { default?: unknown }).default ??
+		fontkitModule) as Fontkit;
+	const doc = await pdfLib.PDFDocument.create();
+	doc.registerFontkit(fontkit);
+	const regular = await doc.embedFont(fonts.regular, { subset: true });
+	const bold = await doc.embedFont(fonts.bold, { subset: true });
+
+	const locale: "vi" | "en" = snapshot.locale === "en" ? "en" : "vi";
+	const vi = locale === "vi";
+	const copy = REPORT_COPY[locale] ?? REPORT_COPY.vi;
+	const date = asDate(snapshot.createdAt);
+	const dateText = formatExportDate(date, locale);
+	const title =
+		snapshot.title ||
+		(vi
+			? "Tóm tắt quyết định mặt bằng Huế (1 trang A4)"
+			: "Huế Site Decision Brief (1-page A4)");
+
+	doc.setTitle(title);
+	doc.setAuthor(copy.brand);
+	doc.setSubject(
+		vi ? "Tóm tắt quyết định 1 trang A4" : "1-page A4 decision brief",
+	);
+	doc.setCreator("ECOM · Huế Market Research");
+	doc.setProducer("ECOM · pdf-lib");
+	doc.setCreationDate(date);
+	doc.setModificationDate(date);
+
+	// Strictly 1 A4 page — never call addPage again.
+	const page = doc.addPage([A4_PAGE.width, A4_PAGE.height]);
+	const palette = createPalette(pdfLib.rgb);
+	const margin = 36;
+	const left = margin;
+	const right = A4_PAGE.width - margin;
+	const contentWidth = right - left;
+
+	const measureRegular = (size: number) => (value: string) =>
+		regular.widthOfTextAtSize(value, size);
+	const measureBold = (size: number) => (value: string) =>
+		bold.widthOfTextAtSize(value, size);
+
+	// Scrub researchAddon strictly according to snapshot.includeFinance.
+	const safeAddon = snapshot.researchAddon
+		? scrubResearchAddonFinance(snapshot.researchAddon, snapshot.includeFinance)
+		: null;
+
+	const industryName =
+		snapshot.analysis.industryLabel?.[locale] ??
+		(snapshot.analysis.industry ? snapshot.analysis.industry : copy.noData);
+	const radiusKm = Number.isFinite(snapshot.analysis.radiusKm)
+		? snapshot.analysis.radiusKm
+		: (snapshot.top?.radiusKm ?? 0);
+	const radiusText =
+		Number.isFinite(radiusKm) && radiusKm > 0
+			? formatRadius(locale, radiusKm)
+			: copy.noData;
+	const scopeText = scopeLabel(snapshot, copy);
+
+	// ---- Band 1: Header banner ----
+	const headerHeight = 56;
+	const headerBottom = A4_PAGE.height - margin - headerHeight;
+	page.drawRectangle({
+		x: left,
+		y: headerBottom,
+		width: contentWidth,
+		height: headerHeight,
+		color: palette.tealDark,
+	});
+	const headerTitle = truncateText(title, contentWidth - 20, measureBold(13));
+	page.drawText(headerTitle, {
+		x: left + 10,
+		y: headerBottom + 34,
+		size: 13,
+		font: bold,
+		color: palette.white,
+	});
+	const metaLine = truncateText(
+		vi
+			? `${copy.brand} · Xuất: ${dateText} · Kỳ dữ liệu: 2025 (hành chính) + 2026 (OSM/Overture/vĩ mô ước tính)`
+			: `${copy.brand} · Exported: ${dateText} · Data period: 2025 (admin) + 2026 (OSM/Overture/macro est.)`,
+		contentWidth - 20,
+		measureRegular(8),
+	);
+	page.drawText(metaLine, {
+		x: left + 10,
+		y: headerBottom + 14,
+		size: 8,
+		font: regular,
+		color: palette.soft,
+	});
+
+	let y = headerBottom - 12;
+
+	// ---- Band 2: Business question + Scope & Map source ----
+	const band2Height = 76;
+	const band2Bottom = y - band2Height;
+	page.drawRectangle({
+		x: left,
+		y: band2Bottom,
+		width: contentWidth,
+		height: band2Height,
+		color: palette.soft,
+		borderColor: palette.line,
+		borderWidth: 0.6,
+	});
+	page.drawText(
+		vi ? "1. Câu hỏi quyết định & phạm vi" : "1. Decision question & scope",
+		{
+			x: left + 10,
+			y: y - 15,
+			size: 9.5,
+			font: bold,
+			color: palette.tealDark,
+		},
+	);
+	const questionText = vi
+		? `Nên ưu tiên khảo sát vị trí nào cho ngành ${industryName} trong bán kính ${radiusText} (${scopeText})? ${summaryPriority(snapshot, copy, locale)}`
+		: `Which site should be surveyed first for ${industryName} within ${radiusText} (${scopeText})? ${summaryPriority(snapshot, copy, locale)}`;
+	const qLines = fitLines(
+		questionText,
+		contentWidth - 20,
+		2,
+		measureRegular(8.5),
+	);
+	qLines.forEach((line, idx) => {
+		page.drawText(line, {
+			x: left + 10,
+			y: y - 29 - idx * 12,
+			size: 8.5,
+			font: regular,
+			color: palette.ink,
+		});
+	});
+	const attributionLine = truncateText(
+		vi
+			? `Trọng số: ${weightsValue(snapshot, copy, locale)} · Nguồn bản đồ: © OpenStreetMap (ODbL) · OCHA COD-AB · Overture Places`
+			: `Weights: ${weightsValue(snapshot, copy, locale)} · Map sources: © OpenStreetMap (ODbL) · OCHA COD-AB · Overture Places`,
+		contentWidth - 20,
+		measureRegular(7.5),
+	);
+	page.drawText(attributionLine, {
+		x: left + 10,
+		y: band2Bottom + 8,
+		size: 7.5,
+		font: regular,
+		color: palette.muted,
+	});
+
+	y = band2Bottom - 12;
+
+	// ---- Band 3: Top 3 candidates + reasons ----
+	page.drawText(
+		vi
+			? "2. Top 3 ứng viên ưu tiên & lý do sàng lọc"
+			: "2. Top 3 priority candidates & screening reasons",
+		{
+			x: left,
+			y: y - 10,
+			size: 10,
+			font: bold,
+			color: palette.tealDark,
+		},
+	);
+	y -= 18;
+
+	const candidates = selectOnePageCandidates(snapshot, locale);
+	const cardHeight = 56;
+	const cardGap = 6;
+	if (candidates.length === 0) {
+		page.drawRectangle({
+			x: left,
+			y: y - cardHeight,
+			width: contentWidth,
+			height: cardHeight,
+			borderColor: palette.line,
+			borderWidth: 0.6,
+			color: palette.white,
+		});
+		page.drawText(
+			truncateText(
+				vi
+					? "Chưa có ứng viên đủ điểm trong ảnh chụp hiện tại."
+					: "No scored candidates available in the current snapshot.",
+				contentWidth - 20,
+				measureRegular(8.5),
+			),
+			{
+				x: left + 10,
+				y: y - 30,
+				size: 8.5,
+				font: regular,
+				color: palette.muted,
+			},
+		);
+		y -= cardHeight + cardGap;
+	} else {
+		for (const candidate of candidates) {
+			const cardBottom = y - cardHeight;
+			page.drawRectangle({
+				x: left,
+				y: cardBottom,
+				width: contentWidth,
+				height: cardHeight,
+				color: palette.white,
+				borderColor: palette.line,
+				borderWidth: 0.6,
+			});
+			page.drawRectangle({
+				x: left,
+				y: cardBottom,
+				width: 3,
+				height: cardHeight,
+				color: palette.teal,
+			});
+			const scoreWidth = measureBold(9.5)(candidate.scoreText);
+			page.drawText(candidate.scoreText, {
+				x: right - 10 - scoreWidth,
+				y: y - 16,
+				size: 9.5,
+				font: bold,
+				color: palette.tealDark,
+			});
+			const titleText = truncateText(
+				`${candidate.badge} · ${candidate.name} (${candidate.ward})`,
+				contentWidth - 28 - scoreWidth,
+				measureBold(9),
+			);
+			page.drawText(titleText, {
+				x: left + 10,
+				y: y - 16,
+				size: 9,
+				font: bold,
+				color: palette.ink,
+			});
+			const reasonLines = fitLines(
+				candidate.reason,
+				contentWidth - 20,
+				2,
+				measureRegular(8),
+			);
+			reasonLines.forEach((line, idx) => {
+				page.drawText(line, {
+					x: left + 10,
+					y: y - 31 - idx * 11,
+					size: 8,
+					font: regular,
+					color: palette.muted,
+				});
+			});
+			y = cardBottom - cardGap;
+		}
+	}
+
+	y -= 6;
+
+	// ---- Band 4: Break-even / finance (ONLY when snapshot.includeFinance === true) ----
+	if (snapshot.includeFinance) {
+		const finLines = buildOnePageFinanceLines(snapshot, locale);
+		const finHeight = 104;
+		const finBottom = y - finHeight;
+		page.drawRectangle({
+			x: left,
+			y: finBottom,
+			width: contentWidth,
+			height: finHeight,
+			color: palette.soft,
+			borderColor: palette.line,
+			borderWidth: 0.6,
+		});
+		page.drawText(vi ? "3. Hòa vốn & tài chính" : "3. Break-even & finance", {
+			x: left + 10,
+			y: y - 15,
+			size: 9.5,
+			font: bold,
+			color: palette.tealDark,
+		});
+		let finY = y - 30;
+		const maxFinY = finBottom + 10;
+		for (const rawLine of finLines.slice(0, 5)) {
+			if (finY < maxFinY) break;
+			const wrapped = fitLines(
+				rawLine,
+				contentWidth - 20,
+				1,
+				measureRegular(8),
+			);
+			page.drawText(wrapped[0] ?? "", {
+				x: left + 10,
+				y: finY,
+				size: 8,
+				font: regular,
+				color: palette.ink,
+			});
+			finY -= 13;
+		}
+		y = finBottom - 12;
+	}
+
+	// ---- Band 5: Main risk & Next action side-by-side cards ----
+	const footerTop = 52;
+	const colGap = 12;
+	const colWidth = (contentWidth - colGap) / 2;
+	const cardTop = y;
+	const bottomCardHeight = Math.min(
+		180,
+		Math.max(116, cardTop - footerTop - 8),
+	);
+	const bottomCardY = cardTop - bottomCardHeight;
+
+	const sectionNumber = snapshot.includeFinance ? "4" : "3";
+	const nextNumber = snapshot.includeFinance ? "5" : "4";
+
+	// Left card: Main risk
+	page.drawRectangle({
+		x: left,
+		y: bottomCardY,
+		width: colWidth,
+		height: bottomCardHeight,
+		color: palette.white,
+		borderColor: palette.line,
+		borderWidth: 0.6,
+	});
+	page.drawRectangle({
+		x: left,
+		y: bottomCardY + bottomCardHeight - 3,
+		width: colWidth,
+		height: 3,
+		color: palette.gold,
+	});
+	page.drawText(
+		vi
+			? `${sectionNumber}. Rủi ro chính cần lưu ý`
+			: `${sectionNumber}. Main risk to watch`,
+		{
+			x: left + 10,
+			y: cardTop - 17,
+			size: 9.5,
+			font: bold,
+			color: palette.ink,
+		},
+	);
+	const riskBullets: string[] = [
+		mainLimitation(snapshot, copy),
+		vi
+			? "Rủi ro mùa mưa lũ (T10–T11): cần dự phòng 5–10 ngày gián đoạn/năm và kiểm tra cốt nền mặt bằng."
+			: "Seasonal flood risk (Oct–Nov): reserve 5–10 disruption days/year and inspect ground-floor plinth.",
+		vi
+			? "Điểm sàng lọc dùng để ưu tiên khảo sát thực địa."
+			: "Screening scores prioritize field visits.",
+	];
+	if (safeAddon?.limitations?.length) {
+		riskBullets.push(safeAddon.limitations[0]);
+	}
+	const riskText = riskBullets.map((item) => `• ${item}`).join("\n");
+	const riskLines = fitLines(riskText, colWidth - 20, 7, measureRegular(8));
+	riskLines.forEach((line, idx) => {
+		page.drawText(line, {
+			x: left + 10,
+			y: cardTop - 32 - idx * 12,
+			size: 8,
+			font: regular,
+			color: palette.ink,
+		});
+	});
+
+	// Right card: Next action
+	const rightColX = left + colWidth + colGap;
+	page.drawRectangle({
+		x: rightColX,
+		y: bottomCardY,
+		width: colWidth,
+		height: bottomCardHeight,
+		color: palette.white,
+		borderColor: palette.line,
+		borderWidth: 0.6,
+	});
+	page.drawRectangle({
+		x: rightColX,
+		y: bottomCardY + bottomCardHeight - 3,
+		width: colWidth,
+		height: 3,
+		color: palette.teal,
+	});
+	page.drawText(
+		vi ? `${nextNumber}. Hành động tiếp theo` : `${nextNumber}. Next action`,
+		{
+			x: rightColX + 10,
+			y: cardTop - 17,
+			size: 9.5,
+			font: bold,
+			color: palette.tealDark,
+		},
+	);
+	const nextBullets: string[] = [
+		vi
+			? `Ưu tiên khảo sát thực địa: ${summaryPriority(snapshot, copy, locale)}`
+			: `Prioritize field survey: ${summaryPriority(snapshot, copy, locale)}`,
+		vi
+			? "Kiểm tra trực tiếp: mặt tiền, chỗ đậu xe, cốt nền chống ngập, điều khoản hợp đồng thuê."
+			: "Verify on-site: frontage, parking, flood plinth height, and lease terms.",
+		vi
+			? "Đếm lưu lượng khách theo khung giờ thực tế và đối chiếu đối thủ gần nhất trước khi chốt."
+			: "Count hourly foot traffic and verify nearby competitors before signing.",
+	];
+	const nextText = nextBullets.map((item) => `• ${item}`).join("\n");
+	const nextLines = fitLines(nextText, colWidth - 20, 7, measureRegular(8));
+	nextLines.forEach((line, idx) => {
+		page.drawText(line, {
+			x: rightColX + 10,
+			y: cardTop - 32 - idx * 12,
+			size: 8,
+			font: regular,
+			color: palette.ink,
+		});
+	});
+
+	// ---- Band 6: Pinned footer ----
+	const footerY = 22;
+	page.drawLine({
+		start: { x: left, y: footerY + 12 },
+		end: { x: right, y: footerY + 12 },
+		thickness: 0.5,
+		color: palette.line,
+	});
+	const pageLabel = vi ? "Trang 1 / 1" : "Page 1 / 1";
+	const pageLabelWidth = measureBold(8)(pageLabel);
+	const privacyFooter = truncateText(
+		vi
+			? "Bảo mật: không chứa ghi chú riêng, số điện thoại, lịch sử AI hay vị trí GPS cá nhân · Be Vietnam Pro (SIL OFL 1.1)"
+			: "Privacy: excludes private notes, phone numbers, AI history, and personal GPS · Be Vietnam Pro (SIL OFL 1.1)",
+		contentWidth - pageLabelWidth - 14,
+		measureRegular(7.5),
+	);
+	page.drawText(privacyFooter, {
+		x: left,
+		y: footerY,
+		size: 7.5,
+		font: regular,
+		color: palette.muted,
+	});
+	page.drawText(pageLabel, {
+		x: right - pageLabelWidth,
+		y: footerY,
+		size: 8,
+		font: bold,
+		color: palette.muted,
+	});
+
+	return doc.save();
+}
+
+/**
+ * Render the 1-page A4 decision brief from the frozen snapshot and trigger a
+ * browser download.
+ */
+export async function downloadOnePageDecisionPdf(
+	snapshot: ReportSnapshot,
+): Promise<void> {
+	const fonts = await loadReportFonts();
+	const bytes = await buildOnePageDecisionPdf(snapshot, fonts);
+	const buffer = new ArrayBuffer(bytes.byteLength);
+	new Uint8Array(buffer).set(bytes);
+	const blob = new Blob([buffer], { type: "application/pdf" });
+	const url = URL.createObjectURL(blob);
+	try {
+		const anchor = document.createElement("a");
+		anchor.href = url;
+		anchor.download = onePageDecisionFileName(snapshot);
+		anchor.rel = "noopener";
+		document.body.appendChild(anchor);
+		anchor.click();
+		anchor.remove();
+	} finally {
+		setTimeout(() => URL.revokeObjectURL(url), 1500);
+	}
+}

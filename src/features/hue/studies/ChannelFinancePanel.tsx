@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import {
+	applyFloodDisruption,
+	type ChannelFinanceInput,
+	type CompareFinance,
 	channelFinanceReadout,
 	channelRentSensitivity,
 	financeFields,
-	type ChannelFinanceInput,
-	type CompareFinance,
 	type SalesChannel,
 } from "../compare-finance";
 import type { Locale } from "../research-flow/types";
@@ -15,11 +16,17 @@ export type ChannelFinanceSite = {
 	input: CompareFinance | null;
 };
 
+export type InitialFloodScenario = {
+	disruptionDays: number;
+	orderDeltaPct?: number;
+};
+
 export type ChannelFinancePanelProps = {
 	locale: Locale;
 	sites: readonly ChannelFinanceSite[];
 	scopeKey: string;
 	consent: boolean;
+	initialFloodScenario?: InitialFloodScenario | null;
 };
 
 const labels = {
@@ -103,11 +110,36 @@ function parseField(value: string) {
 	return value.trim() === "" ? Number.NaN : Number(value);
 }
 
+function clampFloodDays(value: number): number {
+	return Number.isFinite(value)
+		? Math.max(0, Math.min(15, Math.trunc(value)))
+		: 0;
+}
+
+function clampFloodOrderDeltaPct(value: number): number {
+	return Number.isFinite(value)
+		? Math.max(-50, Math.min(20, Math.round(value)))
+		: 0;
+}
+
+function parseFloodDaysDraft(draft: string): number {
+	const trimmed = draft.trim();
+	if (trimmed === "") return 0;
+	return clampFloodDays(Number(trimmed));
+}
+
+function parseFloodOrderDeltaDraft(draft: string): number {
+	const trimmed = draft.trim();
+	if (trimmed === "" || trimmed === "-" || trimmed === "+") return 0;
+	return clampFloodOrderDeltaPct(Number(trimmed));
+}
+
 export function ChannelFinancePanel({
 	locale,
 	sites,
 	scopeKey,
 	consent,
+	initialFloodScenario = null,
 }: ChannelFinancePanelProps) {
 	const vi = locale === "vi";
 	const text = labels[locale];
@@ -117,6 +149,18 @@ export function ChannelFinancePanel({
 	const [fee, setFee] = useState("");
 	const [packaging, setPackaging] = useState("");
 	const [target, setTarget] = useState("0");
+	const [floodDaysDraft, setFloodDaysDraft] = useState(() =>
+		initialFloodScenario
+			? String(clampFloodDays(initialFloodScenario.disruptionDays))
+			: "0",
+	);
+	const [floodOrderDeltaDraft, setFloodOrderDeltaDraft] = useState(() =>
+		initialFloodScenario
+			? String(clampFloodOrderDeltaPct(initialFloodScenario.orderDeltaPct ?? 0))
+			: "0",
+	);
+	const floodDays = parseFloodDaysDraft(floodDaysDraft);
+	const floodOrderDeltaPct = parseFloodOrderDeltaDraft(floodOrderDeltaDraft);
 	const [capacity, setCapacity] = useState<Record<string, string>>({});
 	const [scenarioName, setScenarioName] = useState("");
 	const [drafts, setDrafts] = useState<Record<string, Scenario[]>>({});
@@ -127,6 +171,16 @@ export function ChannelFinancePanel({
 	const keyFor = (siteId: string) => JSON.stringify([scopeKey, siteId]);
 	const key = activeSite ? keyFor(activeSite.id) : "";
 	const capacityValue = capacity[key] ?? "";
+
+	useEffect(() => {
+		if (!initialFloodScenario) return;
+		setFloodDaysDraft(
+			String(clampFloodDays(initialFloodScenario.disruptionDays)),
+		);
+		setFloodOrderDeltaDraft(
+			String(clampFloodOrderDeltaPct(initialFloodScenario.orderDeltaPct ?? 0)),
+		);
+	}, [initialFloodScenario]);
 
 	useEffect(() => {
 		if (!consent) return;
@@ -148,7 +202,7 @@ export function ChannelFinancePanel({
 					: parseField(share) / 100;
 		// A blank online-only cost has no effect in a strictly offline scenario.
 		const onlineCostsApply = onlineShare !== 0;
-		return {
+		const rawInput: ChannelFinanceInput = {
 			fitOut: base.fitOut,
 			price: base.price,
 			baseVariableCost: base.variableCost,
@@ -163,6 +217,13 @@ export function ChannelFinancePanel({
 			platformFeeRate: onlineCostsApply ? parseField(fee) / 100 : 0,
 			packagingCostPerOrder: onlineCostsApply ? parseField(packaging) : 0,
 		};
+		if (floodDays > 0 || floodOrderDeltaPct !== 0) {
+			return applyFloodDisruption(rawInput, {
+				disruptionDays: floodDays,
+				orderDeltaPct: floodOrderDeltaPct,
+			});
+		}
+		return rawInput;
 	};
 
 	const input = activeSite ? buildInput(activeSite) : null;
@@ -360,6 +421,72 @@ export function ChannelFinancePanel({
 					? "Tỷ lệ đơn online, phí nền tảng và đóng gói dùng chung. Nhập công suất cho từng địa điểm."
 					: "Online share, platform fee and packaging apply to all sites. Enter capacity for each site."}
 			</p>
+			<div
+				className="channel-finance-flood"
+				data-testid="channel-finance-flood"
+			>
+				<p className="channel-finance-flood-head">
+					<strong>
+						{vi ? "Kịch bản gián đoạn mưa lũ" : "Flood disruption scenario"}
+					</strong>
+				</p>
+				<div className="channel-finance-flood-controls">
+					<label>
+						{vi
+							? "Ngày gián đoạn/tháng (0–15)"
+							: "Disruption days/month (0–15)"}
+						<input
+							type="number"
+							min={0}
+							max={15}
+							step={1}
+							data-testid="channel-flood-days"
+							value={floodDaysDraft}
+							onChange={(event) => setFloodDaysDraft(event.target.value)}
+							onBlur={() =>
+								setFloodDaysDraft(String(parseFloodDaysDraft(floodDaysDraft)))
+							}
+						/>
+					</label>
+					<label>
+						{vi
+							? "Biến động đơn/ngày (% từ −50 đến +20)"
+							: "Daily order delta (% −50 to +20)"}
+						<input
+							type="number"
+							min={-50}
+							max={20}
+							step={5}
+							data-testid="channel-flood-order-delta"
+							value={floodOrderDeltaDraft}
+							onChange={(event) => setFloodOrderDeltaDraft(event.target.value)}
+							onBlur={() =>
+								setFloodOrderDeltaDraft(
+									String(parseFloodOrderDeltaDraft(floodOrderDeltaDraft)),
+								)
+							}
+						/>
+					</label>
+					<button
+						type="button"
+						data-testid="channel-flood-reset"
+						disabled={floodDays === 0 && floodOrderDeltaPct === 0}
+						onClick={() => {
+							setFloodDaysDraft("0");
+							setFloodOrderDeltaDraft("0");
+						}}
+					>
+						{vi ? "Đặt lại 0" : "Reset to 0"}
+					</button>
+				</div>
+				{activeSite?.input && (floodDays > 0 || floodOrderDeltaPct !== 0) ? (
+					<p className="channel-finance-note" role="status">
+						{vi
+							? `Đang áp dụng giả định: ${activeSite.input.days} → ${input?.openDays ?? activeSite.input.days} ngày mở cửa/tháng${floodOrderDeltaPct !== 0 ? ` · đơn/ngày ${floodOrderDeltaPct > 0 ? `+${floodOrderDeltaPct}` : floodOrderDeltaPct}%` : ""} · tiền thuê và định phí tháng giữ nguyên.`
+							: `Scenario active: ${activeSite.input.days} → ${input?.openDays ?? activeSite.input.days} open days/month${floodOrderDeltaPct !== 0 ? ` · daily orders ${floodOrderDeltaPct > 0 ? `+${floodOrderDeltaPct}` : floodOrderDeltaPct}%` : ""} · rent and monthly fixed cost unchanged.`}
+					</p>
+				) : null}
+			</div>
 			{readout && readout.monthlyOperatingProfit !== null && input ? (
 				<dl className="channel-finance-readout" aria-live="polite">
 					{[
@@ -468,8 +595,8 @@ export function ChannelFinancePanel({
 				<p className="channel-finance-priority" aria-live="polite">
 					{leaders.length > 0
 						? vi
-							? `Ưu tiên khảo sát ${leaders.map(({ site }) => site.label).join(" · ")}. Lãi vận hành cao nhất trong các điểm đạt mục tiêu và đủ công suất (${money(best)}/tháng). Điểm GIS giữ nguyên.`
-							: `Survey priority for ${leaders.map(({ site }) => site.label).join(" · ")}. Highest operating profit among sites meeting the target within capacity (${money(best)}/month). GIS scores stay the same.`
+							? `Ưu tiên khảo sát ${leaders.map(({ site }) => site.label).join(" · ")}. Lãi vận hành cao nhất trong các điểm đạt mục tiêu và đủ công suất (${money(best)}/tháng).`
+							: `Survey priority for ${leaders.map(({ site }) => site.label).join(" · ")}. Highest operating profit among sites meeting the target within capacity (${money(best)}/month).`
 						: vi
 							? "Chưa có điểm nào đạt mục tiêu lãi và công suất theo kịch bản."
 							: "No site meets both the profit and capacity conditions in this scenario."}

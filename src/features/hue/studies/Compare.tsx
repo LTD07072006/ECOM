@@ -217,7 +217,12 @@ import {
 import { formatPointDDCompact, placeDetail } from "./point-readout";
 import { StudyPointReadout } from "./StudyPointReadout";
 import { demoCenters, type StudyProps } from "./study";
+import {
+	buildTopThreeExplainability,
+	type TopThreeCandidateItem,
+} from "../top-three-explainability";
 import { TopSitesPanel } from "./TopSitesPanel";
+import { TopThreeVerdictCard } from "./TopThreeVerdictCard";
 
 function siteHeading(site: CompareAnalysis["sites"][number]) {
 	return `${site.letter} · ${site.name} · ${formatPointDDCompact(site.coords)}`;
@@ -1876,11 +1881,32 @@ export function Compare({
 		focusCode: string | null;
 		focusGroup: EvidenceGroupKey | null;
 	} | null>(null);
+	const [initialFloodScenario, setInitialFloodScenario] = useState<{
+		disruptionDays: number;
+		orderDeltaPct: number;
+	} | null>(null);
 	useEffect(() => {
 		if (typeof window === "undefined") return;
 		const params = new URLSearchParams(window.location.search);
 		if (params.get("returned") === "fieldwork") {
 			setReturningFromFieldwork(true);
+		}
+		if (params.get("tab") === "finance") {
+			setActiveTab("finance");
+		}
+		const rawFloodDays = params.get("floodDays");
+		const rawOrderDelta = params.get("floodOrderDeltaPct");
+		if (rawFloodDays !== null || rawOrderDelta !== null) {
+			const parsedDays = rawFloodDays !== null ? Number(rawFloodDays) : 0;
+			const parsedDelta = rawOrderDelta !== null ? Number(rawOrderDelta) : 0;
+			setInitialFloodScenario({
+				disruptionDays: Number.isFinite(parsedDays)
+					? Math.max(0, Math.min(15, Math.trunc(parsedDays)))
+					: 0,
+				orderDeltaPct: Number.isFinite(parsedDelta)
+					? Math.max(-50, Math.min(20, Math.round(parsedDelta)))
+					: 0,
+			});
 		}
 	}, []);
 	const maxDensity = Math.max(
@@ -3641,6 +3667,80 @@ export function Compare({
 	);
 	const fieldworkHref = fieldworkAction.href;
 
+	const topThreeModel = useMemo(
+		() =>
+			buildTopThreeExplainability({
+				analysis,
+				topRun,
+				locale,
+			}),
+		[analysis, topRun, locale],
+	);
+
+	const buildTopThreeFieldworkAction = useCallback(
+		(item: TopThreeCandidateItem) => {
+			const checklist = defaultSiteChecklist(locale);
+			if (topThreeModel?.scope === "compared-sites" && item.letter) {
+				const matchedSite =
+					item.siteIndex !== undefined
+						? analysis.sites.find((site) => site.index === item.siteIndex)
+						: analysis.sites.find((site) => site.letter === item.letter);
+				const preferredSiteId = matchedSite
+					? (sourcePois[matchedSite.index]?.id ??
+						customStopId(matchedSite.letter, matchedSite.coords))
+					: item.id;
+				return compareFieldworkAction({
+					industry: scope.industry,
+					radiusKm: effectiveRadiusKm,
+					wards: scope.wards,
+					preferredSlot: item.letter,
+					preferredSiteId,
+					sites: analysis.sites.map((site) => ({
+						slot: site.letter,
+						poiId: sourcePois[site.index]?.id ?? null,
+						name: site.name,
+						coordinates: site.coords,
+						ward: site.scoreResult.ward || undefined,
+						wardName: site.scoreResult.wardName || undefined,
+						checklist,
+					})),
+				});
+			}
+
+			const topItems = topThreeModel?.items ?? [];
+			const slotIdx = topItems.findIndex(
+				(candidate) => candidate.id === item.id,
+			);
+			const preferredSlot = slotIdx >= 0 ? letters[slotIdx] : undefined;
+			const sourceItems = slotIdx >= 0 ? topItems : [item];
+			return compareFieldworkAction({
+				industry: scope.industry,
+				radiusKm: effectiveRadiusKm,
+				wards: topRun?.wardCode ? [topRun.wardCode] : scope.wards,
+				...(preferredSlot ? { preferredSlot } : {}),
+				preferredSiteId: item.id,
+				sites: sourceItems.map((candidate, idx) => ({
+					slot: letters[idx] ?? "A",
+					poiId: candidate.id,
+					name: candidate.name,
+					coordinates: candidate.coords,
+					wardName: candidate.wardName || undefined,
+					checklist,
+				})),
+			});
+		},
+		[
+			analysis.sites,
+			effectiveRadiusKm,
+			locale,
+			scope.industry,
+			scope.wards,
+			sourcePois,
+			topRun,
+			topThreeModel,
+		],
+	);
+
 	const handleSendToFieldwork = useCallback(() => {
 		fieldworkAction.send();
 	}, [fieldworkAction]);
@@ -3763,6 +3863,34 @@ export function Compare({
 			finance: undefined,
 		});
 	}, []);
+
+	const handleTopThreeCompare = useCallback(
+		(item: TopThreeCandidateItem) => {
+			if (topThreeModel?.scope === "compared-sites") {
+				if (item.siteIndex !== undefined && analysis.sites.length >= 3) {
+					const otherIdx = item.siteIndex === 0 ? 1 : 0;
+					const pair: [number, number] =
+						item.siteIndex < otherIdx
+							? [item.siteIndex, otherIdx]
+							: [otherIdx, item.siteIndex];
+					setDesktopPair(pair);
+				}
+				if (typeof document !== "undefined") {
+					document
+						.getElementById("study-compare-table")
+						?.scrollIntoView({ behavior: "smooth", block: "start" });
+				}
+				return;
+			}
+			const picked = (topThreeModel?.items ?? [])
+				.slice(0, maxSites)
+				.map((candidate) => candidate.coords);
+			if (picked.length >= 2) {
+				applyTopSelection(picked);
+			}
+		},
+		[analysis.sites.length, applyTopSelection, topThreeModel],
+	);
 
 	/* ---------------------------------------------------- desktop map panes */
 
@@ -5068,6 +5196,18 @@ export function Compare({
 					</div>
 				</details>
 			</section>
+
+			{topThreeModel ? (
+				<TopThreeVerdictCard
+					model={topThreeModel}
+					onInspectEvidence={handleInspectEvidence}
+					onCompareSite={handleTopThreeCompare}
+					getFieldworkHref={(item) => buildTopThreeFieldworkAction(item).href}
+					onSendToFieldwork={(item) => {
+						buildTopThreeFieldworkAction(item).send();
+					}}
+				/>
+			) : null}
 
 			{/* ====================== 4. COMPACT DIFFERENCE TABLE ====================== */}
 			{analysis.sites.length === 0 ? null : (
@@ -6657,6 +6797,7 @@ export function Compare({
 					fill={fill}
 					onFinanceSummaryChange={handleFinanceSummaryChange}
 					onDraftChange={setHasFinanceDraft}
+					initialFloodScenario={initialFloodScenario}
 				/>
 				<section
 					className="study-section"
@@ -6944,6 +7085,7 @@ function CompareFinanceAndReport({
 	fill,
 	onFinanceSummaryChange,
 	onDraftChange,
+	initialFloodScenario,
 }: Pick<StudyProps, "locale" | "data" | "scope" | "update"> & {
 	thinSampleWarning: React.ReactNode;
 	effectiveRadiusKm: number;
@@ -6963,6 +7105,10 @@ function CompareFinanceAndReport({
 	previousSiteC: Coordinates | null;
 	researchConsent: boolean;
 	onDraftChange: (filled: boolean) => void;
+	initialFloodScenario: {
+		disruptionDays: number;
+		orderDeltaPct: number;
+	} | null;
 	onFinanceSummaryChange: (
 		summaries: (
 			| (CompareSiteFinanceSummary & { input: CompareFinance })
@@ -7513,6 +7659,7 @@ function CompareFinanceAndReport({
 							locale={locale}
 							consent={researchConsent}
 							scopeKey={channelFinanceScopeKey}
+							initialFloodScenario={initialFloodScenario}
 							sites={sites.map((site, index) => ({
 								id: `${site.lon},${site.lat}`,
 								label: analysis.sites[index]

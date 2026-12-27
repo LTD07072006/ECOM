@@ -69,6 +69,7 @@ const copy = {
 		topNoValid:
 			"Top 5 chưa có vị trí nào đủ điểm hợp lệ; báo cáo sẽ nêu rõ nguyên nhân thiếu dữ liệu.",
 		download: "Tải PDF",
+		downloadOnePage: "Tải tóm tắt quyết định 1 trang A4",
 		generating: "Đang tạo PDF…",
 		done: "Đã tạo tệp PDF. Có thể tải lại nếu cần.",
 		downloadAgain: "Tải lại PDF",
@@ -122,6 +123,7 @@ const copy = {
 		topNoValid:
 			"Top 5 has no valid scored site yet; the report will clearly explain what data is missing.",
 		download: "Download PDF",
+		downloadOnePage: "Download 1-page A4 decision brief",
 		generating: "Generating PDF…",
 		done: "The PDF was created. You can download it again if needed.",
 		downloadAgain: "Download PDF again",
@@ -272,6 +274,52 @@ export function ExportPdf({
 		setOpen(true);
 	};
 
+	const buildFrozenSnapshot = async (withMapWater: boolean) => {
+		// Capture this render’s inputs and export time before loading optional local geometry.
+		const createdAt = new Date();
+		const water =
+			withMapWater && effectiveMap
+				? await readCollection(
+						"/hue/local/water.geojson",
+						AbortSignal.timeout(4000),
+					).catch(() => undefined)
+				: undefined;
+		const resolvedAddon = includeResearchAddon
+			? researchAddon
+				? effectiveFinance
+					? researchAddon
+					: {
+							...researchAddon,
+							financeIncluded: false,
+							financeSummary: null,
+						}
+				: buildResearchReportAddon({ locale, includeFinance: false })
+			: null;
+		const resolvedTopAddon = includeResearchAddon
+			? topResearchAddon
+				? {
+						...topResearchAddon,
+						financeIncluded: false,
+						financeSummary: null,
+					}
+				: undefined
+			: null;
+		return buildCompareReportSnapshot({
+			createdAt,
+			data: { ...data, water },
+			analysis,
+			top: stale && staleChoice === "comparison" ? null : effectiveTop,
+			locale,
+			title: title.trim(),
+			includeComparison: effectiveComparison,
+			includeMap: withMapWater && effectiveMap,
+			includeMethod,
+			includeFinance: effectiveFinance,
+			researchAddon: resolvedAddon,
+			topResearchAddon: resolvedTopAddon,
+		});
+	};
+
 	const handleDownload = async () => {
 		if (busyRef.current || disabled) return;
 		busyRef.current = true;
@@ -279,50 +327,35 @@ export function ExportPdf({
 		setError(null);
 		setStatus("working");
 		try {
-			// Capture this render’s inputs and export time before loading optional local geometry.
-			const createdAt = new Date();
-			const water = effectiveMap
-				? await readCollection(
-						"/hue/local/water.geojson",
-						AbortSignal.timeout(4000),
-					).catch(() => undefined)
-				: undefined;
-			const resolvedAddon = includeResearchAddon
-				? researchAddon
-					? effectiveFinance
-						? researchAddon
-						: {
-								...researchAddon,
-								financeIncluded: false,
-								financeSummary: null,
-							}
-					: buildResearchReportAddon({ locale, includeFinance: false })
-				: null;
-			const resolvedTopAddon = includeResearchAddon
-				? topResearchAddon
-					? {
-							...topResearchAddon,
-							financeIncluded: false,
-							financeSummary: null,
-						}
-					: undefined
-				: null;
-			const snapshot = buildCompareReportSnapshot({
-				createdAt,
-				data: { ...data, water },
-				analysis,
-				top: stale && staleChoice === "comparison" ? null : effectiveTop,
-				locale,
-				title: title.trim(),
-				includeComparison: effectiveComparison,
-				includeMap: effectiveMap,
-				includeMethod,
-				includeFinance: effectiveFinance,
-				researchAddon: resolvedAddon,
-				topResearchAddon: resolvedTopAddon,
-			});
+			const snapshot = await buildFrozenSnapshot(true);
 			const { downloadPdf } = await import("./export-pdf");
 			await downloadPdf(snapshot);
+			setStatus("done");
+		} catch (cause) {
+			setStatus("idle");
+			setError(
+				cause instanceof Error && cause.message
+					? cause.message
+					: locale === "vi"
+						? "Lỗi không xác định"
+						: "Unknown error",
+			);
+		} finally {
+			busyRef.current = false;
+			setBusy(false);
+		}
+	};
+
+	const handleDownloadOnePage = async () => {
+		if (busyRef.current || disabled) return;
+		busyRef.current = true;
+		setBusy(true);
+		setError(null);
+		setStatus("working");
+		try {
+			const snapshot = await buildFrozenSnapshot(false);
+			const { downloadOnePageDecisionPdf } = await import("./export-pdf");
+			await downloadOnePageDecisionPdf(snapshot);
 			setStatus("done");
 		} catch (cause) {
 			setStatus("idle");
@@ -563,6 +596,16 @@ export function ExportPdf({
 								: status === "done"
 									? t.downloadAgain
 									: t.download}
+						</button>
+						<button
+							type="button"
+							className="hue-pdf-print"
+							data-testid="pdf-download-one-page"
+							disabled={disabled}
+							aria-busy={busy}
+							onClick={handleDownloadOnePage}
+						>
+							{busy ? t.generating : t.downloadOnePage}
 						</button>
 						<button
 							type="button"

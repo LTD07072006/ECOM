@@ -9,6 +9,7 @@ import type {
 	HiddenLayerReason,
 	VietmapPurpose,
 } from "./hue-display-policy";
+import type { LayerOverviewState } from "./layer-overview";
 import type { Layer } from "./model";
 
 /** Detail sheet heights: collapsed, half and full. */
@@ -128,6 +129,22 @@ export type WorkspaceCopy = {
 		title: string;
 		hint: string;
 		close: string;
+	};
+	layerOverview: {
+		countSingle: string;
+		countPair: string;
+		countUnavailable: string;
+		metaLine: string;
+		states: Record<LayerOverviewState, string>;
+		zoomFrom: string;
+		labelsFrom: string;
+		pinFrom: string;
+		explainSummary: string;
+		reconcilePois: string;
+		reconcileCafes: string;
+		reconcileCompanies: string;
+		reconcilePopulation: string;
+		reconcileUnavailable: string;
 	};
 };
 
@@ -360,6 +377,32 @@ const vi: WorkspaceCopy = {
 		hint: "Nhiều điểm cùng tọa độ. Mỗi điểm vẫn giữ vị trí gốc.",
 		close: "Đóng danh sách chọn",
 	},
+	layerOverview: {
+		countSingle: "{total} {unit}",
+		countPair: "{visible} / {total}",
+		countUnavailable: "—",
+		metaLine: "{unit} · {source} · {period}",
+		states: {
+			loading: "Đang tải",
+			failed: "Lỗi tải",
+			missing: "Chưa có dữ liệu",
+			hidden: "Đang tắt",
+			"zoom-gated": "Khi phóng to",
+			active: "Đang hiện",
+		},
+		zoomFrom: "Hiện từ mức {zoom}",
+		labelsFrom: "Nhãn từ mức {zoom}",
+		pinFrom: "Ghim từ mức {zoom}",
+		explainSummary: "Đối chiếu số liệu",
+		reconcilePois: "POI OSM: {named} có tên / {total} tổng bản ghi.",
+		reconcileCafes:
+			"Quán cà phê OSM: {named} có tên / {total} tổng ({unnamed} bản ghi thiếu tên chưa hiện ghim).",
+		reconcileCompanies:
+			"Cơ sở kinh doanh: {total} điểm ({verified} xác minh VietQR/GDT, {reference} tham khảo, {review} đang rà soát).",
+		reconcilePopulation:
+			"Dân số hồ sơ: {populated} / {total} phường, xã có dữ liệu.",
+		reconcileUnavailable: "Chưa đủ dữ liệu để đối chiếu.",
+	},
 };
 
 const en: WorkspaceCopy = {
@@ -590,6 +633,32 @@ const en: WorkspaceCopy = {
 		title: "Select establishment at this location",
 		hint: "Several points share these coordinates. Each one keeps its source position.",
 		close: "Close chooser",
+	},
+	layerOverview: {
+		countSingle: "{total} {unit}",
+		countPair: "{visible} / {total}",
+		countUnavailable: "—",
+		metaLine: "{unit} · {source} · {period}",
+		states: {
+			loading: "Loading",
+			failed: "Load error",
+			missing: "No data",
+			hidden: "Off",
+			"zoom-gated": "Zoom-gated",
+			active: "Shown",
+		},
+		zoomFrom: "From zoom {zoom}",
+		labelsFrom: "Labels zoom {zoom}+",
+		pinFrom: "Pins zoom {zoom}+",
+		explainSummary: "Data counts",
+		reconcilePois: "OSM POIs: {named} named / {total} total records.",
+		reconcileCafes:
+			"OSM cafés: {named} named / {total} total ({unnamed} unnamed records omitted from pins).",
+		reconcileCompanies:
+			"Businesses & sites: {total} records ({verified} VietQR/GDT-verified, {reference} reference, {review} under review).",
+		reconcilePopulation:
+			"Profile population: {populated} / {total} wards with data.",
+		reconcileUnavailable: "Not enough data loaded to reconcile yet.",
 	},
 };
 

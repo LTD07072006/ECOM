@@ -1265,13 +1265,13 @@ export function computeInvestmentMetrics(
 	}
 
 	const monthlyDiscountRate = normalizeZero(
-		Math.pow(1 + discountRateAnnual, 1 / 12) - 1,
+		(1 + discountRateAnnual) ** (1 / 12) - 1,
 	);
 	let npvVnd = 0;
 	let year1Operating = 0;
 	for (const pt of cashFlow.points) {
 		const netFlow = pt.operatingCashFlow + pt.depositFlow;
-		npvVnd += netFlow / Math.pow(1 + monthlyDiscountRate, pt.month);
+		npvVnd += netFlow / (1 + monthlyDiscountRate) ** pt.month;
 		if (pt.month >= 1 && pt.month <= 12) {
 			year1Operating += pt.operatingCashFlow;
 		}
@@ -1718,4 +1718,47 @@ export function channelRentSensitivity(
 		});
 	}
 	return { maxRent, rows };
+}
+
+export type FloodDisruptionOptions = {
+	/** Integer number of flood/storm closure days in the month (>= 0). */
+	disruptionDays: number;
+	/** Optional percentage change in daily orders during remaining open days. */
+	orderDeltaPct?: number;
+};
+
+/**
+ * Applies a user-editable flood disruption scenario to a channel finance input.
+ * Reduces `openDays` (clamped to `1..31`) and scales `dailyOrders` by
+ * `max(0, 1 + (orderDeltaPct ?? 0) / 100)` while keeping `monthlyRent` and
+ * `monthlyFixedCost` strictly unchanged.
+ */
+export function applyFloodDisruption(
+	input: ChannelFinanceInput,
+	opts: FloodDisruptionOptions,
+): ChannelFinanceInput {
+	const rawDisruption = Number.isFinite(opts.disruptionDays)
+		? Math.max(0, Math.trunc(opts.disruptionDays))
+		: 0;
+	const hasValidBaseOpenDays =
+		Number.isInteger(input.openDays) &&
+		input.openDays >= 1 &&
+		input.openDays <= maxDaysPerMonth;
+	const openDays = hasValidBaseOpenDays
+		? Math.max(1, Math.min(maxDaysPerMonth, input.openDays - rawDisruption))
+		: input.openDays;
+	const rawDelta =
+		typeof opts.orderDeltaPct === "number" &&
+		Number.isFinite(opts.orderDeltaPct)
+			? opts.orderDeltaPct
+			: 0;
+	const orderScale = Math.max(0, 1 + rawDelta / 100);
+	const dailyOrders = normalizeZero(input.dailyOrders * orderScale);
+	return {
+		...input,
+		openDays,
+		dailyOrders,
+		monthlyRent: input.monthlyRent,
+		monthlyFixedCost: input.monthlyFixedCost,
+	};
 }

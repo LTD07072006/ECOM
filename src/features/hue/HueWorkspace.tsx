@@ -86,6 +86,7 @@ import {
 	workspaceCopy,
 } from "./hue-workspace-copy";
 import { LegalSubset } from "./LegalSubset";
+import { buildLayerOverview } from "./layer-overview";
 import { MarketAnalysis } from "./MarketAnalysis";
 import { type Coordinates, drawSurvey } from "./map-tools";
 import {
@@ -737,6 +738,7 @@ export function HueWorkspace({
 			),
 		[chips.mapData, deckFilter],
 	);
+	const drawnData = field ? displayed : deckView;
 	const shown = field
 		? { ...allLayersVisible, population: work.gapActive }
 		: visible;
@@ -806,6 +808,27 @@ export function HueWorkspace({
 			wards.status,
 			work.gapActive,
 			work.mode,
+		],
+	);
+	const layerOverview = useMemo(
+		() =>
+			buildLayerOverview({
+				raw: collections,
+				filtered: mapData,
+				drawn: drawnData,
+				loads,
+				effectiveVisible: displayPolicy.effectiveVisible,
+				hiddenReasons: displayPolicy.hiddenReasons,
+				zoom: mapZoom,
+			}),
+		[
+			collections,
+			displayPolicy.effectiveVisible,
+			displayPolicy.hiddenReasons,
+			drawnData,
+			loads,
+			mapData,
+			mapZoom,
 		],
 	);
 	const rawSelectedPoint = useMemo<HueSelectedPoint | null>(() => {
@@ -1678,40 +1701,181 @@ export function HueWorkspace({
 									<legend className="hue-hint">
 										{vi ? "Sáu lớp, bật hoặc tắt" : "Six layers, on or off"}
 									</legend>
-									{layerKeys.map((layer) => {
+									{layerOverview.items.map((item) => {
+										const { layer } = item;
 										const checked = displayPolicy.effectiveVisible[layer];
-										const reason = displayPolicy.hiddenReasons[layer];
+										const reason = item.hiddenReason;
 										const showReason =
 											Boolean(reason) &&
 											reason !== "user-off" &&
 											(displayPolicy.policyActive || reason === "data-loading");
+										const countText =
+											item.totalCount === null || item.visibleCount === null
+												? copy.layerOverview.countUnavailable
+												: item.visibleCount !== item.totalCount
+													? fill(copy.layerOverview.countPair, {
+															visible: number(item.visibleCount),
+															total: number(item.totalCount),
+														})
+													: number(item.totalCount);
+										const metaLine = fill(copy.layerOverview.metaLine, {
+											unit: item.unit[locale],
+											source: item.source[locale],
+											period: item.period[locale],
+										});
+										const statusBadge =
+											showReason && reason
+												? {
+														kind: "reason",
+														text: copy.hiddenReasons[reason],
+													}
+												: item.state === "zoom-gated" &&
+														item.minZoom !== undefined
+													? {
+															kind: "zoom",
+															text: fill(copy.layerOverview.zoomFrom, {
+																zoom: number(item.minZoom),
+															}),
+														}
+													: item.state === "loading" ||
+															item.state === "failed" ||
+															item.state === "missing" ||
+															item.state === "hidden"
+														? {
+																kind: item.state,
+																text: copy.layerOverview.states[item.state],
+															}
+														: null;
+										const detailBadge =
+											item.state === "active" &&
+											item.pinZoom !== undefined &&
+											Number.isFinite(mapZoom) &&
+											mapZoom < item.pinZoom
+												? fill(copy.layerOverview.pinFrom, {
+														zoom: number(item.pinZoom),
+													})
+												: item.state === "active" &&
+														item.labelZoom !== undefined &&
+														item.labelsVisible === false
+													? fill(copy.layerOverview.labelsFrom, {
+															zoom: number(item.labelZoom),
+														})
+													: null;
 										return (
-											<label key={layer} className="hue-toggle">
-												<input
-													type="checkbox"
-													checked={checked}
-													onChange={() => handleToggle(layer)}
-												/>
-												{layer === "population" ? null : (
-													<span
-														aria-hidden="true"
-														className="hue-swatch"
-														style={{ background: layerSwatch[layer] }}
-													/>
-												)}
-												<span>
-													{copy.layerLabels[layer]}
-													{showReason && reason ? (
-														<span className="hue-result-detail">
-															{" "}
-															· {copy.hiddenReasons[reason]}
+											<div
+												key={layer}
+												className="hue-toggle-row"
+												data-layer={layer}
+												data-state={item.state}
+											>
+												<div className="hue-layer-head">
+													<label className="hue-toggle">
+														<input
+															type="checkbox"
+															checked={checked}
+															onChange={() => handleToggle(layer)}
+														/>
+														{layer === "population" ? null : (
+															<span
+																aria-hidden="true"
+																className="hue-swatch"
+																style={{ background: layerSwatch[layer] }}
+															/>
+														)}
+														<span>{copy.layerLabels[layer]}</span>
+													</label>
+													<span className="hue-layer-count">{countText}</span>
+												</div>
+												<div className="hue-layer-meta">
+													<span className="hue-layer-source">{metaLine}</span>
+													{statusBadge ? (
+														<span
+															className="hue-layer-badge"
+															data-kind={statusBadge.kind}
+														>
+															{statusBadge.text}
 														</span>
 													) : null}
-												</span>
-											</label>
+													{detailBadge ? (
+														<span className="hue-layer-badge" data-kind="zoom">
+															{detailBadge}
+														</span>
+													) : null}
+												</div>
+											</div>
 										);
 									})}
 								</fieldset>
+								<details className="hue-layer-explain">
+									<summary>{copy.layerOverview.explainSummary}</summary>
+									{(() => {
+										const rec = layerOverview.reconciliation;
+										const lines: string[] = [];
+										if (rec.poiNamed !== null && rec.poiTotal !== null) {
+											lines.push(
+												fill(copy.layerOverview.reconcilePois, {
+													named: number(rec.poiNamed),
+													total: number(rec.poiTotal),
+												}),
+											);
+										}
+										if (
+											rec.cafeNamed !== null &&
+											rec.cafeTotal !== null &&
+											rec.cafeUnnamed !== null
+										) {
+											lines.push(
+												fill(copy.layerOverview.reconcileCafes, {
+													named: number(rec.cafeNamed),
+													total: number(rec.cafeTotal),
+													unnamed: number(rec.cafeUnnamed),
+												}),
+											);
+										}
+										if (
+											rec.companiesTotal !== null &&
+											rec.companiesSample !== null &&
+											rec.companiesVerified !== null &&
+											rec.companiesReference !== null &&
+											rec.companiesReview !== null
+										) {
+											lines.push(
+												fill(copy.layerOverview.reconcileCompanies, {
+													total: number(rec.companiesTotal),
+													sample: number(rec.companiesSample),
+													verified: number(rec.companiesVerified),
+													reference: number(rec.companiesReference),
+													review: number(rec.companiesReview),
+												}),
+											);
+										}
+										if (
+											rec.populationPopulatedWards !== null &&
+											rec.populationTotalWards !== null
+										) {
+											lines.push(
+												fill(copy.layerOverview.reconcilePopulation, {
+													populated: number(rec.populationPopulatedWards),
+													total: number(rec.populationTotalWards),
+												}),
+											);
+										}
+										if (!lines.length) {
+											return (
+												<p className="hue-hint">
+													{copy.layerOverview.reconcileUnavailable}
+												</p>
+											);
+										}
+										return (
+											<ul className="hue-layer-explain-list">
+												{lines.map((line) => (
+													<li key={line}>{line}</li>
+												))}
+											</ul>
+										);
+									})()}
+								</details>
 								<label className="hue-toggle">
 									<input
 										type="checkbox"
@@ -1967,7 +2131,7 @@ export function HueWorkspace({
 								hasActiveSearchQuery={hasActiveSearchQuery}
 								// A chip is a map-mode view; fieldwork keeps every painted point.
 								// A chart filter rides on top of it and only changes the drawing.
-								data={field ? displayed : deckView}
+								data={drawnData}
 								rawPois={collections.pois}
 								totalPois={collections.pois?.features.length}
 								visible={shown}

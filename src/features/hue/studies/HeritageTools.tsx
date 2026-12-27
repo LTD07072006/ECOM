@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Locale } from "../../../lib/i18n/locale";
+import { FLOOD_RISK_NOTES } from "../case-study-data";
 import { crafts, places } from "../craft-atlas";
 import { dishes } from "../food-survey";
 import { festivalEvents, heritageListing, vnToday } from "../heritage-calendar";
@@ -104,13 +105,133 @@ function AroundSight({
 	);
 }
 
+function parseFloodDaysDraft(draft: string): number {
+	const trimmed = draft.trim();
+	if (trimmed === "") return 0;
+	const next = Number(trimmed);
+	return Number.isFinite(next)
+		? Math.max(0, Math.min(15, Math.trunc(next)))
+		: 0;
+}
+
+function parseFloodOrderDeltaDraft(draft: string): number {
+	const trimmed = draft.trim();
+	if (trimmed === "" || trimmed === "-" || trimmed === "+") return 0;
+	const next = Number(trimmed);
+	return Number.isFinite(next)
+		? Math.max(-50, Math.min(20, Math.round(next)))
+		: 0;
+}
+
 function Calendar({ locale, data }: Pick<Props, "locale" | "data">) {
 	const [today, setToday] = useState<string | null>(null);
+	const [floodDaysDraft, setFloodDaysDraft] = useState("7");
+	const [floodOrderDeltaDraft, setFloodOrderDeltaDraft] = useState("0");
+	const floodDays = parseFloodDaysDraft(floodDaysDraft);
+	const floodOrderDeltaPct = parseFloodOrderDeltaDraft(floodOrderDeltaDraft);
 	useEffect(() => setToday(vnToday(new Date())), []);
 	const timeline = heritageTimeline(festivalEvents, data, today);
 	const vi = locale === "vi";
+	const openDaysAfter = Math.max(1, 30 - floodDays);
+	const compareHref = `/hue/compare?tab=finance&floodDays=${floodDays}${
+		floodOrderDeltaPct !== 0 ? `&floodOrderDeltaPct=${floodOrderDeltaPct}` : ""
+	}`;
+	const meterFormat = new Intl.NumberFormat(vi ? "vi-VN" : "en-US", {
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2,
+	});
 	return (
 		<>
+			<div data-testid="heritage-flood-risk">
+				<h4>
+					{vi
+						? "Rủi ro mùa vụ & ngập lụt (T10–T11)"
+						: "Seasonal & flood risk (Oct–Nov)"}
+				</h4>
+				<p>
+					<strong>
+						{vi ? "Lịch sử ngập lụt:" : "Historical flood records:"}
+					</strong>{" "}
+					{FLOOD_RISK_NOTES.reserveRecommendation[locale]}
+				</p>
+				<ul>
+					{FLOOD_RISK_NOTES.events.map((event) => (
+						<li key={event.period}>
+							<strong>
+								{event.period} · {event.station} ·{" "}
+								{meterFormat.format(event.peakMeters)} m
+							</strong>
+							<br />
+							{event.detail[locale]}{" "}
+							{event.sources.map((source, idx) => (
+								<span key={source.url}>
+									{idx > 0 ? " · " : ""}
+									<a
+										href={source.url}
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										{source.label}
+									</a>
+								</span>
+							))}
+						</li>
+					))}
+				</ul>
+				<div>
+					<p>
+						<strong>
+							{vi ? "Mô phỏng kịch bản mưa lũ:" : "Flood scenario simulator:"}
+						</strong>
+					</p>
+					<label>
+						{vi
+							? "Số ngày gián đoạn do mưa lũ (0–15 ngày)"
+							: "Flood disruption days (0–15)"}
+						<input
+							type="number"
+							min={0}
+							max={15}
+							step={1}
+							value={floodDaysDraft}
+							onChange={(event) => setFloodDaysDraft(event.target.value)}
+							onBlur={() =>
+								setFloodDaysDraft(String(parseFloodDaysDraft(floodDaysDraft)))
+							}
+						/>
+					</label>
+					<p data-testid="heritage-flood-open-days">
+						{vi
+							? `30 → ${openDaysAfter} ngày mở cửa/tháng (định phí giữ nguyên)`
+							: `30 → ${openDaysAfter} open days/month (fixed cost unchanged)`}
+					</p>
+					<label>
+						{vi
+							? "Biến động đơn/ngày còn lại (% từ −50 đến +20)"
+							: "Daily order delta on open days (% from −50 to +20)"}
+						<input
+							type="number"
+							min={-50}
+							max={20}
+							step={5}
+							value={floodOrderDeltaDraft}
+							onChange={(event) => setFloodOrderDeltaDraft(event.target.value)}
+							onBlur={() =>
+								setFloodOrderDeltaDraft(
+									String(parseFloodOrderDeltaDraft(floodOrderDeltaDraft)),
+								)
+							}
+						/>
+					</label>
+					<p>
+						<a href={compareHref} data-testid="heritage-flood-compare-link">
+							{vi
+								? "Mở kịch bản trong Tài chính so sánh"
+								: "Open scenario in Compare Finance"}
+						</a>
+					</p>
+				</div>
+			</div>
 			{timeline.bands.map((band) => (
 				<div key={band.year}>
 					<h4>{band.year}</h4>

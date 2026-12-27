@@ -616,7 +616,10 @@ describe("deck wiring", () => {
 		expect(workspace).toContain("filterPoiGroup");
 		expect(workspace).toContain("filterCompanyKind");
 		// The filtered copy is what the map draws …
-		expect(workspace).toContain("data={field ? displayed : deckView}");
+		expect(workspace).toContain(
+			"const drawnData = field ? displayed : deckView;",
+		);
+		expect(workspace).toContain("data={drawnData}");
 		// … while the analysis scopes still read the unfiltered layers.
 		expect(workspace).toContain("const territory = useMemo(");
 		expect(workspace).toContain("raw={territory}");

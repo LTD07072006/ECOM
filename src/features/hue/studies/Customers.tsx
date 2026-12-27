@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
 import { formatNumber } from "../../../lib/i18n";
 import {
-	competitorSampleMinimum,
 	industries,
 	industryLabel,
 	isIndustry,
@@ -30,8 +29,13 @@ import {
 } from "../food-survey";
 import type { BasemapSource } from "../hue-display-policy";
 import { formatArea, formatDistance } from "../map-tools";
-import type { PointMode } from "../model";
-import { type Coordinates, coordinatesOf, distanceKm } from "../points";
+import type { PointMode, Selection } from "../model";
+import {
+	type Coordinates,
+	coordinatesOf,
+	distanceKm,
+	kindLabel,
+} from "../points";
 import { computeWardCircleIntersection } from "../site-score";
 import {
 	allSources,
@@ -45,12 +49,20 @@ import {
 	customersMapData,
 	defaultSources,
 	gapRowLabel,
-	namedCompetitors,
+	type NearestCompetitorItem,
+	nearestCompetitors,
 	type ScopedSamples,
 	type SourceToggles,
 	scopedSurveySamples,
 	serviceGaps,
 } from "./customers-analysis";
+import {
+	buildMarketGapAnalysis,
+	type MarketGapGroup,
+	marketGapGroupLabel,
+	marketGapGroups,
+	marketGapReasonLabel,
+} from "./market-gaps";
 import "./customers.css";
 import {
 	createDefaultSamplePlan,
@@ -154,9 +166,34 @@ const copy = {
 		gapMissing: "Thiếu lớp",
 		gapZero: "0 ghi nhận",
 		thIndustry: "Ngành",
-		namedHeading: (index: number) =>
-			`Điểm cùng ngành có tên, gần tâm ${centerName(index)}`,
-		namedEmpty: "Không có điểm cùng ngành nào có tên trong vòng này.",
+		nearestHeading: (index: number) =>
+			`Đối thủ gần nhất quanh tâm ${centerName(index)} (tối đa 5)`,
+		nearestNote:
+			"Khoảng cách đường chim bay từ tâm đang chọn. Bấm một dòng để xem vị trí trên bản đồ.",
+		nearestEmpty: "Không có đối thủ cùng ngành nào trong vòng bán kính này.",
+		nearestMissing: "Chưa tải lớp POI nên chưa liệt kê được đối thủ gần nhất.",
+		nearestDistanceTag: "đường chim bay",
+		nearestUnnamed: "Chưa có tên",
+		nearestUnnamedPlace: "Địa điểm chưa đặt tên",
+		marketGapsHeading: "Khoảng trống thị trường theo phường, xã",
+		marketGapsNote:
+			"Đối chiếu mật độ dân số với số điểm cùng ngành trên 10.000 dân. Các phường, xã có dưới 3 điểm ghi nhận hoặc thiếu dữ liệu được xếp vào nhóm Cần xác minh.",
+		marketGapsCohort: "Ngành đối chiếu",
+		marketGapsMedianDensity: "Trung vị mật độ",
+		marketGapsMedianPer10k: "Trung vị đối thủ / 10.000 dân",
+		marketGapsThinRule: (n: number) => `Ngưỡng xác minh ≥ ${n} điểm`,
+		marketGapsAll: "Tất cả",
+		marketGapsEmpty: "Không có phường, xã nào thuộc nhóm đang lọc.",
+		marketGapsNoWards: "Chưa tải lớp ranh giới phường, xã.",
+		marketGapsThWard: "Phường, xã",
+		marketGapsThPop: "Dân số",
+		marketGapsThDensity: "Mật độ (người/km²)",
+		marketGapsThCompetitors: "Cùng ngành",
+		marketGapsThPer10k: "Điểm / 10.000 dân",
+		marketGapsThCompanies: "Cơ sở kinh doanh",
+		marketGapsThEvidence: "Phân nhóm & căn cứ",
+		marketGapsShowMore: (n: number) => `Xem thêm (${n} phường, xã)`,
+		marketGapsShowLess: "Thu gọn bảng",
 		hypothesesHeading: "Giả thuyết cần kiểm chứng",
 		hypothesesEmpty:
 			"Chưa có tâm nên chưa có giả thuyết. Đặt hai tâm để so hai vòng cùng bán kính.",
@@ -214,7 +251,7 @@ const copy = {
 		isochroneThBand: "Vòng",
 		isochroneThPois: "POI",
 		isochroneThNamed: "Có tên",
-		isochroneThCompanies: "Cơ sở mẫu",
+		isochroneThCompanies: "Cơ sở kinh doanh",
 		isochroneMin: (min: number) => `${min} phút`,
 		isochroneSeparateNote:
 			"POI và cơ sở kinh doanh mẫu được đếm ở hai cột riêng, không cộng dồn; đây là phạm vi địa lý từ tâm A, không phải số lượt ghé quán.",
@@ -302,9 +339,35 @@ const copy = {
 		gapMissing: "Missing layer",
 		gapZero: "0 recorded",
 		thIndustry: "Industry",
-		namedHeading: (index: number) =>
-			`Named same-industry points near centre ${centerName(index)}`,
-		namedEmpty: "No named same-industry point inside this circle.",
+		nearestHeading: (index: number) =>
+			`Nearest competitors around centre ${centerName(index)} (max 5)`,
+		nearestNote:
+			"Straight-line distance from the active centre. Click a row to view it on the map.",
+		nearestEmpty: "No same-industry competitor inside this radius.",
+		nearestMissing:
+			"The POI layer is not loaded, so nearest competitors cannot be listed.",
+		nearestDistanceTag: "straight-line",
+		nearestUnnamed: "Unnamed",
+		nearestUnnamedPlace: "Unnamed place",
+		marketGapsHeading: "Market gaps by ward or commune",
+		marketGapsNote:
+			"Compares population density with same-industry points per 10,000 residents. Wards with fewer than 3 recorded points or missing data are grouped under Needs verification.",
+		marketGapsCohort: "Industry cohort",
+		marketGapsMedianDensity: "Median density",
+		marketGapsMedianPer10k: "Median per 10,000",
+		marketGapsThinRule: (n: number) => `Verified minimum ≥ ${n} points`,
+		marketGapsAll: "All",
+		marketGapsEmpty: "No ward or commune matches the selected group.",
+		marketGapsNoWards: "The ward boundary layer is not loaded.",
+		marketGapsThWard: "Ward / commune",
+		marketGapsThPop: "Population",
+		marketGapsThDensity: "Density (people/km²)",
+		marketGapsThCompetitors: "Same industry",
+		marketGapsThPer10k: "Per 10,000",
+		marketGapsThCompanies: "Businesses",
+		marketGapsThEvidence: "Group & evidence",
+		marketGapsShowMore: (n: number) => `Show all (${n} wards)`,
+		marketGapsShowLess: "Show fewer",
 		hypothesesHeading: "Hypotheses to test",
 		hypothesesEmpty:
 			"No centre yet, so no hypothesis. Set two centres to compare two circles at one radius.",
@@ -446,6 +509,15 @@ export function Customers({
 	const [sources, setSources] = useState<SourceToggles>(defaultSources);
 	const [mode, setMode] = useState<PointMode>("heat");
 	const [active, setActive] = useState(0);
+	const [selected, setSelected] = useState<Selection | null>(null);
+	const [focusedPoi, setFocusedPoi] = useState<{
+		coords: Coordinates;
+		zoom: number;
+	} | null>(null);
+	const [gapGroupFilter, setGapGroupFilter] = useState<MarketGapGroup | "all">(
+		"all",
+	);
+	const [showAllGapWards, setShowAllGapWards] = useState(false);
 	const [fitNonce, setFitNonce] = useState(0);
 	const [armed, setArmed] = useState(false);
 	const [store, setStore] = useState<FoodSurveyStore | null>(null);
@@ -499,6 +571,28 @@ export function Customers({
 	const extraCenters = scope.centers.length - centers.length;
 	const activeIndex = Math.min(active, Math.max(0, centers.length - 1));
 	const activeCentre = centers[activeIndex] ?? null;
+	const activeLon = activeCentre?.lon ?? null;
+	const activeLat = activeCentre?.lat ?? null;
+
+	const focusResetKey = `${activeLon ?? ""}:${activeLat ?? ""}:${scope.radiusKm}:${scope.industry}`;
+	useEffect(() => {
+		if (focusResetKey) {
+			setFocusedPoi(null);
+		}
+	}, [focusResetKey]);
+
+	const wardNameByCode = useMemo(() => {
+		const map = new Map<string, string>();
+		for (const feature of data.wards?.features ?? []) {
+			const props = feature.properties;
+			if (!props || typeof props !== "object") continue;
+			const code = readWardField(props.code) || readWardField(props.id);
+			if (!code) continue;
+			const name = readWardField(props.name) || code;
+			map.set(code, name);
+		}
+		return map;
+	}, [data.wards]);
 	const researchScopeKey = buildScopeKey({
 		industry: scope.industry,
 		radiusKm: scope.radiusKm,
@@ -763,15 +857,44 @@ export function Customers({
 	const nearest = useMemo(
 		() =>
 			centers[activeIndex]
-				? namedCompetitors(
+				? nearestCompetitors({
 						data,
-						scope.industry,
-						centers[activeIndex],
-						scope.radiusKm,
-					)
-				: [],
+						industry: scope.industry,
+						center: centers[activeIndex],
+						radiusKm: scope.radiusKm,
+						limit: 5,
+					})
+				: null,
 		[activeIndex, centers, data, scope.industry, scope.radiusKm],
 	);
+	const marketGaps = useMemo(
+		() =>
+			buildMarketGapAnalysis({
+				data,
+				industry: scope.industry,
+				wardCodes: scope.wards.length > 0 ? scope.wards : undefined,
+			}),
+		[data, scope.industry, scope.wards],
+	);
+	const filteredGapWards = useMemo(
+		() =>
+			gapGroupFilter === "all"
+				? marketGaps.wards
+				: marketGaps.wards.filter((row) => row.group === gapGroupFilter),
+		[gapGroupFilter, marketGaps.wards],
+	);
+	const visibleGapWards = showAllGapWards
+		? filteredGapWards
+		: filteredGapWards.slice(0, 10);
+
+	function focusNearestCompetitor(item: NearestCompetitorItem) {
+		setSources((current) =>
+			current.industry ? current : { ...current, industry: true },
+		);
+		setMode((current) => (current === "points" ? current : "points"));
+		setSelected({ dataset: "pois", feature: item.feature });
+		setFocusedPoi({ coords: item.coordinates, zoom: 16 });
+	}
 
 	const pois = data.pois?.features ?? [];
 	const namedTotal = useMemo(
@@ -886,7 +1009,10 @@ export function Customers({
 					{centers.length === 2 ? (
 						<button
 							type="button"
-							onClick={() => setFitNonce((value) => value + 1)}
+							onClick={() => {
+								setFocusedPoi(null);
+								setFitNonce((value) => value + 1);
+							}}
 						>
 							{c.viewBoth}
 						</button>
@@ -925,10 +1051,13 @@ export function Customers({
 						radiusKm={scope.radiusKm}
 						fitRadius={centers.length === 2 ? fitRadius : null}
 						selectedCodes={scope.wards}
+						selection={selected}
+						onSelect={setSelected}
 						pointMode={mode}
-						focus={centers[activeIndex]}
+						focus={focusedPoi?.coords ?? centers[activeIndex]}
 						zoom={
-							centers[activeIndex] ? 14 - Math.log2(scope.radiusKm / 0.5) : 11
+							focusedPoi?.zoom ??
+							(centers[activeIndex] ? 14 - Math.log2(scope.radiusKm / 0.5) : 11)
 						}
 						onMovePin={(index, point) =>
 							setCenters(
@@ -1276,7 +1405,10 @@ export function Customers({
 									<button
 										type="button"
 										aria-pressed={activeIndex === index}
-										onClick={() => setActive(index)}
+										onClick={() => {
+											setFocusedPoi(null);
+											setActive(index);
+										}}
 										title={c.selectCenter(index)}
 									>
 										{c.centerLabel(index)}
@@ -1468,23 +1600,224 @@ export function Customers({
 				<p className="hue-customers-note">{c.gapsNote}</p>
 			</section>
 
-			{centers[activeIndex] ? (
-				<section className="study-section">
-					<h2>{c.namedHeading(activeIndex)}</h2>
-					{nearest.length === 0 ? (
-						<p>{c.namedEmpty}</p>
+			{centers[activeIndex] && nearest ? (
+				<section className="study-section" id="hue-customers-nearest">
+					<h2>{c.nearestHeading(activeIndex)}</h2>
+					<p className="hue-customers-note">{c.nearestNote}</p>
+					{nearest.status === "missing-pois" ? (
+						<p role="status">{c.nearestMissing}</p>
+					) : nearest.items.length === 0 ? (
+						<p>{c.nearestEmpty}</p>
 					) : (
-						<ul className="hue-customers-named">
-							{nearest.map((row) => (
-								<li key={row.id}>
-									<span>{row.name}</span>
-									<span>{formatDistance(row.distanceKm, locale)}</span>
-								</li>
-							))}
+						<ul className="hue-customers-nearest">
+							{nearest.items.map((item) => {
+								const selectedId =
+									selected?.dataset === "pois"
+										? String(selected.feature.properties?.id ?? "")
+										: "";
+								const isSelected = Boolean(item.id && selectedId === item.id);
+								const wardLabel = item.ward
+									? (wardNameByCode.get(item.ward) ?? item.ward)
+									: "";
+								return (
+									<li
+										key={
+											item.id ||
+											`${item.coordinates.lon},${item.coordinates.lat}`
+										}
+									>
+										<button
+											type="button"
+											className="hue-nearest-item"
+											aria-pressed={isSelected}
+											onClick={() => focusNearestCompetitor(item)}
+										>
+											<span className="hue-nearest-main">
+												<strong className="hue-nearest-name">
+													{item.hasName ? item.name : c.nearestUnnamedPlace}
+												</strong>
+												<span className="hue-nearest-meta">
+													{!item.hasName ? `${c.nearestUnnamed} · ` : ""}
+													{kindLabel(item.kind, locale)}
+													{wardLabel ? ` · ${wardLabel}` : ""}
+												</span>
+											</span>
+											<span className="hue-nearest-right">
+												<strong className="hue-nearest-dist">
+													{formatDistance(item.distanceKm, locale)}{" "}
+													<span className="hue-nearest-dist-type">
+														({c.nearestDistanceTag})
+													</span>
+												</strong>
+												<span className="hue-nearest-source">
+													{item.sourceLabel} · {item.snapshotDate}
+												</span>
+											</span>
+										</button>
+									</li>
+								);
+							})}
 						</ul>
 					)}
 				</section>
 			) : null}
+
+			<section className="study-section" id="hue-customers-market-gaps">
+				<h2>{c.marketGapsHeading}</h2>
+				<p className="hue-customers-note">{c.marketGapsNote}</p>
+				<div
+					className="hue-market-gaps-thresholds"
+					role="group"
+					aria-label={c.marketGapsHeading}
+				>
+					<span>
+						{c.marketGapsCohort}:{" "}
+						<strong>{marketGaps.cohortLabel[locale]}</strong>
+					</span>
+					<span>
+						{c.marketGapsMedianDensity}:{" "}
+						<strong>
+							{marketGaps.thresholds.medianDensity !== null
+								? `${formatNumber(locale, Math.round(marketGaps.thresholds.medianDensity))} ${locale === "vi" ? "người/km²" : "people/km²"}`
+								: "—"}
+						</strong>
+					</span>
+					<span>
+						{c.marketGapsMedianPer10k}:{" "}
+						<strong>
+							{marketGaps.thresholds.medianPer10k !== null
+								? formatNumber(locale, marketGaps.thresholds.medianPer10k, {
+										maximumFractionDigits: 2,
+									})
+								: "—"}
+						</strong>
+					</span>
+					<span>
+						<strong>
+							{c.marketGapsThinRule(marketGaps.thresholds.thinThreshold)}
+						</strong>
+					</span>
+				</div>
+
+				<div className="hue-market-gaps-pills" role="group">
+					<button
+						type="button"
+						className="hue-market-gap-pill"
+						aria-pressed={gapGroupFilter === "all"}
+						onClick={() => {
+							setGapGroupFilter("all");
+							setShowAllGapWards(false);
+						}}
+					>
+						{c.marketGapsAll} ({formatNumber(locale, marketGaps.wards.length)})
+					</button>
+					{marketGapGroups.map((group) => (
+						<button
+							key={group}
+							type="button"
+							className={`hue-market-gap-pill is-${group}`}
+							aria-pressed={gapGroupFilter === group}
+							onClick={() => {
+								setGapGroupFilter(group);
+								setShowAllGapWards(false);
+							}}
+						>
+							{marketGapGroupLabel(group, locale)} (
+							{formatNumber(locale, marketGaps.countsByGroup[group])})
+						</button>
+					))}
+				</div>
+
+				{marketGaps.wards.length === 0 ? (
+					<p className="hue-customers-note">{c.marketGapsNoWards}</p>
+				) : filteredGapWards.length === 0 ? (
+					<p className="hue-customers-note">{c.marketGapsEmpty}</p>
+				) : (
+					<>
+						<div className="study-table">
+							<table className="hue-customers-table hue-market-gaps-table">
+								<thead>
+									<tr>
+										<th scope="col">{c.marketGapsThWard}</th>
+										<th scope="col">{c.marketGapsThPop}</th>
+										<th scope="col">{c.marketGapsThDensity}</th>
+										<th scope="col">{c.marketGapsThCompetitors}</th>
+										<th scope="col">{c.marketGapsThPer10k}</th>
+										<th scope="col">{c.marketGapsThCompanies}</th>
+										<th scope="col">{c.marketGapsThEvidence}</th>
+									</tr>
+								</thead>
+								<tbody>
+									{visibleGapWards.map((row) => (
+										<tr key={row.code}>
+											<th scope="row">{row.name}</th>
+											<td>
+												{row.population !== null
+													? formatNumber(locale, row.population)
+													: "—"}
+											</td>
+											<td>
+												{row.density !== null
+													? formatNumber(locale, Math.round(row.density))
+													: "—"}
+											</td>
+											<td>
+												{row.competitorCount === null
+													? c.gapMissing
+													: formatNumber(locale, row.competitorCount)}
+											</td>
+											<td>
+												{row.competitorsPer10k !== null
+													? formatNumber(locale, row.competitorsPer10k, {
+															maximumFractionDigits: 2,
+														})
+													: "—"}
+											</td>
+											<td>
+												{row.companiesCount !== null
+													? formatNumber(locale, row.companiesCount)
+													: "—"}
+											</td>
+											<td className="hue-market-gaps-evidence-cell">
+												<span
+													className={`hue-market-gap-badge is-${row.group}`}
+												>
+													{marketGapGroupLabel(row.group, locale)}
+												</span>
+												{row.verificationReasons.length > 0 ? (
+													<span className="hue-market-gap-reasons">
+														{row.verificationReasons
+															.map((reason) =>
+																marketGapReasonLabel(
+																	reason,
+																	locale,
+																	marketGaps.thresholds.thinThreshold,
+																),
+															)
+															.join("; ")}
+													</span>
+												) : null}
+											</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+						{filteredGapWards.length > 10 ? (
+							<div className="hue-market-gaps-more">
+								<button
+									type="button"
+									onClick={() => setShowAllGapWards((value) => !value)}
+								>
+									{showAllGapWards
+										? c.marketGapsShowLess
+										: c.marketGapsShowMore(filteredGapWards.length)}
+								</button>
+							</div>
+						) : null}
+					</>
+				)}
+			</section>
 
 			<section className="study-section">
 				<h2>{c.hypothesesHeading}</h2>

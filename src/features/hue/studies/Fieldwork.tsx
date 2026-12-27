@@ -21,7 +21,7 @@ import {
 	formatHueRouteSummary,
 	hueRoutePresets,
 } from "../hue-routing";
-import { formatDistance } from "../map-tools";
+import { formatArea, formatDistance } from "../map-tools";
 import type { Selection } from "../model";
 import {
 	type Coordinates,
@@ -44,6 +44,7 @@ import {
 	type FieldPhotoRefusal,
 	fieldPhotoLimit,
 } from "./field-photo";
+import { computeFieldworkCatchment } from "./fieldwork-catchment";
 import {
 	corridorCentres,
 	corridorNamed,
@@ -235,6 +236,19 @@ const copy = {
 		pinDirections: "Chỉ đường Google Maps",
 		pinWalk: "Đi bộ Google Maps",
 		pinAddStop: "Thêm ghim này vào phiếu thực địa",
+		catchmentHeading: "Vùng đi bộ (4,5 km/h)",
+		catchmentShow: "Đang hiện",
+		catchmentHide: "Đã ẩn",
+		catchmentColRing: "Vùng",
+		catchmentColCompetitors: "Đối thủ",
+		catchmentColSchools: "Trường học",
+		catchmentColCompanies: "Cơ sở kinh doanh",
+		catchmentColArea: "Diện tích",
+		catchmentRow5: "0–5 phút",
+		catchmentRow10: "5–10 phút",
+		catchmentRow15: "10–15 phút",
+		catchmentRowTotal: "≤15 phút (tổng)",
+		catchmentBridges: (names: string) => `Qua cầu: ${names}`,
 		handoffTitle: "Đã tiếp nhận từ So sánh mặt bằng",
 		handoffSummary: (count: string, industry: string, radius: string) =>
 			`${count} điểm so sánh · ngành ${industry} · bán kính ${radius}. Dữ liệu chi phí riêng tư không được chuyển qua URL.`,
@@ -449,6 +463,19 @@ const copy = {
 		pinDirections: "Google Maps Directions",
 		pinWalk: "Walking Directions",
 		pinAddStop: "Add this pin to fieldwork sheet",
+		catchmentHeading: "Walking catchment (4.5 km/h)",
+		catchmentShow: "Shown",
+		catchmentHide: "Hidden",
+		catchmentColRing: "Ring",
+		catchmentColCompetitors: "Competitors",
+		catchmentColSchools: "Schools",
+		catchmentColCompanies: "Business sites",
+		catchmentColArea: "Area",
+		catchmentRow5: "0–5 min",
+		catchmentRow10: "5–10 min",
+		catchmentRow15: "10–15 min",
+		catchmentRowTotal: "≤15 min (total)",
+		catchmentBridges: (names: string) => `Bridges crossed: ${names}`,
 		handoffTitle: "Received from Site Comparison",
 		handoffSummary: (count: string, industry: string, radius: string) =>
 			`${count} comparison sites · ${industry} · ${radius} radius. Private financial figures are never passed in the URL.`,
@@ -793,6 +820,11 @@ export function Fieldwork({
 	const missingBridges = useMemo(() => corridorsMissing(data), [data]);
 	const corridor = corridorNamed(corridors, bridgeName);
 	const roadsLoaded = Boolean(data.roads?.features?.length);
+	const catchment = useMemo(
+		() => computeFieldworkCatchment(data, workingPoint, scope.industry),
+		[data, workingPoint, scope.industry],
+	);
+	const [showCatchment, setShowCatchment] = useState(true);
 
 	const roleCounts = useMemo(() => {
 		let named = 0;
@@ -1840,6 +1872,8 @@ export function Fieldwork({
 					onSelect={setSelection}
 					onSelectAnchor={handleSelectMapAnchor}
 					route={activeRoute}
+					walkingCatchment={catchment}
+					showWalkingCatchment={showCatchment}
 					fieldPin={workingPoint}
 					onFieldPinChange={handleWorkingPointChange}
 					gps={gps}
@@ -2080,6 +2114,100 @@ export function Fieldwork({
 							</a>
 						</div>
 					</div>
+
+					<section
+						className="fieldwork-catchment-card"
+						aria-label={t.catchmentHeading}
+						data-catchment-mode={catchment.mode}
+					>
+						<div className="fieldwork-catchment-head">
+							<h3>{t.catchmentHeading}</h3>
+							<button
+								type="button"
+								aria-pressed={showCatchment}
+								onClick={() => setShowCatchment((visible) => !visible)}
+							>
+								{showCatchment ? t.catchmentShow : t.catchmentHide}
+							</button>
+						</div>
+						{catchment.mode === "radius-fallback" &&
+							catchment.fallbackNotice && (
+								<div className="fieldwork-catchment-fallback" role="status">
+									<p>{catchment.fallbackNotice[locale]}</p>
+									{!roadsLoaded && (
+										<button type="button" className="btn" onClick={loadRoads}>
+											{t.roadsGateAction}
+										</button>
+									)}
+								</div>
+							)}
+						<div className="study-table fieldwork-catchment-table">
+							<table>
+								<thead>
+									<tr>
+										<th scope="col">{t.catchmentColRing}</th>
+										<th scope="col">{t.catchmentColCompetitors}</th>
+										<th scope="col">{t.catchmentColSchools}</th>
+										<th scope="col">{t.catchmentColCompanies}</th>
+										<th scope="col">{t.catchmentColArea}</th>
+									</tr>
+								</thead>
+								<tbody>
+									{(
+										[
+											{ label: t.catchmentRow5, ring: catchment.rings[0] },
+											{ label: t.catchmentRow10, ring: catchment.rings[1] },
+											{ label: t.catchmentRow15, ring: catchment.rings[2] },
+										] as const
+									).map(({ label, ring }) => (
+										<tr key={ring.minutes}>
+											<th scope="row">{label}</th>
+											<td>
+												{catchment.poisLoaded
+													? formatNumber(locale, ring.incremental.competitors)
+													: "—"}
+											</td>
+											<td>
+												{catchment.poisLoaded
+													? formatNumber(locale, ring.incremental.schools)
+													: "—"}
+											</td>
+											<td>
+												{catchment.companiesLoaded
+													? formatNumber(locale, ring.incremental.companies)
+													: "—"}
+											</td>
+											<td>{formatArea(ring.areaKm2, locale)}</td>
+										</tr>
+									))}
+									<tr className="fieldwork-catchment-total">
+										<th scope="row">{t.catchmentRowTotal}</th>
+										<td>
+											{catchment.poisLoaded
+												? formatNumber(locale, catchment.total15.competitors)
+												: "—"}
+										</td>
+										<td>
+											{catchment.poisLoaded
+												? formatNumber(locale, catchment.total15.schools)
+												: "—"}
+										</td>
+										<td>
+											{catchment.companiesLoaded
+												? formatNumber(locale, catchment.total15.companies)
+												: "—"}
+										</td>
+										<td>{formatArea(catchment.rings[2].areaKm2, locale)}</td>
+									</tr>
+								</tbody>
+							</table>
+						</div>
+						{catchment.bridgesCrossed.length > 0 && (
+							<p className="fieldwork-catchment-bridges">
+								{t.catchmentBridges(catchment.bridgesCrossed.join(", "))}
+							</p>
+						)}
+					</section>
 
 					{!roadsLoaded ? (
 						<div className="fieldwork-gate">
