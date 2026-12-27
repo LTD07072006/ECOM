@@ -2107,7 +2107,13 @@
 		margin: 0.5rem;
 	}
 
-	.hue-map-status,
+	/* Over the canvas, not in flow: a line that leaves once the map is ready must
+	   not take height from it, or the map is drawn short and then jumps. */
+	.hue-map-status {
+		inset: 50% 0.5rem auto;
+		translate: 0 -50%;
+	}
+
 	.hue-map-basemap-status {
 		position: relative;
 		inset: auto;
