@@ -258,9 +258,9 @@ Trên Bash, dùng `RUN_DB_TESTS=1 bun run test:db`. Các bài test inquiry và p
 
 Các bài test có xác thực được bỏ qua khi chưa cấu hình token tương ứng. Có thể đặt `E2E_CHROMIUM_PATH` để dùng Chromium tương thích đã cài. Khi phối hợp với người tham gia pilot, dùng [biểu mẫu UAT](docs/sprint4-pilot-uat.md).
 
-### Kiểm thử bắt buộc trước khi phát hành
+### Kiểm tra phát hành và chạy test thủ công
 
-Workflow **Release checks** chạy khi mở PR và khi cập nhật `main`. Nó tạo PostGIS riêng, áp dụng migration từ đầu, nạp dữ liệu công bố, kiểm thử steward và reviewer, build bản production rồi chạy Chromium. Các lệnh bên dưới trả lỗi nếu nhóm test bắt buộc bị bỏ qua.
+Workflow **Release checks** chạy khi mở PR và khi cập nhật `main`. CI kiểm tra dữ liệu Huế, kiểu, lint, định dạng, schema Drizzle và bảo mật, rồi build image Docker. Chỉ khi cập nhật `main`, CI mới tải image production lên để triển khai. Các bộ test không chạy tự động. Khi cần, chạy thủ công bằng các lệnh sau:
 
 | Lệnh | Môi trường thử cần chuẩn bị |
 | --- | --- |
@@ -268,7 +268,7 @@ Workflow **Release checks** chạy khi mở PR và khi cập nhật `main`. Nó 
 | `bun run test:release workflow` | Database mới tại `127.0.0.1` có tên bắt đầu bằng `ecom_sprint4_workflow_`. Chạy migration rồi `bun run db:import --stage` với `REQUIRE_RELEASE_APPROVAL=1`. |
 | `bun run test:release e2e` | Chromium và bản production local dùng database thử. Đặt `E2E_BASE_URL` tại `http://127.0.0.1:<port>`, hai biến `E2E_RELEASE_…_TOKEN` và cấu hình privacy thử tương ứng của server. |
 
-Sau khi job **Required release checks** xuất hiện trên GitHub, repo admin có thể đặt nó làm check bắt buộc trước khi merge vào `main`. [Workflow kiểm thử](.github/workflows/release-checks.yml) · [GitHub branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
+Sau khi job **Required release checks** xuất hiện trên GitHub, repo admin có thể đặt nó làm check bắt buộc trước khi merge vào `main`. [Workflow phát hành](.github/workflows/release-checks.yml) · [GitHub branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
 
 ## Migration và phát hành dữ liệu
 
