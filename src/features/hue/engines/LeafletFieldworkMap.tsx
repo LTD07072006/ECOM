@@ -552,10 +552,12 @@ export function LeafletFieldworkMap({
 	const [basemap, setBasemap] = useState<LeafletBasemap>("osm");
 	const [basemapStatus, setBasemapStatus] =
 		useState<LeafletBasemapStatus>("loading");
-	const [engine, setEngine] = useState<FieldworkMapEngine>("leaflet");
+	const [engine, setEngine] = useState<FieldworkMapEngine>(() =>
+		wemapAvailable ? "wemap" : "leaflet",
+	);
 	const [wemapStatus, setWemapStatus] = useState<
 		"idle" | "loading" | "ready" | "error"
-	>("idle");
+	>(() => (wemapAvailable ? "loading" : "idle"));
 	const [wemapError, setWemapError] = useState<WeMapFieldworkFailure | null>(
 		null,
 	);
@@ -569,7 +571,7 @@ export function LeafletFieldworkMap({
 	const weMapControlRef = useRef<FieldworkMapControl | null>(null);
 	const engineRef = useRef<FieldworkMapEngine>(engine);
 	engineRef.current = engine;
-	const wemapActiveRef = useRef(false);
+	const wemapActiveRef = useRef(Boolean(wemapAvailable));
 	const wemapReasonId = useId();
 	const focusKey = focus ? `${focus.lat},${focus.lon},${zoom}` : `none,${zoom}`;
 	const lastFocusKeyRef = useRef(focusKey);

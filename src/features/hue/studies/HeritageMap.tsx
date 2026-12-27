@@ -1131,8 +1131,12 @@ export function HeritageMap({
 	const [status, setStatus] = useState<MapStatus>("loading");
 	const [fallbackReason, setFallbackReason] = useState<FallbackReason>("load");
 	const [attempt, setAttempt] = useState(0);
-	const [requestedSource, setRequestedSource] = useState<MapSource>("codoco");
-	const [activeSource, setActiveSource] = useState<MapSource>("codoco");
+	const [requestedSource, setRequestedSource] = useState<MapSource>(() =>
+		onlineBasemap ? "wemap" : "codoco",
+	);
+	const [activeSource, setActiveSource] = useState<MapSource>(() =>
+		onlineBasemap ? "wemap" : "codoco",
+	);
 	const [weMapFailed, setWeMapFailed] = useState(false);
 	const [mode, setMode] = useState<MapMode>("3d");
 	const [cluster, setCluster] = useState<readonly Sight[]>([]);

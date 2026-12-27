@@ -85,6 +85,7 @@ import {
 	validateCustomersDemoState,
 } from "../demo-cases/schema";
 import { useMasterDemoAutoApply } from "../demo-cases/storage";
+import { hueDefaultBasemap } from "../wemap-map";
 import { CaseStudyEvidenceSection } from "./CaseStudyEvidenceSection";
 import { placeDetail } from "./point-readout";
 // `./study` (props, demo centres) and `./StudyMap` (the shared map wrapper) are
@@ -544,7 +545,9 @@ export function Customers({
 	const [basemapStatus, setBasemapStatus] =
 		useState<StudyStyleStatus>("loading");
 	const [styleRetry, setStyleRetry] = useState(0);
-	const [activeBasemap, setActiveBasemap] = useState<BasemapSource>("local");
+	const [activeBasemap, setActiveBasemap] = useState<BasemapSource>(() =>
+		hueDefaultBasemap("customers", onlineBasemap),
+	);
 	const [isochroneEnabled, setIsochroneEnabled] = useState(true);
 	const [costing, setCosting] = useState<HueIsochroneCosting>("auto");
 	const [remoteIsochrone, setRemoteIsochrone] =
@@ -1137,7 +1140,7 @@ export function Customers({
 						data={mapData}
 						visible={{ companies: false }}
 						onlineBasemap={onlineBasemap}
-						initialBasemap="local"
+						initialBasemap={hueDefaultBasemap("customers", onlineBasemap)}
 						unifiedBasemapMenu
 						stylePreset="openfreemap"
 						styleRetryKey={styleRetry}

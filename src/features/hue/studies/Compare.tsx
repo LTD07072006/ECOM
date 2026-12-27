@@ -1520,11 +1520,14 @@ export type CompareEngineAction =
 	| { type: "ready"; slot: 0 | 1; run: number; engine: PaneEngine }
 	| { type: "retry"; slot: 0 | 1 };
 
-export function createInitialCompareEngineState(): CompareEngineState {
+export function createInitialCompareEngineState(
+	onlineBasemap = false,
+): CompareEngineState {
+	const initial: PaneEngine = onlineBasemap ? "wemap" : "openlayers";
 	return {
-		engines: ["openlayers", "openlayers"],
+		engines: [initial, initial],
 		runs: [0, 0],
-		lastGood: ["openlayers", "openlayers"],
+		lastGood: [initial, initial],
 		fallback: ["openlayers", "openlayers"],
 		failures: [null, null],
 	};
@@ -2104,7 +2107,7 @@ export function Compare({
 	const measurementB = useRef<PaneMeasurement | null>(null);
 	const [engineState, dispatchEngine] = useReducer(
 		compareEngineReducer,
-		undefined,
+		onlineBasemap,
 		createInitialCompareEngineState,
 	);
 	const [linked, setLinked] = useState(true);

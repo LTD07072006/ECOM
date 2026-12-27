@@ -569,10 +569,10 @@ export type HueDefaultPage = "map" | "atlas" | "customers";
  * and treat WeMap as a deliberate in-page choice.
  */
 export function hueDefaultBasemap(
-	page: HueDefaultPage,
+	_page: HueDefaultPage,
 	online: boolean,
 ): Basemap {
-	return (page === "map" || page === "atlas") && online ? "wemap" : "local";
+	return online ? "wemap" : "local";
 }
 
 /**

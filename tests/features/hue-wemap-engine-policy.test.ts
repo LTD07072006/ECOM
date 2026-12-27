@@ -145,8 +145,8 @@ describe("§3.1 page defaults stay separate from WeMap availability", () => {
 		expect(hueDefaultBasemap("atlas", false)).toBe("local");
 	});
 
-	test("Customers keeps MapLibre even when a WeMap token exists", () => {
-		expect(hueDefaultBasemap("customers", true)).toBe("local");
+	test("Customers defaults to WeMap when a WeMap token exists", () => {
+		expect(hueDefaultBasemap("customers", true)).toBe("wemap");
 		expect(hueDefaultBasemap("customers", false)).toBe("local");
 	});
 
@@ -209,12 +209,10 @@ describe("§3.2 missing WeMap configuration is visible and disabled", () => {
 	});
 });
 
-describe("§3.2 Customers starts on MapLibre + OpenFreeMap, not WeMap", () => {
-	test("a token does not switch Customers to WeMap on load", () => {
+describe("§3.2 Customers starts on WeMap when configured", () => {
+	test("a token switches Customers to WeMap on load", () => {
 		const html = renderCustomers("vi", true);
-		expect(html).toContain('data-map-engine="maplibre"');
-		expect(html).toContain('data-style-preset="openfreemap"');
-		expect(html).not.toContain('data-map-engine="wemap"');
+		expect(html).toContain('data-map-engine="wemap"');
 	});
 
 	test("Atlas starts on WeMap when a token exists", () => {
