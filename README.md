@@ -260,7 +260,7 @@ Các bài test có xác thực được bỏ qua khi chưa cấu hình token tư
 
 ### Kiểm tra phát hành và chạy test thủ công
 
-Workflow **Release checks** chạy khi mở PR và khi cập nhật `main`. CI kiểm tra dữ liệu Huế, kiểu, lint, định dạng, schema Drizzle và bảo mật, rồi build image Docker. Chỉ khi cập nhật `main`, CI mới tải image production lên để triển khai. Playwright chạy song song với Docker trên 8 runner, mỗi runner có một server và PostGIS riêng. PR và push chạy 183 ca E2E. Chọn **Actions → Release checks → Run workflow** để chạy đủ 202 ca, gồm kiểm tra giao diện mở rộng, khung bản đồ và kích thước 1440×900. Chạy thủ công không phát hành image. CI chạy pilot một vòng trên nhóm đầu, kiểm tra fixture Huế, unit, tích hợp PostGIS và smoke test container trước khi phát hành. Chạy thủ công bằng các lệnh sau:
+Workflow **Release checks** chạy khi mở PR và khi cập nhật `main`. CI kiểm tra dữ liệu Huế, kiểu, lint, định dạng, schema Drizzle và bảo mật, rồi build image Docker. Chỉ khi cập nhật `main`, CI mới tải image production lên để triển khai. CI build Next.js một lần và dùng cùng bản standalone cho Docker và 8 nhóm Playwright, mỗi nhóm có server và PostGIS riêng. Giữa các lần chạy, GitHub Actions lưu cache biên dịch Webpack theo `bun.lock` và BuildKit lưu riêng các lớp production, maintenance. Cache không thay thế bản build của commit hiện tại. PR và push chạy 183 ca E2E. Chọn **Actions → Release checks → Run workflow** để chạy đủ 202 ca, gồm kiểm tra giao diện mở rộng, khung bản đồ và kích thước 1440×900. Chạy thủ công không phát hành image. CI chạy pilot một vòng trên nhóm đầu, kiểm tra fixture Huế, unit, tích hợp PostGIS và smoke test container trước khi phát hành. Chạy thủ công bằng các lệnh sau:
 
 | Lệnh | Môi trường thử cần chuẩn bị |
 | --- | --- |

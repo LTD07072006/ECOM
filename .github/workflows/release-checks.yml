@@ -10,7 +10,62 @@ permissions:
   contents: read
 
 jobs:
+  build:
+    name: Compile standalone once
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      ECOM_PARALLEL_TSC: "1"
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile
+      - name: Restore incremental Next.js compilation
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .next/cache/webpack
+          key: next-v1-${{ hashFiles('bun.lock') }}-${{ github.sha }}
+          restore-keys: |
+            next-v1-${{ hashFiles('bun.lock') }}-
+      - run: bun run build
+      - name: Archive only runtime files, preserving symlinks
+        run: |
+          test -s .next/standalone/server.js
+          tar --exclude=.next/standalone/node_modules/typescript \
+            --exclude=.next/standalone/public \
+            -cf - .next/standalone .next/static | zstd -T0 -3 -o app.tar.zst
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: standalone
+          path: app.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  static:
+    name: Typecheck, lint and audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile
+      - run: bun audit --audit-level=high
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run format:check
+
   browser:
+    needs: build
     name: Browser tests (${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -74,8 +129,11 @@ jobs:
           bun run db:seed:parcels
           bun run db:seed:flood
           bun run db:check
-      - name: Compile production
-        run: bun run build
+      - &download
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: standalone
+      - run: tar --zstd -xf app.tar.zst
       - name: Install Chromium
         run: bun x --no-install playwright install --with-deps chromium
       - name: Run all required browser tests against production
@@ -97,6 +155,7 @@ jobs:
         run: docker rm -f ecom-release-db || true
 
   package:
+    needs: build
     name: Build, test and scan containers
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -114,11 +173,8 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: "1.4.5"
+          no-cache: true
       - run: bun install --frozen-lockfile
-      - run: bun audit --audit-level=high
-      - run: bun run typecheck
-      - run: bun run lint
-      - run: bun run format:check
       - *database
       - *seed
       - name: Check Drizzle schema and migrations are in sync
@@ -129,11 +185,37 @@ jobs:
         run: ECOM_OPERATORS= bun run test:release db
       - name: Verify customer survey seed script against CI PostGIS
         run: bun run db:seed:surveys
-      - name: Build production and maintenance container images
+      - *download
+      - name: Prepare the runtime build context
         run: |
-          docker build --target production -t ecom-app:ci \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" .
-          docker build --target maintenance -t ecom-maint:ci .
+          mkdir -p "$RUNNER_TEMP/runtime/app"
+          tar --zstd -xf app.tar.zst -C "$RUNNER_TEMP/runtime/app"
+          cp -r public "$RUNNER_TEMP/runtime/app/"
+      - uses: >-
+          docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+        with:
+          cache-binary: false
+      - name: Package the tested standalone build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+        with:
+          context: .
+          build-contexts: runtime=${{ runner.temp }}/runtime
+          build-args: APP_BUILD=runtime
+          target: production
+          tags: ecom-app:ci
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          load: true
+          cache-from: type=gha,scope=ecom-production
+          cache-to: type=gha,scope=ecom-production,mode=max,ignore-error=true
+      - name: Build maintenance with cached dependencies
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+        with:
+          context: .
+          target: maintenance
+          tags: ecom-maint:ci
+          load: true
+          cache-from: type=gha,scope=ecom-maintenance
+          cache-to: type=gha,scope=ecom-maintenance,mode=max,ignore-error=true
       - name: Smoke-test production and maintenance containers
         run: |
           docker run -d --name ecom-app-ci --network host \
@@ -170,8 +252,15 @@ jobs:
           # Recompress raw layers to fit the host's 128 MiB limit.
           skopeo copy --quiet "docker-archive:$RUNNER_TEMP/ecom-app.tar" \
             "docker-archive:$RUNNER_TEMP/ecom-app-raw.tar:ecom-app:ci"
-          zstd -T0 -19 --long=27 "$RUNNER_TEMP/ecom-app-raw.tar" \
-            -o "$RUNNER_TEMP/ecom-image/ecom-app.tar.zst"
+          image="$RUNNER_TEMP/ecom-image/ecom-app.tar.zst"
+          for level in 6 19; do
+            zstd -T0 -f -$level --long=27 "$RUNNER_TEMP/ecom-app-raw.tar" \
+              -o "$image"
+            if (( $(stat -c%s "$image") < 128 * 1024 * 1024 )); then
+              break
+            fi
+          done
+          test "$(stat -c%s "$image")" -lt 134217728
           ls -lh "$RUNNER_TEMP/ecom-image"
       - name: Stage the scanned image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -188,7 +277,7 @@ jobs:
 
   required:
     name: Required release checks
-    needs: [hue-quality, browser, package]
+    needs: [build, static, hue-quality, browser, package]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -196,6 +285,8 @@ jobs:
       - name: Require every check to pass
         run: |
           test "${{ needs.hue-quality.result }}" = success
+          test "${{ needs.build.result }}" = success
+          test "${{ needs.static.result }}" = success
           test "${{ needs.browser.result }}" = success
           test "${{ needs.package.result }}" = success
       - name: Download the scanned image
