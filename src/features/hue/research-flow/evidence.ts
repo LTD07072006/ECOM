@@ -346,8 +346,8 @@ function buildTerritoryRows(
 			group: "territory_population",
 			siteId: "scope",
 			label: vi
-				? "Dân số theo hồ sơ sắp xếp 2025"
-				: "Population (2025 arrangement dossier)",
+				? "Dân số theo hồ sơ sắp xếp"
+				: "Population (arrangement dossier)",
 			value: populationProvenance.arrangement.people,
 			unit: vi ? "người" : "people",
 			source: populationProvenance.arrangement.source,
@@ -355,19 +355,18 @@ function buildTerritoryRows(
 			evidenceKind: "published",
 			sampleSize: 40,
 			spatialScope: vi ? "40 xã/phường TP Huế" : "40 Hue wards/communes",
-			period: "2025",
 			status: "ok",
 			caveat: vi
 				? "Tổng quy mô hồ sơ sắp xếp 40 xã/phường. Không phải dân số thường trú hiện tại và không phải số khách mua."
-				: "Sum of the 2025 arrangement dossier for 40 wards/communes. Not current resident count or buyer count.",
+				: "Sum of the arrangement dossier for 40 wards/communes. Not current resident count or buyer count.",
 		},
 		{
 			code: "pop_yearbook_2025",
 			group: "territory_population",
 			siteId: "scope",
 			label: vi
-				? "Dân số trung bình niên giám 2025"
-				: "Average population (2025 yearbook)",
+				? "Dân số trung bình niên giám"
+				: "Average population (yearbook)",
 			value: populationProvenance.yearbook.people,
 			unit: vi ? "người" : "people",
 			source: populationProvenance.yearbook.source,
@@ -375,11 +374,10 @@ function buildTerritoryRows(
 			evidenceKind: "published",
 			sampleSize: null,
 			spatialScope: vi ? "Toàn TP Huế" : "Hue city-wide",
-			period: "2025",
 			status: "ok",
 			caveat: vi
-				? `Chênh ${formatNumber(POPULATION_DIFF, locale)} người so với hồ sơ sắp xếp 2025 do khác mục đích và phương pháp thống kê; không quy đổi qua lại.`
-				: `Differs by ${formatNumber(POPULATION_DIFF, locale)} from the 2025 arrangement dossier due to different definitions; not convertible.`,
+				? `Chênh ${formatNumber(POPULATION_DIFF, locale)} người so với hồ sơ sắp xếp do khác mục đích và phương pháp thống kê; không quy đổi qua lại.`
+				: `Differs by ${formatNumber(POPULATION_DIFF, locale)} from the arrangement dossier due to different definitions; not convertible.`,
 		},
 	];
 
@@ -407,7 +405,6 @@ function buildTerritoryRows(
 			evidenceKind: "published",
 			sampleSize: null,
 			spatialScope: wardTag ?? null,
-			period: "2025",
 			status: !wardsLoaded
 				? "missing_layer"
 				: wardPop === null
@@ -420,8 +417,8 @@ function buildTerritoryRows(
 					? "Lớp ranh giới phường/xã chưa được nạp."
 					: "Ward boundary layer is not loaded."
 				: vi
-					? "Giả định phân bố dân cư theo hồ sơ 2025, không phải lượng khách thực tế đi qua mốc."
-					: "Based on the 2025 administrative profile; not actual footfall passing the pin.",
+					? "Giả định phân bố dân cư theo hồ sơ hành chính, không phải lượng khách thực tế đi qua mốc."
+					: "Based on the administrative profile; not actual footfall passing the pin.",
 		});
 	}
 
@@ -464,7 +461,6 @@ function buildTerritoryRows(
 		spatialScope: wardTag
 			? `≤ ${formatNumber(radiusM, locale)} m · ${wardTag}`
 			: `≤ ${formatNumber(radiusM, locale)} m`,
-		period: "2025",
 		status: !wardsLoaded
 			? "missing_layer"
 			: estPop === null

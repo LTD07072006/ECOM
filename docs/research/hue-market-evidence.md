@@ -20,6 +20,20 @@ Kiểm tra ngày **17/12/2026** trên mốc `ecb16d42eec07eaf775d42ab91c32be9874
 
 Không dùng 8 chỉ tiêu cấp tỉnh ở trên như số của một phường, một tuyến phố hay một mặt bằng. Niên giám 2025 của Huế không mở toàn văn: cổng thành phố chỉ dẫn ba con số đầu tiên, còn ấn phẩm đầy đủ chỉ thấy qua danh mục bán của bên thứ ba ([615 trang, song ngữ](https://www.niengiamthongke.net/home/nien-giam-thong-ke-2025/hue-2025), không phải trang của cơ quan thống kê), nên mọi chỉ tiêu cấp xã phải thu riêng từ cơ quan thống kê.
 
+### Số ước 2026 đang hiển thị ở trang Địa bàn (đối chiếu 27/12/2026)
+
+| Chỉ tiêu | Giá trị | Nguồn |
+|---|---:|---|
+| Tăng trưởng GRDP | 10,02%; quý IV 13,39% | [Thống kê thành phố Huế](https://thongkehue.nso.gov.vn/tin-tuc/91) |
+| Quy mô GRDP; bình quân đầu người | 101.052 tỷ đồng; khoảng 3.500 USD (+14%) | [Nông nghiệp và Môi trường, 24/12/2026](https://nongnghiepmoitruong.vn/hue-tang-truong-kinh-te-tren-10-tao-da-phat-trien-moi-d846193.html), dẫn UBND TP. Huế |
+| Bán lẻ và dịch vụ tiêu dùng | 78.702 tỷ đồng (+20,9%) | [Gia đình và Xã hội, 26/12/2026](https://giadinh.suckhoedoisong.vn/du-lich-hue-thu-uoc-dat-20000-ty-dong-tang-hon-51-172261226101934915.htm), dẫn UBND; Thống kê Huế ước 78.773 ([08/12](https://www.vietnamplus.vn/du-lich-dich-vu-dong-luc-lan-toa-tang-truong-kinh-te-hue-post1153142.vnp)) |
+| Khách và doanh thu du lịch | 7,66 triệu lượt; 20.000 tỷ đồng | như trên; bản ước đầu tháng 12 là 7,5 triệu |
+| Doanh nghiệp thành lập mới, 9 tháng | 800; vốn 11.252,27 tỷ đồng | [Báo Đầu tư, 13/10/2026](https://baodautu.vn/hue-hon-800-doanh-nghiep-thanh-lap-moi-9-thang-nam-2026-d722389.html) |
+| Sinh viên chính quy Đại học Huế | 53.745 | Báo cáo thường niên 2025, [dẫn lại 23/6/2026](https://afamily.vn/viet-nam-co-1-dai-hoc-vung-so-huu-doi-ngu-258-giao-su-pho-giao-su-861-tien-si-huong-toi-muc-tieu-vao-top-300-truong-hang-dau-chau-a-236260623190411322.chn) |
+| Tân sinh viên 2026–2027 | gần 16.500 | [Đại học Huế, 5/9/2026](https://hueuni.edu.vn/portal/vi/index.php/News/dai-hoc-hue-khai-giang-nam-hoc-2026-2027.html) |
+
+Đây là số ước, không cùng chuỗi với bảng NSO 2025 ở trên: bán lẻ 78.702 tỷ tăng 20,9% ứng với gốc 2025 khoảng 65.100 tỷ, không phải 60.382. Không lấy hai bảng chia cho nhau. `data/sprint3` giữ nguyên năm 2025 vì đó là bảng so sánh 34 tỉnh, thành cùng kỳ.
+
 ## 2. Niên giám 2025 so với hồ sơ sắp xếp: khác khái niệm, khớp địa giới, lệch hình học
 
 `data/communes/profiles.json` (khóa `46`) cộng 40 đơn vị được **1.432.986 người**, **4.947,14 km²**. Đây là số của hồ sơ sắp xếp 2025 (nguồn dẫn: [bản đồ sáp nhập](https://sapnhap.bando.com.vn/), xem [quy tắc đọc](../../data/communes/README.md)), **không phải** số niên giám:

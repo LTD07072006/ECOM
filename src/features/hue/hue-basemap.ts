@@ -99,8 +99,8 @@ export function hueMapCredits({
 		{
 			label:
 				locale === "vi"
-					? "Dân số: hồ sơ sắp xếp 2025"
-					: "Population: 2025 arrangement profiles",
+					? "Dân số: hồ sơ sắp xếp"
+					: "Population: arrangement profiles",
 			href: hueCreditHrefs.population,
 		},
 	];

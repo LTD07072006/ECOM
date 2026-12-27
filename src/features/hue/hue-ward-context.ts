@@ -27,8 +27,7 @@ export type HueUniversityCluster = {
 export type HueEnrollmentCitation = {
 	unit: string;
 	label: Record<Locale, string>;
-	enrollmentText: string;
-	yearLabel: string;
+	enrollmentText: Record<Locale, string>;
 	sourceUrl: string;
 };
 
@@ -143,9 +142,7 @@ export const HUE_UNIVERSITY_CLUSTERS: readonly HueUniversityCluster[] = [
 	},
 ];
 
-/**
- * Cited 2024–2025 enrollment context (not apportioned across wards).
- */
+/** Cited enrollment context (not apportioned across wards). */
 export const HUE_UNIVERSITY_ENROLLMENT_CITATIONS: readonly HueEnrollmentCitation[] =
 	[
 		{
@@ -154,9 +151,22 @@ export const HUE_UNIVERSITY_ENROLLMENT_CITATIONS: readonly HueEnrollmentCitation
 				vi: "Đại học Huế (toàn hệ thống)",
 				en: "Hue University (system-wide)",
 			},
-			enrollmentText: ">40,000 UG / ~5,000 PG",
-			yearLabel: "2024–2025",
-			sourceUrl: "https://hueuni.edu.vn/portal/en/",
+			enrollmentText: {
+				vi: "53.745 sinh viên chính quy",
+				en: "53,745 full-time undergraduates",
+			},
+			sourceUrl:
+				"https://afamily.vn/viet-nam-co-1-dai-hoc-vung-so-huu-doi-ngu-258-giao-su-pho-giao-su-861-tien-si-huong-toi-muc-tieu-vao-top-300-truong-hang-dau-chau-a-236260623190411322.chn",
+		},
+		{
+			unit: "Hue University (2026–2027 intake)",
+			label: {
+				vi: "Đại học Huế, tân sinh viên 2026–2027",
+				en: "Hue University, 2026–2027 intake",
+			},
+			enrollmentText: { vi: "Gần 16.500", en: "Nearly 16,500" },
+			sourceUrl:
+				"https://hueuni.edu.vn/portal/vi/index.php/News/dai-hoc-hue-khai-giang-nam-hoc-2026-2027.html",
 		},
 		{
 			unit: "HUSC",
@@ -164,8 +174,7 @@ export const HUE_UNIVERSITY_ENROLLMENT_CITATIONS: readonly HueEnrollmentCitation
 				vi: "Trường Đại học Khoa học (HUSC)",
 				en: "University of Sciences (HUSC)",
 			},
-			enrollmentText: "4,500–5,000+",
-			yearLabel: "2024–2025",
+			enrollmentText: { vi: "4.500–5.000+", en: "4,500–5,000+" },
 			sourceUrl: "https://husc.edu.vn/",
 		},
 		{
@@ -174,8 +183,7 @@ export const HUE_UNIVERSITY_ENROLLMENT_CITATIONS: readonly HueEnrollmentCitation
 				vi: "Trường Đại học Sư phạm (DHS)",
 				en: "University of Education (DHS)",
 			},
-			enrollmentText: "~5,760",
-			yearLabel: "2024–2025",
+			enrollmentText: { vi: "~5.760", en: "~5,760" },
 			sourceUrl: "https://dhsphue.edu.vn/",
 		},
 		{
@@ -184,46 +192,59 @@ export const HUE_UNIVERSITY_ENROLLMENT_CITATIONS: readonly HueEnrollmentCitation
 				vi: "Trường Đại học Y Dược (Hue-UMP)",
 				en: "University of Medicine & Pharmacy (Hue-UMP)",
 			},
-			enrollmentText: "5,400+",
-			yearLabel: "2024–2025",
+			enrollmentText: { vi: "5.400+", en: "5,400+" },
 			sourceUrl: "https://huemed-univ.edu.vn/",
 		},
 	];
 
-const estimated2025 = { vi: "2025, ước tính", en: "2025, estimated" };
-const preliminary2025 = { vi: "2025, sơ bộ", en: "2025, preliminary" };
-
 /**
- * NSO 2025 city-level macro purchasing power snapshot from `data/sprint3/*.json`
- * (province code `"46"` — Huế City).
+ * City-level purchasing power. The 2026 figures are full-year estimates from the
+ * People's Committee and the Huế statistics office, enterprises cover nine
+ * months. They are not the NSO tables in `data/sprint3`: the 2026 retail total
+ * grows from a revised 2025 base, so never derive a change between the two.
  */
-export const HUE_MACRO_NSO_2025 = {
-	provinceCode: "46",
-	grdpPerCapitaMillionVnd: 75.27,
-	grdpPerCapitaPeriod: estimated2025,
-	grdpGrowthPct: 8.5,
-	grdpGrowthPeriod: estimated2025,
-	retailSalesBillionVnd: 60382.49,
-	retailSalesPeriod: preliminary2025,
-	retailSales2024BillionVnd: 55364.81,
+export const HUE_CITY_MACRO = {
+	grdpGrowthPct: 10.02,
+	grdpGrowthQ4Pct: 13.39,
+	grdpBillionVnd: 101052,
+	grdpPerCapitaUsd: 3500,
+	grdpPerCapitaGrowthPct: 14,
+	retailSalesBillionVnd: 78702,
+	retailSalesGrowthPct: 20.9,
+	newEnterprises: 800,
+	newEnterpriseCapitalBillionVnd: 11252,
 	laborForceThousands: 628.52,
-	laborForcePeriod: preliminary2025,
 	trainedLaborPct: 35.6,
-	trainedLaborPeriod: preliminary2025,
-	newEnterprises: 1042,
-	newEnterprisesPeriod: { vi: "2025", en: "2025" },
-	source: {
-		vi: "Nguồn: Cục Thống kê, Bộ Tài chính, phụ lục Niên giám thống kê 2025, mã tỉnh 46.",
-		en: "Source: National Statistics Office, Ministry of Finance, Statistical Yearbook 2025 appendix, province code 46.",
-	},
+	sources: [
+		{
+			label: "Thống kê thành phố Huế — GRDP năm 2026",
+			url: "https://thongkehue.nso.gov.vn/tin-tuc/91",
+		},
+		{
+			label:
+				"Nông nghiệp và Môi trường — quy mô GRDP, bình quân đầu người 2026",
+			url: "https://nongnghiepmoitruong.vn/hue-tang-truong-kinh-te-tren-10-tao-da-phat-trien-moi-d846193.html",
+		},
+		{
+			label:
+				"Gia đình và Xã hội — bán lẻ, du lịch 2026 (UBND TP. Huế, 26/12/2026)",
+			url: "https://giadinh.suckhoedoisong.vn/du-lich-hue-thu-uoc-dat-20000-ty-dong-tang-hon-51-172261226101934915.htm",
+		},
+		{
+			label: "Báo Đầu tư — doanh nghiệp thành lập mới 9 tháng 2026",
+			url: "https://baodautu.vn/hue-hon-800-doanh-nghiep-thanh-lap-moi-9-thang-nam-2026-d722389.html",
+		},
+		{
+			label: "Cục Thống kê — lực lượng lao động, lao động qua đào tạo",
+			url: "https://www.nso.gov.vn/px-web-2?pxid=PLV0224",
+		},
+	],
 } as const;
 
-/**
- * Verified 2024–2025 tourism seasonality & flood shock context for Huế.
- */
+/** Tourism seasonality and flood shock context for Huế; 2026 is an estimate. */
 export const HUE_TOURISM_SEASONALITY = {
-	visitors2024Millions: 3.9,
-	visitors2025Millions: 6.3,
+	visitors2026Millions: 7.66,
+	revenue2026BillionVnd: 20000,
 	peakWindow: {
 		vi: "Tháng 4–6 (cao điểm Festival Huế)",
 		en: "Apr–Jun (Hue Festival peak)",
@@ -242,8 +263,8 @@ export const HUE_TOURISM_SEASONALITY = {
 	sources: [
 		{
 			label:
-				"Cổng TTĐT TP. Huế — Năm Du lịch Quốc gia 2025 (>6,3 triệu lượt khách)",
-			url: "https://hue.gov.vn/Chuyen-trang/Su-kien-noi-bat-hang-nam/Nam-2025/Nam-du-lich-quoc-gia-Hue-2025/Chi-tiet/tb/Du-lich-Hue-Nang-tam-gia-tri-di-san-khang-dinh-thuong-hieu-diem-den-khac-biet-961900",
+				"Gia đình và Xã hội — 7,66 triệu lượt khách, thu 20.000 tỷ đồng (UBND TP. Huế, 26/12/2026)",
+			url: "https://giadinh.suckhoedoisong.vn/du-lich-hue-thu-uoc-dat-20000-ty-dong-tang-hon-51-172261226101934915.htm",
 		},
 		{
 			label: "Báo Văn Hóa — Mưa lũ lịch sử 10–11/2025 ngập 32/40 phường, xã",
@@ -269,7 +290,6 @@ export const HUE_ENTERPRISE_DENOMINATORS = {
 	verifiedBusinessCount: 38,
 	activeEnterprisesApprox: 7300,
 	activeEnterprisesYear: 2026,
-	activeEnterprises2025Range: "6,700–6,947",
 	individualEstablishments2021: 53751,
 	taxManagedHouseholdsMin: 20300,
 	gisHueLayer191Rows: 3182,
