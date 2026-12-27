@@ -207,6 +207,7 @@ import {
 import type { PrimaryObservation } from "../research-flow/surveys";
 import { CASE_STUDY_CENTERS, CASE_STUDY_META } from "../case-study-data";
 import { CaseStudyEvidenceSection } from "./CaseStudyEvidenceSection";
+import { ChannelFinancePanel } from "./ChannelFinancePanel";
 import { allSources, sourceBucket } from "./customers-analysis";
 import {
 	compareFieldworkAction,
@@ -6623,6 +6624,7 @@ export function Compare({
 				<CompareFinanceAndReport
 					key={`finance-${financeEpoch}`}
 					previousSiteC={previousSiteC}
+					researchConsent={researchConsent}
 					thinSampleWarning={thinSampleWarning}
 					locale={locale}
 					data={data}
@@ -6920,6 +6922,7 @@ export function Compare({
 
 function CompareFinanceAndReport({
 	previousSiteC,
+	researchConsent,
 	thinSampleWarning,
 	locale,
 	data,
@@ -6958,6 +6961,7 @@ function CompareFinanceAndReport({
 	formatRadius: (radiusKm: number) => string;
 	fill: (template: string, values: Record<string, string>) => string;
 	previousSiteC: Coordinates | null;
+	researchConsent: boolean;
 	onDraftChange: (filled: boolean) => void;
 	onFinanceSummaryChange: (
 		summaries: (
@@ -7066,6 +7070,18 @@ function CompareFinanceAndReport({
 	}
 
 	/* --------------------------------------------------------------- finance */
+
+	const channelFinanceScopeKey = useMemo(
+		() =>
+			buildScopeKey({
+				industry: scope.industry,
+				radiusKm: effectiveRadiusKm,
+				wardCodes: scope.wards,
+				centerIds: sites.map(({ lon, lat }) => `${lon},${lat}`),
+				datasetVersion: data.version ?? "unknown",
+			}),
+		[data.version, effectiveRadiusKm, scope.industry, scope.wards, sites],
+	);
 
 	const parsedInputs = useMemo(
 		() =>
@@ -7491,6 +7507,26 @@ function CompareFinanceAndReport({
 							</tbody>
 						</table>
 					</div>
+
+					{sites.length > 0 && (
+						<ChannelFinancePanel
+							locale={locale}
+							consent={researchConsent}
+							scopeKey={channelFinanceScopeKey}
+							sites={sites.map((site, index) => ({
+								id: `${site.lon},${site.lat}`,
+								label: analysis.sites[index]
+									? `${letters[index]} · ${analysis.sites[index].name}`
+									: `${text.site} ${letters[index]}`,
+								input: parsedInputs[index] ?? null,
+							}))}
+						/>
+					)}
+					<p className="hue-hint">
+						{locale === "vi"
+							? "Các bảng tài chính bên dưới tính theo mô hình tại chỗ, trước phí nền tảng và đóng gói."
+							: "The financial tables below use the on-site model, before platform and packaging costs."}
+					</p>
 
 					{/* P1 Itemized CAPEX Breakdown */}
 					<details className="study-compare-capex study-compare-noprint">

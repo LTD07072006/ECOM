@@ -1502,3 +1502,220 @@ export function compareFinanceSensitivity(
 		})
 		.sort((a, b) => b.impact - a.impact);
 }
+
+/** Sales channel for a financial scenario at the selected site. */
+export type SalesChannel = "dine_in" | "delivery" | "hybrid";
+
+export type ChannelFinanceInput = {
+	channel: SalesChannel;
+	/** Fraction of orders fulfilled online, from 0 to 1. */
+	onlineShare: number;
+	/** Marketplace fee as a fraction of the selling price. */
+	platformFeeRate: number;
+	/** Incremental packaging cost per online order, in VND. */
+	packagingCostPerOrder: number;
+	/** One-time fit-out investment, in VND. */
+	fitOut: number;
+	price: number;
+	baseVariableCost: number;
+	/** Monthly fixed cost that already includes rent. */
+	monthlyFixedCost: number;
+	/** Rent component of monthlyFixedCost, in VND. */
+	monthlyRent: number;
+	dailyOrders: number;
+	maxOrdersPerDay: number;
+	openDays: number;
+};
+
+export type ChannelFinanceProblem =
+	| FinanceProblem
+	| "online_share"
+	| "platform_fee_rate"
+	| "rent_exceeds_fixed_cost"
+	| "channel";
+
+export type ChannelFinanceReadout = {
+	onlineShare: number | null;
+	platformFeePerOrder: number | null;
+	avgContribution: number | null;
+	monthlyRevenue: number | null;
+	monthlyPlatformFee: number | null;
+	monthlyPackagingCost: number | null;
+	monthlyOperatingProfit: number | null;
+	breakEvenDailyOrders: number | null;
+	paybackMonths: number | null;
+	ordersExceedCapacity: boolean;
+	breakEvenExceedsCapacity: boolean;
+	problems: ChannelFinanceProblem[];
+};
+
+const emptyChannelReadout: Omit<ChannelFinanceReadout, "problems"> = {
+	onlineShare: null,
+	platformFeePerOrder: null,
+	avgContribution: null,
+	monthlyRevenue: null,
+	monthlyPlatformFee: null,
+	monthlyPackagingCost: null,
+	monthlyOperatingProfit: null,
+	breakEvenDailyOrders: null,
+	paybackMonths: null,
+	ordersExceedCapacity: false,
+	breakEvenExceedsCapacity: false,
+};
+
+function channelInputProblem(
+	input: ChannelFinanceInput,
+	onlineShare: number,
+): ChannelFinanceProblem | null {
+	if (!["dine_in", "delivery", "hybrid"].includes(input.channel))
+		return "channel";
+	const amounts = [
+		input.packagingCostPerOrder,
+		input.fitOut,
+		input.price,
+		input.baseVariableCost,
+		input.monthlyFixedCost,
+		input.monthlyRent,
+		input.dailyOrders,
+		input.maxOrdersPerDay,
+	];
+	if (
+		![...amounts, input.platformFeeRate, onlineShare, input.openDays].every(
+			Number.isFinite,
+		)
+	)
+		return "finite";
+	if (amounts.some((amount) => amount < 0)) return "negative";
+	if (input.price === 0) return "price";
+	if (
+		!Number.isInteger(input.openDays) ||
+		input.openDays < 1 ||
+		input.openDays > maxDaysPerMonth
+	)
+		return "days";
+	if (onlineShare < 0 || onlineShare > 1) return "online_share";
+	if (input.platformFeeRate < 0 || input.platformFeeRate > 1)
+		return "platform_fee_rate";
+	if (input.monthlyRent > input.monthlyFixedCost)
+		return "rent_exceeds_fixed_cost";
+	return null;
+}
+
+/** Projects the entered volume and flags orders beyond the stated capacity. */
+export function channelFinanceReadout(
+	input: ChannelFinanceInput,
+): ChannelFinanceReadout {
+	const onlineShare =
+		input.channel === "dine_in"
+			? 0
+			: input.channel === "delivery"
+				? 1
+				: input.onlineShare;
+	const problem = channelInputProblem(input, onlineShare);
+	if (problem) return { ...emptyChannelReadout, problems: [problem] };
+
+	const platformFeePerOrder = input.price * input.platformFeeRate;
+	const monthlyOrders = input.dailyOrders * input.openDays;
+	const monthlyOnlineOrders = monthlyOrders * onlineShare;
+	const monthlyRevenue = input.price * monthlyOrders;
+	const monthlyPlatformFee = platformFeePerOrder * monthlyOnlineOrders;
+	const monthlyPackagingCost =
+		input.packagingCostPerOrder * monthlyOnlineOrders;
+	const avgContribution =
+		input.price -
+		input.baseVariableCost -
+		(onlineShare * platformFeePerOrder +
+			onlineShare * input.packagingCostPerOrder);
+	const monthlyOperatingProfit =
+		avgContribution * monthlyOrders - input.monthlyFixedCost;
+	const breakEvenDailyOrders =
+		orderThresholds(input.monthlyFixedCost, avgContribution, input.openDays)
+			?.day ?? null;
+	const paybackMonths =
+		input.fitOut > 0 && monthlyOperatingProfit > 0
+			? input.fitOut / monthlyOperatingProfit
+			: null;
+	if (
+		![
+			monthlyRevenue,
+			monthlyPlatformFee,
+			monthlyPackagingCost,
+			avgContribution,
+			monthlyOperatingProfit,
+			paybackMonths ?? 0,
+			breakEvenDailyOrders ?? 0,
+		].every(Number.isFinite) ||
+		(avgContribution > 0 && breakEvenDailyOrders == null)
+	) {
+		return { ...emptyChannelReadout, problems: ["finite"] };
+	}
+
+	return {
+		onlineShare: normalizeZero(onlineShare),
+		platformFeePerOrder,
+		avgContribution,
+		monthlyRevenue,
+		monthlyPlatformFee,
+		monthlyPackagingCost,
+		monthlyOperatingProfit,
+		breakEvenDailyOrders,
+		paybackMonths,
+		ordersExceedCapacity: input.dailyOrders > input.maxOrdersPerDay,
+		breakEvenExceedsCapacity:
+			breakEvenDailyOrders != null &&
+			breakEvenDailyOrders > input.maxOrdersPerDay,
+		problems: avgContribution <= 0 ? ["contribution"] : [],
+	};
+}
+
+export type ChannelRentSensitivityRow = {
+	rentChangePercent: -20 | 0 | 20;
+	monthlyRent: number;
+	monthlyFixedCost: number;
+	breakEvenDailyOrders: number | null;
+	monthlyOperatingProfit: number;
+};
+
+export type ChannelRentSensitivity = {
+	/** Negative when even free rent would miss the profit target. */
+	maxRent: number;
+	rows: ChannelRentSensitivityRow[];
+};
+
+/** Changes only the rent component of fixed costs. */
+export function channelRentSensitivity(
+	input: ChannelFinanceInput,
+	monthlyProfitTarget = 0,
+): ChannelRentSensitivity | null {
+	if (!Number.isFinite(monthlyProfitTarget) || monthlyProfitTarget < 0)
+		return null;
+	const base = channelFinanceReadout(input);
+	if (base.monthlyOperatingProfit == null) return null;
+	const maxRent =
+		base.monthlyOperatingProfit + input.monthlyRent - monthlyProfitTarget;
+	if (!Number.isFinite(maxRent)) return null;
+
+	const otherFixedCost = input.monthlyFixedCost - input.monthlyRent;
+	const rows: ChannelRentSensitivityRow[] = [];
+	for (const rentChangePercent of [-20, 0, 20] as const) {
+		const monthlyRent = input.monthlyRent * (1 + rentChangePercent / 100);
+		const monthlyFixedCost =
+			rentChangePercent === 0
+				? input.monthlyFixedCost
+				: otherFixedCost + monthlyRent;
+		const result = channelFinanceReadout({
+			...input,
+			monthlyRent,
+			monthlyFixedCost,
+		});
+		if (result.monthlyOperatingProfit == null) return null;
+		rows.push({
+			rentChangePercent,
+			monthlyRent,
+			monthlyFixedCost,
+			breakEvenDailyOrders: result.breakEvenDailyOrders,
+			monthlyOperatingProfit: result.monthlyOperatingProfit,
+		});
+	}
+	return { maxRent, rows };
+}
