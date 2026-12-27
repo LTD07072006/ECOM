@@ -2329,9 +2329,7 @@ export function Fieldwork({
 								</li>
 							))}
 						</ol>
-					) : (
-						<p className="fieldwork-hint">{t.planEmpty}</p>
-					)}
+					) : null}
 					{plan.missing.length > 0 && (
 						<p className="fieldwork-hint">
 							{t.planMissing(formatNumber(locale, plan.missing.length))}
@@ -2371,9 +2369,7 @@ export function Fieldwork({
 							/>
 						))}
 					</ul>
-				) : (
-					<p className="fieldwork-hint">{t.planEmpty}</p>
-				)}
+				) : null}
 			</section>
 
 			<section className="study-section" aria-labelledby={`${headingId}-route`}>

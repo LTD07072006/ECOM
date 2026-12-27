@@ -761,7 +761,7 @@ export function Atlas({
 					: "Layer unavailable",
 		},
 		{
-			label: locale === "vi" ? "Cơ sở kinh doanh mẫu" : "Sample establishments",
+			label: locale === "vi" ? "Cơ sở kinh doanh" : "Businesses",
 			value:
 				sampleBusinesses === null
 					? "—"

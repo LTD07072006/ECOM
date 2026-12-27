@@ -67,7 +67,7 @@ const copy = {
 		sitesUnit: "cơ sở",
 		companyTitle: "Top 10 nhóm ngành cơ sở kinh doanh",
 		companyTotal: (total: string, groups: string) =>
-			`${total} cơ sở kinh doanh mẫu · ${groups} nhóm ngành`,
+			`${total} cơ sở kinh doanh · ${groups} nhóm ngành`,
 		companyNote:
 			"Mẫu phân tích đã bỏ các dòng cần duyệt. Hai chi nhánh cùng tên vẫn là hai điểm; không đọc mã doanh nghiệp.",
 		companyFilter: "lọc bản đồ theo nhóm ngành này",

@@ -1466,7 +1466,6 @@ export function Customers({
 					</table>
 				</div>
 				<p className="hue-customers-note">{c.gapsNote}</p>
-				<p className="hue-customers-note">{c.gapsCriterion}</p>
 			</section>
 
 			{centers[activeIndex] ? (
