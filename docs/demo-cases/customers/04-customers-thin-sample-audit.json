@@ -1,0 +1,52 @@
+{
+  "id": "customers-thin-sample-audit",
+  "page": "customers",
+  "title": {
+    "vi": "Kiểm toán dữ liệu thưa & nhóm Cần xác minh",
+    "en": "Thin-sample audit & Needs verification wards"
+  },
+  "question": {
+    "vi": "Vì sao 28/40 phường/xã (kể cả phường đông dân như Hương An, Mỹ Thượng) bị xếp nhóm Cần xác minh thay vì cơ hội trống khi lọc quán cà phê, và vòng 2 km quanh Thuận An cần xác minh gì?",
+    "en": "Why are 28/40 units (including dense wards like Hương An and Mỹ Thượng) classified as Needs verification rather than open opportunities for cafés, and what must fieldwork verify around Thuận An (2 km)?"
+  },
+  "expectedTakeaway": {
+    "vi": "28/40 đơn vị có dưới 3 quán cà phê ghi nhận (như Hương An 0 điểm, mật độ 1.847 người/km²; Mỹ Thượng 2 điểm, 1.552 người/km²) nên bị khóa ở nhóm Cần xác minh — 0 điểm OSM không chứng minh thị trường trống. Quanh Tâm B (Thuận An, 2 km) chỉ có 3 quán cà phê (đều chưa có tên), 0 khách sạn ghi nhận và 11 POI 4 nhóm (dữ liệu thưa), đối lập Tâm A (20 cà phê, 46 POI).",
+    "en": "28/40 units record fewer than 3 cafés (e.g. Hương An 0 at 1,847 people/km²; Mỹ Thượng 2 at 1,552/km²) and stay locked in Needs verification — a zero in OSM never proves an empty market. Around Centre B (Thuận An, 2 km), only 3 unnamed cafés, 0 recorded hotels, and 11 tracked POIs appear (sparse), versus 20 cafés and 46 POIs around Centre A."
+  },
+  "featuresCovered": [
+    "Bán kính 2 km",
+    "Cần xác minh",
+    "Mở rộng bảng",
+    "Tắt vùng tiếp cận"
+  ],
+  "state": {
+    "scope": {
+      "centers": [
+        {
+          "lon": 107.5616013,
+          "lat": 16.4539007
+        },
+        {
+          "lon": 107.6378,
+          "lat": 16.5578
+        }
+      ],
+      "industry": "cafe",
+      "radiusKm": 2,
+      "wards": []
+    },
+    "mode": "points",
+    "sources": {
+      "industry": true,
+      "lodging": false,
+      "education": false,
+      "heritage": false
+    },
+    "activeIndex": 1,
+    "isochroneEnabled": false,
+    "costing": "pedestrian",
+    "gapGroupFilter": "needs-verification",
+    "showAllGapWards": true,
+    "scrollToSection": "hue-customers-market-gaps"
+  }
+}

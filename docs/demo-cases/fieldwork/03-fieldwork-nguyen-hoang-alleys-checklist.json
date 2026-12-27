@@ -1,0 +1,133 @@
+{
+  "id": "fieldwork-nguyen-hoang-alleys-checklist",
+  "page": "fieldwork",
+  "title": {
+    "vi": "Kiệt Cầu Nguyễn Hoàng, phiếu khảo sát & CSV/GeoJSON",
+    "en": "Nguyễn Hoàng Bridge alleys, checklist & CSV/GeoJSON"
+  },
+  "question": {
+    "vi": "Tại hành lang Cầu Nguyễn Hoàng (điểm mẫu mỏng Cà phê Chân Cầu), vì sao có kiệt tên đường trên OSM vẫn phải kiểm tra thực địa mặt tiền, đỗ xe, lưu lượng và ngập lụt trước khi xuất phiếu?",
+    "en": "Along the Nguyễn Hoàng Bridge corridor (thin-sample site Cà phê Chân Cầu), why do named OSM alleys still require on-site frontage, parking, footfall, and flood checks before exporting?"
+  },
+  "expectedTakeaway": {
+    "vi": "Cầu Nguyễn Hoàng dài 0,55 km, đầu nam có 2 kiệt có tên trong 250 m là Kiệt 254 và Kiệt 257 Bùi Thị Xuân, nhưng OSM không cho biết tải trọng hay chỗ quay đầu xe. Phiếu thực địa đã lập 3 điểm theo thứ tự khảo sát: Cà phê Chân Cầu đủ 6/6 mục; Amber Homestay Huế và Huyền An còn mục mở để điền tiếp tại chỗ và xuất CSV/GeoJSON.",
+    "en": "Nguyễn Hoàng Bridge spans 0.55 km with two named alleys within 250 m south (Kiệt 254 & Kiệt 257 Bùi Thị Xuân), yet OSM never states truck capacity or turning space. The ordered 3-stop sheet marks Cà phê Chân Cầu 6/6 complete while Amber Homestay Huế and Huyền An keep open checks ready for CSV/GeoJSON export."
+  },
+  "featuresCovered": [
+    "Kiệt có tên 250 m",
+    "Phiếu kiểm tra",
+    "Mặt tiền/Ngập",
+    "Xuất CSV/GeoJSON"
+  ],
+  "state": {
+    "scope": {
+      "centers": [
+        {
+          "lon": 107.559076,
+          "lat": 16.457193
+        },
+        {
+          "lon": 107.560993,
+          "lat": 16.452614
+        }
+      ],
+      "industry": "cafe",
+      "radiusKm": 0.5,
+      "wards": [
+        "19789",
+        "19774"
+      ]
+    },
+    "bridgeName": "Cầu Nguyễn Hoàng",
+    "showCatchment": true,
+    "loadRoads": true,
+    "activeAnchor": {
+      "kind": "stop",
+      "id": "node/13764151602",
+      "slot": "A",
+      "label": "Cà phê Chân Cầu",
+      "coordinates": {
+        "lon": 107.5616013,
+        "lat": 16.4539007
+      }
+    },
+    "workingPoint": {
+      "lon": 107.5616013,
+      "lat": 16.4539007
+    },
+    "stops": [
+      {
+        "dataset": "pois",
+        "id": "node/13764151602",
+        "access": true,
+        "parking": true,
+        "delivery": "6h30–8h30 hàng ngày",
+        "rent": "9 triệu/tháng",
+        "frontage": 5.5,
+        "footfall": {
+          "morning": 42,
+          "midday": 18,
+          "evening": 55
+        },
+        "approachDirection": "2 chiều đường Bùi Thị Xuân, cách Kiệt 254 khoảng 80 m",
+        "surveyedAt": "2026-12-20 08:30",
+        "floodStatus": "localized",
+        "notes": "Mặt tiền thoáng gần đầu nam Cầu Nguyễn Hoàng; vỉa hè đỗ được 8 xe máy, mưa lớn ngập nhẹ mép đường.",
+        "mapAttributes": {
+          "source": "map",
+          "slot": "A",
+          "poiId": "node/13764151602",
+          "name": "Cà phê Chân Cầu",
+          "coordinates": {
+            "lon": 107.5616013,
+            "lat": 16.4539007
+          },
+          "ward": "19789",
+          "wardName": "Thuận Hóa",
+          "industry": "cafe",
+          "radiusKm": 0.5,
+          "checklist": [
+            "Đo mặt tiền thực tế (m)",
+            "Kiểm tra chỗ dừng / đỗ xe",
+            "Hỏi tình trạng ngập mưa lớn / lũ quanh khu vực"
+          ]
+        }
+      },
+      {
+        "dataset": "pois",
+        "id": "node/13706048892",
+        "access": true,
+        "parking": false,
+        "delivery": "",
+        "rent": "",
+        "frontage": 4.2,
+        "footfall": {
+          "morning": 25,
+          "midday": null,
+          "evening": null
+        },
+        "approachDirection": "Rẽ từ Bùi Thị Xuân vào gần Kiệt 257",
+        "surveyedAt": "2026-12-20 09:05",
+        "floodStatus": "unknown",
+        "notes": "Cần hỏi thêm chủ nhà về khung giờ xe giao hàng và mực nước mùa lũ."
+      },
+      {
+        "dataset": "pois",
+        "id": "node/4933612221",
+        "access": false,
+        "parking": false,
+        "delivery": "",
+        "rent": "",
+        "frontage": null,
+        "footfall": {
+          "morning": null,
+          "midday": null,
+          "evening": null
+        },
+        "notes": ""
+      }
+    ],
+    "originKey": "preset:dien-thai-hoa",
+    "scrollToSection": "hue-fieldwork-checklist"
+  }
+}

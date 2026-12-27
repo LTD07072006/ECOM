@@ -1,0 +1,56 @@
+{
+  "id": "customers-core-ab-cafe",
+  "page": "customers",
+  "title": {
+    "vi": "So sánh A/B lõi trung tâm & top 5 đối thủ",
+    "en": "Core A/B comparison & nearest 5 competitors"
+  },
+  "question": {
+    "vi": "Trong bán kính 500 m cho quán cà phê, cụm phố du lịch Thuận Hóa (bờ Nam) và vùng di sản Phú Xuân — Đại Nội (bờ Bắc) khác nhau thế nào về đối thủ, nguồn hút khách và 5 quán gần nhất?",
+    "en": "Within 500 m for cafés, how do Thuận Hóa's tourist strip (South bank) and Phú Xuân's Citadel core (North bank) differ in competitors, attraction proxies, and nearest 5 rivals?"
+  },
+  "expectedTakeaway": {
+    "vi": "Tâm A (Thuận Hóa) có 152 POI thuộc 4 nhóm (41 cà phê, 97 lưu trú, 3 trường học, 11 di tích); top 5 gần nhất là Hanok Cafe (15 m), Machine Café (44 m), Tiệm Kiết (88 m), OLD MONEY cafe & cocktails (103 m) và Gạo Coffee (128 m). Tâm B (Phú Xuân) có 78 POI (18 cà phê, 1 lưu trú, 57 di tích). Vùng đi bộ ước tính từ A phủ 166 / 440 / 628 POI.",
+    "en": "Centre A (Thuận Hóa) holds 152 tracked POIs (41 cafés, 97 lodging, 3 schools, 11 heritage); nearest 5 are Hanok Cafe (15 m), Machine Café (44 m), Tiệm Kiết (88 m), OLD MONEY cafe & cocktails (103 m), and Gạo Coffee (128 m). Centre B (Phú Xuân) holds 78 POIs (18 cafés, 1 lodging, 57 heritage). Local walking rings from A cover 166 / 440 / 628 POIs."
+  },
+  "featuresCovered": [
+    "A/B 500 m",
+    "4 lớp nguồn",
+    "Từng điểm",
+    "Top 5 đối thủ",
+    "Đi bộ"
+  ],
+  "state": {
+    "scope": {
+      "centers": [
+        {
+          "lon": 107.5983449,
+          "lat": 16.4695754
+        },
+        {
+          "lon": 107.5784,
+          "lat": 16.4698
+        }
+      ],
+      "industry": "cafe",
+      "radiusKm": 0.5,
+      "wards": [
+        "19789",
+        "19753"
+      ]
+    },
+    "mode": "points",
+    "sources": {
+      "industry": true,
+      "lodging": true,
+      "education": true,
+      "heritage": true
+    },
+    "activeIndex": 0,
+    "isochroneEnabled": true,
+    "costing": "pedestrian",
+    "gapGroupFilter": "all",
+    "showAllGapWards": false,
+    "scrollToSection": "hue-customers-nearest"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "id": "atlas-coverage-gaps-audit",
+  "page": "atlas",
+  "title": {
+    "vi": "Kiểm toán khoảng trống dữ liệu",
+    "en": "Data coverage & gap audit"
+  },
+  "question": {
+    "vi": "Những xã vùng cao nào đang thiếu dữ liệu POI/cơ sở kinh doanh và không được kết luận nhầm là thị trường trống?",
+    "en": "Which upland communes lack POI/business records and must not be misread as zero-demand markets?"
+  },
+  "expectedTakeaway": {
+    "vi": "Long Quảng thiếu 13/13 nhóm (0 POI ghi nhận); A Lưới 4 thiếu 10 nhóm (6 POI, 0 cơ sở kinh doanh) và có lưu ý lệch ranh giới đa giác so với hồ sơ diện tích.",
+    "en": "Long Quảng misses 13/13 groups (0 recorded POIs); A Lưới 4 misses 10 groups (6 POIs, 0 business records) with a polygon-vs-profile area caveat."
+  },
+  "featuresCovered": [
+    "Chế độ tối",
+    "Khoảng trống POI",
+    "Kiểm toán"
+  ],
+  "state": {
+    "metric": "gaps",
+    "mode": "dark",
+    "rules": {
+      "population": null,
+      "density": null,
+      "poiDensity": null,
+      "coverage": null,
+      "requireData": false
+    },
+    "scope": {
+      "wards": [
+        "20101",
+        "20182",
+        "20179"
+      ],
+      "industry": "tourism",
+      "radiusKm": 1
+    },
+    "picked": "20101",
+    "shortlist": [
+      {
+        "code": "20101",
+        "reason": "Xã A Lưới 4 thiếu 10/13 nhóm POI (6 điểm, 0 cơ sở kinh doanh); cần tách biệt thiếu dữ liệu khỏi vắng cầu."
+      },
+      {
+        "code": "20182",
+        "reason": "Xã Long Quảng thiếu 13/13 nhóm POI (0 điểm ghi nhận) — bắt buộc xác minh thực địa trước mọi đánh giá."
+      }
+    ],
+    "loadRoads": false,
+    "scrollToSection": "hue-atlas-groups"
+  }
+}

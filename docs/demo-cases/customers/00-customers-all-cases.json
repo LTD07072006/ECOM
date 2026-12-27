@@ -1,0 +1,218 @@
+{
+  "schemaVersion": 1,
+  "page": "customers",
+  "cases": [
+    {
+      "id": "customers-core-ab-cafe",
+      "page": "customers",
+      "title": {
+        "vi": "So sánh A/B lõi trung tâm & top 5 đối thủ",
+        "en": "Core A/B comparison & nearest 5 competitors"
+      },
+      "question": {
+        "vi": "Trong bán kính 500 m cho quán cà phê, cụm phố du lịch Thuận Hóa (bờ Nam) và vùng di sản Phú Xuân — Đại Nội (bờ Bắc) khác nhau thế nào về đối thủ, nguồn hút khách và 5 quán gần nhất?",
+        "en": "Within 500 m for cafés, how do Thuận Hóa's tourist strip (South bank) and Phú Xuân's Citadel core (North bank) differ in competitors, attraction proxies, and nearest 5 rivals?"
+      },
+      "expectedTakeaway": {
+        "vi": "Tâm A (Thuận Hóa) có 152 POI thuộc 4 nhóm (41 cà phê, 97 lưu trú, 3 trường học, 11 di tích); top 5 gần nhất là Hanok Cafe (15 m), Machine Café (44 m), Tiệm Kiết (88 m), OLD MONEY cafe & cocktails (103 m) và Gạo Coffee (128 m). Tâm B (Phú Xuân) có 78 POI (18 cà phê, 1 lưu trú, 57 di tích). Vùng đi bộ ước tính từ A phủ 166 / 440 / 628 POI.",
+        "en": "Centre A (Thuận Hóa) holds 152 tracked POIs (41 cafés, 97 lodging, 3 schools, 11 heritage); nearest 5 are Hanok Cafe (15 m), Machine Café (44 m), Tiệm Kiết (88 m), OLD MONEY cafe & cocktails (103 m), and Gạo Coffee (128 m). Centre B (Phú Xuân) holds 78 POIs (18 cafés, 1 lodging, 57 heritage). Local walking rings from A cover 166 / 440 / 628 POIs."
+      },
+      "featuresCovered": [
+        "A/B 500 m",
+        "4 lớp nguồn",
+        "Từng điểm",
+        "Top 5 đối thủ",
+        "Đi bộ"
+      ],
+      "state": {
+        "scope": {
+          "centers": [
+            {
+              "lon": 107.5983449,
+              "lat": 16.4695754
+            },
+            {
+              "lon": 107.5784,
+              "lat": 16.4698
+            }
+          ],
+          "industry": "cafe",
+          "radiusKm": 0.5,
+          "wards": [
+            "19789",
+            "19753"
+          ]
+        },
+        "mode": "points",
+        "sources": {
+          "industry": true,
+          "lodging": true,
+          "education": true,
+          "heritage": true
+        },
+        "activeIndex": 0,
+        "isochroneEnabled": true,
+        "costing": "pedestrian",
+        "gapGroupFilter": "all",
+        "showAllGapWards": false,
+        "scrollToSection": "hue-customers-nearest"
+      }
+    },
+    {
+      "id": "customers-market-gap-restaurant",
+      "page": "customers",
+      "title": {
+        "vi": "Khoảng trống thị trường F06: Mật độ cao · Ít đối thủ",
+        "en": "F06 market gaps: High density · Fewer competitors"
+      },
+      "question": {
+        "vi": "Trên toàn 40 phường/xã cho ngành Nhà hàng, những phường nào mật độ dân số cao nhưng số đối thủ trên 10.000 dân thấp hơn trung vị? So sánh An Cựu (A) với Thuận Hóa (B) ở bán kính 1 km.",
+        "en": "Across all 40 units for Restaurants, which high-density wards sit below median competitors per 10,000 residents? Compare An Cựu (A) with Thuận Hóa (B) at 1 km."
+      },
+      "expectedTakeaway": {
+        "vi": "Trung vị toàn TP đạt 1.183 người/km² và 2,12 nhà hàng/10.000 dân; đúng 4 phường thuộc nhóm Mật độ cao · Ít đối thủ: An Cựu (11 điểm; 1,99/10.000), Mỹ Thượng (3), Thuận An (3) và Hóa Châu (3). Trong vòng 1 km, Tâm A (An Cựu) ghi nhận 19 nhà hàng (44 POI 4 nhóm), thấp hơn nhiều so với Tâm B (Thuận Hóa) 159 nhà hàng (340 POI).",
+        "en": "Citywide medians are 1,183 people/km² and 2.12 restaurants/10,000; exactly 4 wards fall into High density · Fewer competitors: An Cựu (11; 1.99/10k), Mỹ Thượng (3), Thuận An (3), and Hóa Châu (3). Within 1 km, Centre A (An Cựu) records 19 restaurants (44 POIs) versus 159 (340 POIs) around Centre B (Thuận Hóa)."
+      },
+      "featuresCovered": [
+        "Bản đồ nhiệt",
+        "F06 Khoảng trống",
+        "Nhà hàng",
+        "Xe đạp"
+      ],
+      "state": {
+        "scope": {
+          "centers": [
+            {
+              "lon": 107.5955,
+              "lat": 16.4535
+            },
+            {
+              "lon": 107.5983449,
+              "lat": 16.4695754
+            }
+          ],
+          "industry": "restaurant",
+          "radiusKm": 1,
+          "wards": []
+        },
+        "mode": "heat",
+        "sources": {
+          "industry": true,
+          "lodging": false,
+          "education": true,
+          "heritage": false
+        },
+        "activeIndex": 0,
+        "isochroneEnabled": true,
+        "costing": "bicycle",
+        "gapGroupFilter": "high-demand-low-competition",
+        "showAllGapWards": false,
+        "scrollToSection": "hue-customers-market-gaps"
+      }
+    },
+    {
+      "id": "customers-hotel-dedup-catchment",
+      "page": "customers",
+      "title": {
+        "vi": "Khách sạn, chống đếm trùng lưu trú & vùng ô tô",
+        "en": "Hotels, lodging deduplication & car catchment"
+      },
+      "question": {
+        "vi": "Khi phân tích ngành Khách sạn giữa bờ Nam (Thuận Hóa) và bờ Bắc (Phú Xuân), hệ thống tách Khách sạn và Lưu trú khác ra sao để không đếm trùng, và vùng tiếp cận ô tô từ A phủ bao nhiêu POI?",
+        "en": "When analysing Hotels across the South (Thuận Hóa) and North (Phú Xuân) banks, how are Hotels and Other lodging kept disjoint, and how many POIs sit inside A's car catchment?"
+      },
+      "expectedTakeaway": {
+        "vi": "Tại 1 km không trùng lặp: Tâm A (Thuận Hóa) gồm 101 khách sạn + 46 lưu trú khác = 147 điểm (tổng 181 POI 4 nhóm); Tâm B (Phú Xuân) chỉ có 4 khách sạn + 3 lưu trú khác = 7 điểm (gần nhất Khách sạn Thành Nội 446 m, Soleil Boutique 576 m). Trên F06, Phú Xuân là phường duy nhất nhóm Mật độ cao · Ít đối thủ (0,31/10.000 dân). Vùng ô tô từ A phủ 1.019 / 1.658 / 1.832 POI.",
+        "en": "Disjoint counts at 1 km: Centre A (Thuận Hóa) has 101 hotels + 46 other lodging = 147 (181 tracked POIs); Centre B (Phú Xuân) has 4 hotels + 3 other lodging = 7 (nearest: Khách sạn Thành Nội 446 m, Soleil Boutique 576 m). On F06, Phú Xuân is the sole High density · Fewer competitors ward (0.31/10k). Car rings from A cover 1,019 / 1,658 / 1,832 POIs."
+      },
+      "featuresCovered": [
+        "Gom cụm",
+        "Khách sạn",
+        "Đổi tâm B",
+        "Vùng ô tô"
+      ],
+      "state": {
+        "scope": {
+          "centers": [
+            {
+              "lon": 107.5983449,
+              "lat": 16.4695754
+            },
+            {
+              "lon": 107.5784,
+              "lat": 16.4698
+            }
+          ],
+          "industry": "hotel",
+          "radiusKm": 1,
+          "wards": []
+        },
+        "mode": "clusters",
+        "sources": {
+          "industry": true,
+          "lodging": true,
+          "education": false,
+          "heritage": true
+        },
+        "activeIndex": 1,
+        "isochroneEnabled": true,
+        "costing": "auto",
+        "gapGroupFilter": "high-demand-low-competition",
+        "showAllGapWards": false,
+        "scrollToSection": "hue-customers-counts"
+      }
+    },
+    {
+      "id": "customers-thin-sample-audit",
+      "page": "customers",
+      "title": {
+        "vi": "Kiểm toán dữ liệu thưa & nhóm Cần xác minh",
+        "en": "Thin-sample audit & Needs verification wards"
+      },
+      "question": {
+        "vi": "Vì sao 28/40 phường/xã (kể cả phường đông dân như Hương An, Mỹ Thượng) bị xếp nhóm Cần xác minh thay vì cơ hội trống khi lọc quán cà phê, và vòng 2 km quanh Thuận An cần xác minh gì?",
+        "en": "Why are 28/40 units (including dense wards like Hương An and Mỹ Thượng) classified as Needs verification rather than open opportunities for cafés, and what must fieldwork verify around Thuận An (2 km)?"
+      },
+      "expectedTakeaway": {
+        "vi": "28/40 đơn vị có dưới 3 quán cà phê ghi nhận (như Hương An 0 điểm, mật độ 1.847 người/km²; Mỹ Thượng 2 điểm, 1.552 người/km²) nên bị khóa ở nhóm Cần xác minh — 0 điểm OSM không chứng minh thị trường trống. Quanh Tâm B (Thuận An, 2 km) chỉ có 3 quán cà phê (đều chưa có tên), 0 khách sạn ghi nhận và 11 POI 4 nhóm (dữ liệu thưa), đối lập Tâm A (20 cà phê, 46 POI).",
+        "en": "28/40 units record fewer than 3 cafés (e.g. Hương An 0 at 1,847 people/km²; Mỹ Thượng 2 at 1,552/km²) and stay locked in Needs verification — a zero in OSM never proves an empty market. Around Centre B (Thuận An, 2 km), only 3 unnamed cafés, 0 recorded hotels, and 11 tracked POIs appear (sparse), versus 20 cafés and 46 POIs around Centre A."
+      },
+      "featuresCovered": [
+        "Bán kính 2 km",
+        "Cần xác minh",
+        "Mở rộng bảng",
+        "Tắt vùng tiếp cận"
+      ],
+      "state": {
+        "scope": {
+          "centers": [
+            {
+              "lon": 107.5616013,
+              "lat": 16.4539007
+            },
+            {
+              "lon": 107.6378,
+              "lat": 16.5578
+            }
+          ],
+          "industry": "cafe",
+          "radiusKm": 2,
+          "wards": []
+        },
+        "mode": "points",
+        "sources": {
+          "industry": true,
+          "lodging": false,
+          "education": false,
+          "heritage": false
+        },
+        "activeIndex": 1,
+        "isochroneEnabled": false,
+        "costing": "pedestrian",
+        "gapGroupFilter": "needs-verification",
+        "showAllGapWards": true,
+        "scrollToSection": "hue-customers-market-gaps"
+      }
+    }
+  ]
+}

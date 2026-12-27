@@ -1,0 +1,142 @@
+{
+  "id": "fieldwork-pin-nudge-utm-routing",
+  "page": "fieldwork",
+  "title": {
+    "vi": "Tinh chỉnh ghim WGS84/UTM 48N & ranh giới định tuyến",
+    "en": "Pin nudging (WGS84/UTM 48N) & routing boundary"
+  },
+  "question": {
+    "vi": "Khi dịch ghim +10 m Bắc, +25 m Đông so với Lam Cafè, khoảng cách đường thẳng từ các mốc công khai Huế là bao nhiêu và điểm OSM ID khác ghim tùy chỉnh thế nào khi tính tuyến?",
+    "en": "When nudging a survey pin +10 m N, +25 m E from Lam Cafè, what are the straight-line distances from Huế's public presets, and how do OSM IDs differ from custom pins for routing?"
+  },
+  "expectedTakeaway": {
+    "vi": "Dịch ghim +10 m Bắc, +25 m Đông (lệch 27 m) giữ nguyên tọa độ gốc Lam Cafè để hoàn tác. Từ Cầu Trường Tiền tới Lam Cafè là 1,22 km (Highlands 38 Lê Lợi: 0,49 km; Mọt: 1,02 km). Điểm có mã OSM có thể gửi yêu cầu tính tuyến thực tế khi đồng ý; ghim tùy chỉnh chỉ đo đường thẳng trên thiết bị.",
+    "en": "Nudging +10 m N, +25 m E (27 m offset) preserves Lam Cafè's anchor for undo. From Trường Tiền Bridge, straight-line distance is 1.22 km to Lam Cafè (0.49 km to Highlands 38 Lê Lợi; 1.02 km to Mọt). Published OSM IDs can request routing with consent; custom pins stay strictly straight-line on device."
+  },
+  "featuresCovered": [
+    "WGS84/UTM 48N",
+    "Mốc công khai Huế",
+    "Đường thẳng vs Tuyến",
+    "Ghim tùy chỉnh"
+  ],
+  "state": {
+    "scope": {
+      "centers": [
+        {
+          "lon": 107.5983449,
+          "lat": 16.4695754
+        },
+        {
+          "lon": 107.5933372,
+          "lat": 16.4694958
+        },
+        {
+          "lon": 107.5909898,
+          "lat": 16.4581855
+        }
+      ],
+      "industry": "cafe",
+      "radiusKm": 0.5,
+      "wards": [
+        "19789"
+      ]
+    },
+    "bridgeName": null,
+    "showCatchment": true,
+    "loadRoads": true,
+    "activeAnchor": {
+      "kind": "stop",
+      "id": "node/6448927585",
+      "slot": "C",
+      "label": "Lam Cafè",
+      "coordinates": {
+        "lon": 107.5909898,
+        "lat": 16.4581855
+      }
+    },
+    "workingPoint": {
+      "lon": 107.5912239,
+      "lat": 16.4582759
+    },
+    "nudgeStep": 25,
+    "stops": [
+      {
+        "dataset": "pois",
+        "id": "node/6448927585",
+        "access": false,
+        "parking": false,
+        "delivery": "",
+        "rent": "",
+        "frontage": null,
+        "footfall": {
+          "morning": null,
+          "midday": null,
+          "evening": null
+        },
+        "notes": ""
+      },
+      {
+        "dataset": "pois",
+        "id": "node/7127627927",
+        "access": false,
+        "parking": false,
+        "delivery": "",
+        "rent": "",
+        "frontage": null,
+        "footfall": {
+          "morning": null,
+          "midday": null,
+          "evening": null
+        },
+        "notes": ""
+      },
+      {
+        "dataset": "pois",
+        "id": "node/9852477504",
+        "access": false,
+        "parking": false,
+        "delivery": "",
+        "rent": "",
+        "frontage": null,
+        "footfall": {
+          "morning": null,
+          "midday": null,
+          "evening": null
+        },
+        "notes": ""
+      },
+      {
+        "dataset": "custom",
+        "id": "custom:pin:16.458276,107.591224",
+        "access": false,
+        "parking": false,
+        "delivery": "",
+        "rent": "",
+        "frontage": null,
+        "footfall": {
+          "morning": null,
+          "midday": null,
+          "evening": null
+        },
+        "notes": "",
+        "mapAttributes": {
+          "source": "map",
+          "poiId": null,
+          "name": "Ghim khảo sát mặt tiền (+10m B, +25m Đ)",
+          "coordinates": {
+            "lon": 107.5912239,
+            "lat": 16.4582759
+          },
+          "ward": "19789",
+          "wardName": "Thuận Hóa",
+          "industry": "cafe",
+          "radiusKm": 0.5
+        }
+      }
+    ],
+    "originKey": "preset:truong-tien",
+    "targetStopId": "node/6448927585",
+    "triggerRoutePreview": true,
+    "scrollToSection": "hue-fieldwork-route"
+  }
+}

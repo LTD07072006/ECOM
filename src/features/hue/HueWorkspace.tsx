@@ -24,6 +24,15 @@ import {
 	datasetUrl,
 	subscribeDataset,
 } from "./dataset-loading";
+import { DemoCaseBar } from "./demo-cases/DemoCaseBar";
+import hueCasesBundle from "./demo-cases/hue-cases.json";
+import {
+	type HueDemoCase,
+	type HueMapDemoState,
+	parseDemoCaseJson,
+	validateHueMapDemoState,
+} from "./demo-cases/schema";
+import { useMasterDemoAutoApply } from "./demo-cases/storage";
 import { FieldPanel } from "./FieldPanel";
 import { HueAiDrawer } from "./HueAiDrawer";
 import { HueAnalyticsDeck, type HueSectionFilter } from "./HueAnalyticsDeck";
@@ -1491,6 +1500,287 @@ export function HueWorkspace({
 		openMode("sites");
 	};
 
+	const BUILT_IN_HUE_CASES = useMemo<
+		readonly HueDemoCase<HueMapDemoState>[]
+	>(() => {
+		const parsed = parseDemoCaseJson(
+			JSON.stringify(hueCasesBundle),
+			"hue",
+			validateHueMapDemoState,
+		);
+		return parsed.ok ? parsed.cases : [];
+	}, []);
+
+	const [pendingDemoSelection, setPendingDemoSelection] = useState<{
+		dataset: Layer;
+		id: string;
+	} | null>(null);
+
+	useEffect(() => {
+		if (!pendingDemoSelection) return;
+		const { dataset, id } = pendingDemoSelection;
+		if (dataset === "population") {
+			setPendingDemoSelection(null);
+			return;
+		}
+		const collection = collections[dataset];
+		if (!collection) return;
+		if (dataset === "wards") {
+			const found = wardSelection(collections, id);
+			if (found) selectFeature(found);
+			setPendingDemoSelection(null);
+			return;
+		}
+		const feature = collection.features.find(
+			(item) => String(item.properties?.id ?? "") === id,
+		);
+		if (feature) {
+			selectFeature({ dataset, feature });
+		}
+		setPendingDemoSelection(null);
+	}, [pendingDemoSelection, collections, selectFeature]);
+
+	const applyHueDemoCase = useCallback(
+		(demoCase: HueDemoCase<HueMapDemoState>) => {
+			cancelRestore();
+			const { state } = demoCase;
+			if (tourView) endTour();
+			const nextWorkMode = state.workMode ?? "map";
+			if (nextWorkMode !== "map" && directions.target) closeDirections();
+			work.changeMode(nextWorkMode);
+			setRailFolded(state.railFolded ?? nextWorkMode === "map");
+
+			handleMapModeChange(state.mapMode ?? "light");
+
+			const nextVisible: Record<Layer, boolean> = {
+				...initialHueVisible,
+				...state.visible,
+			};
+			setVisible(nextVisible);
+			if (displayPolicy.policyActive) {
+				const current = vietmapModeStateRef.current;
+				const updated: VietmapModeState = {
+					...current,
+					userLayerOverrides: { ...nextVisible },
+				};
+				setVietmapModeState(updated);
+				persistVietmapPrefs(activeBasemap, updated);
+			}
+
+			setNamedAlleyOnly(
+				nextVisible.roads ? Boolean(state.namedAlleyOnly) : false,
+			);
+			setPoiMode(state.poiMode ?? "points");
+			setIndustryKind(state.industryKind ?? "");
+
+			if (state.quickFilter !== undefined && state.quickFilter !== null) {
+				setDeckFilter({ group: null, kind: null });
+				chips.select(state.quickFilter);
+			} else {
+				chips.clear();
+				setDeckFilter({
+					group: state.deckFilter?.group ?? null,
+					kind: state.deckFilter?.kind ?? null,
+				});
+			}
+
+			handleWardFiltersChange({
+				...initialWards,
+				...state.ward,
+				codes: state.ward?.codes ? [...state.ward.codes] : [],
+				bins: [],
+				opacityManual: state.ward?.opacity !== undefined,
+			});
+
+			setCompare(state.compare ? [...state.compare] : []);
+			setRoadFilters({ ...initialRoads, ...state.roads });
+			setSectionFilter(state.sectionFilter ?? "all");
+
+			clearScan();
+			const centers = state.surveyCenters ? [...state.surveyCenters] : [];
+			const nextRadius =
+				state.radiusKm !== undefined
+					? state.radiusKm
+					: centers.length
+						? 1
+						: null;
+			setSurveyCenters(centers);
+			setRadiusKm(nextRadius);
+			setFitRequest(
+				centers.length ? { centers, radiusKm: nextRadius ?? 1 } : null,
+			);
+
+			if (state.sites) {
+				if (state.sites.sector) work.sites.onSector(state.sites.sector);
+				if (state.sites.radiusKm !== undefined) {
+					work.sites.onRadius(state.sites.radiusKm);
+				}
+				if (state.sites.gap !== undefined) work.sites.onGap(state.sites.gap);
+				if (state.sites.pins !== undefined) {
+					work.sites.onPins([...state.sites.pins]);
+				}
+			}
+
+			if (state.selection) {
+				const { dataset, id } = state.selection;
+				const collection = collections[dataset];
+				if (!collection) {
+					setPendingDemoSelection({ dataset, id });
+				} else if (dataset === "wards") {
+					const found = wardSelection(collections, id);
+					if (found) selectFeature(found);
+					setPendingDemoSelection(null);
+				} else {
+					const feature = collection.features.find(
+						(item) => String(item.properties?.id ?? "") === id,
+					);
+					if (feature) {
+						selectFeature({ dataset, feature });
+						setPendingDemoSelection(null);
+					} else {
+						setPendingDemoSelection({ dataset, id });
+					}
+				}
+			} else {
+				setPendingDemoSelection(null);
+				setSelection(null);
+			}
+
+			if (state.scrollTo && typeof document !== "undefined") {
+				const target = state.scrollTo;
+				requestAnimationFrame(() => {
+					if (target === "fieldwork") {
+						const panel = document.getElementById("hue-fieldwork");
+						panel?.scrollIntoView({ block: "start", behavior: "smooth" });
+					} else if (target === "analytics") {
+						document
+							.getElementById("hue-analytics")
+							?.scrollIntoView({ block: "start", behavior: "smooth" });
+					} else {
+						document
+							.querySelector(".hue-stage")
+							?.scrollIntoView({ block: "center", behavior: "smooth" });
+					}
+				});
+			}
+		},
+		[
+			activeBasemap,
+			cancelRestore,
+			chips,
+			clearScan,
+			closeDirections,
+			collections,
+			directions.target,
+			displayPolicy.policyActive,
+			endTour,
+			handleMapModeChange,
+			handleWardFiltersChange,
+			persistVietmapPrefs,
+			selectFeature,
+			setSelection,
+			tourView,
+			work,
+		],
+	);
+
+	const getCurrentHueState = useCallback((): HueMapDemoState => {
+		const activeSel = selection
+			? {
+					dataset: selection.dataset,
+					id: String(
+						selection.dataset === "wards"
+							? (selection.feature.properties?.code ??
+									selection.feature.properties?.id ??
+									"")
+							: (selection.feature.properties?.id ?? ""),
+					),
+				}
+			: null;
+		return {
+			workMode: work.mode,
+			mapMode,
+			visible: { ...visible },
+			namedAlleyOnly,
+			poiMode,
+			industryKind: industryKind as HueMapDemoState["industryKind"],
+			quickFilter: chips.filter,
+			ward: {
+				codes: [...wardFilters.codes],
+				metric: wardFilters.metric as NonNullable<
+					HueMapDemoState["ward"]
+				>["metric"],
+				binCount: wardFilters.binCount,
+				binMode: wardFilters.binMode,
+				admin: wardFilters.admin,
+				isolate: wardFilters.isolate,
+				opacity: wardFilters.opacity,
+			},
+			compare: [...compare],
+			roads: { ...roadFilters },
+			deckFilter: { ...deckFilter },
+			selection: activeSel && activeSel.id ? activeSel : null,
+			surveyCenters: surveyCenters.map((c) => ({ ...c })),
+			radiusKm,
+			sectionFilter,
+			railFolded,
+			sites: {
+				pins: work.sites.pins.map((p) => ({ ...p })),
+				sector: work.sites.sector,
+				radiusKm: work.sites.radiusKm,
+				gap: work.sites.gap,
+			},
+		};
+	}, [
+		chips.filter,
+		compare,
+		deckFilter,
+		industryKind,
+		mapMode,
+		namedAlleyOnly,
+		poiMode,
+		radiusKm,
+		railFolded,
+		roadFilters,
+		sectionFilter,
+		selection,
+		surveyCenters,
+		visible,
+		wardFilters,
+		work.mode,
+		work.sites.gap,
+		work.sites.pins,
+		work.sites.radiusKm,
+		work.sites.sector,
+	]);
+
+	const handleResetDemoCase = () => {
+		if (tourView) endTour();
+		setPendingDemoSelection(null);
+		resetScope();
+		setVisible(initialHueVisible);
+		if (displayPolicy.policyActive) {
+			const current = vietmapModeStateRef.current;
+			const updated: VietmapModeState = {
+				...current,
+				userLayerOverrides: {},
+			};
+			setVietmapModeState(updated);
+			persistVietmapPrefs(activeBasemap, updated);
+		}
+		setPoiMode("points");
+		handleMapModeChange("light");
+		setSectionFilter("all");
+		setRailFolded(true);
+		work.changeMode("map");
+		work.sites.onPins([]);
+		work.sites.onGap(false);
+		work.sites.onSector("food");
+		work.sites.onRadius(1);
+	};
+
+	useMasterDemoAutoApply("hue", applyHueDemoCase);
+
 	const showAllSections = sectionFilter === "all";
 	const showOverviewStats = showAllSections || sectionFilter === "overview";
 	const showDeckSection =
@@ -1545,6 +1835,16 @@ export function HueWorkspace({
 						</button>
 					))}
 				</div>
+				<DemoCaseBar<HueMapDemoState>
+					locale={locale}
+					page="hue"
+					align="end"
+					cases={BUILT_IN_HUE_CASES}
+					validateState={validateHueMapDemoState}
+					onApplyCase={applyHueDemoCase}
+					getCurrentState={getCurrentHueState}
+					onReset={handleResetDemoCase}
+				/>
 				{/* A native anchor: it works before hydration, keeps the URL hash and
 				    lands on the chart deck the other section builds at #hue-analytics. */}
 				{!field && (

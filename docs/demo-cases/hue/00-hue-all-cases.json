@@ -1,0 +1,222 @@
+{
+  "schemaVersion": 1,
+  "page": "hue",
+  "cases": [
+    {
+      "id": "hue-6-layers-urban-core",
+      "page": "hue",
+      "title": {
+        "vi": "Toàn cảnh 6 lớp & mật độ lõi đô thị",
+        "en": "6-layer overview & urban core density"
+      },
+      "question": {
+        "vi": "Bật đủ 6 lớp dữ liệu ở chế độ 3D, 4 phường lõi (Thuận Hóa, Phú Xuân, An Cựu, Vỹ Dạ) phân bổ dân số, POI và cơ sở kinh doanh ra sao?",
+        "en": "With all 6 layers on in 3D, how do population, POIs, and business sites distribute across the 4 core wards?"
+      },
+      "expectedTakeaway": {
+        "vi": "Toàn TP gồm 40 phường/xã, 30.444 đoạn đường, 2.935 POI (1.754 có tên) và 772 cơ sở mẫu. Thuận Hóa dẫn đầu mật độ (13.068 người/km², 977 POI, 189 cơ sở); Phú Xuân dẫn đầu tổng dân số (130.247 người, 488 POI).",
+        "en": "Citywide: 40 units, 30,444 road segments, 2,935 POIs (1,754 named), and 772 sample businesses. Thuận Hóa leads density (13,068/km², 977 POIs, 189 businesses); Phú Xuân leads total population (130,247, 488 POIs)."
+      },
+      "featuresCovered": [
+        "6 lớp dữ liệu",
+        "3D",
+        "Gom cụm POI",
+        "So sánh 4 phường"
+      ],
+      "state": {
+        "workMode": "map",
+        "mapMode": "3d",
+        "visible": {
+          "city": true,
+          "wards": true,
+          "roads": true,
+          "pois": true,
+          "population": true,
+          "companies": true
+        },
+        "namedAlleyOnly": false,
+        "poiMode": "clusters",
+        "industryKind": "",
+        "ward": {
+          "metric": "density",
+          "codes": [
+            "19789",
+            "19753",
+            "19815",
+            "19777"
+          ],
+          "isolate": false,
+          "opacity": 0.72
+        },
+        "compare": [
+          "19789",
+          "19753",
+          "19815",
+          "19777"
+        ],
+        "selection": {
+          "dataset": "wards",
+          "id": "19789"
+        },
+        "sectionFilter": "overview"
+      }
+    },
+    {
+      "id": "hue-cafe-heatmap-ab-radius",
+      "page": "hue",
+      "title": {
+        "vi": "Bản đồ nhiệt cà phê & quét bán kính A/B",
+        "en": "Café heatmap & A/B 1 km radius scan"
+      },
+      "question": {
+        "vi": "Nếu mở quán cà phê, mật độ đối thủ và POI trong bán kính 1 km quanh lõi Thuận Hóa (Mọt) khác vùng An Cựu (Highlands Coffee) thế nào?",
+        "en": "For opening a café, how do competitor density and POIs within 1 km differ between Thuận Hóa core (Mọt) and An Cựu (Highlands Coffee)?"
+      },
+      "expectedTakeaway": {
+        "vi": "Toàn TP có 318 quán cà phê (235 có tên). Trong bán kính 1 km, quanh Mọt có 81 quán cà phê, 661 POI và 111 cơ sở mẫu (cạnh tranh dày); quanh Highlands Coffee có 27 quán cà phê (thấp hơn 3 lần), 166 POI nhưng tới 119 cơ sở mẫu.",
+        "en": "Citywide has 318 cafés (235 named). Within 1 km, Mọt faces 81 cafés, 661 POIs, and 111 sample businesses; Highlands Coffee faces 27 cafés (3× fewer), 166 POIs, and 119 sample businesses."
+      },
+      "featuresCovered": [
+        "Chế độ tối",
+        "Bản đồ nhiệt",
+        "Ngành cà phê",
+        "Quét bán kính A/B"
+      ],
+      "state": {
+        "workMode": "map",
+        "mapMode": "dark",
+        "visible": {
+          "city": true,
+          "wards": true,
+          "roads": true,
+          "pois": true,
+          "population": false,
+          "companies": true
+        },
+        "namedAlleyOnly": false,
+        "poiMode": "heat",
+        "industryKind": "cafe",
+        "surveyCenters": [
+          {
+            "lon": 107.5983449,
+            "lat": 16.4695754
+          },
+          {
+            "lon": 107.6041147,
+            "lat": 16.4607933
+          }
+        ],
+        "radiusKm": 1,
+        "selection": {
+          "dataset": "pois",
+          "id": "node/9852477504"
+        },
+        "sectionFilter": "market-survey"
+      }
+    },
+    {
+      "id": "hue-two-banks-named-alleys",
+      "page": "hue",
+      "title": {
+        "vi": "Hai bờ sông Hương & kiệt, ngõ có tên",
+        "en": "Two river banks & named alleys"
+      },
+      "question": {
+        "vi": "Cấu trúc kiệt/ngõ có tên và phân bổ dịch vụ quanh Cầu Trường Tiền giữa bờ Bắc (Phú Xuân, Kim Long) và bờ Nam (Thuận Hóa, Vỹ Dạ) khác nhau ra sao?",
+        "en": "How do named alleys and service concentration around Trường Tiền Bridge differ between North bank (Phú Xuân, Kim Long) and South bank (Thuận Hóa, Vỹ Dạ)?"
+      },
+      "expectedTakeaway": {
+        "vi": "Toàn TP có 259 đoạn kiệt/ngõ có tên (Thuận Hóa 94, Phú Xuân 41). Bờ Nam tập trung 1.158 POI và 353 cơ sở mẫu (mật độ 9.006 người/km²), gấp gần 1,8 lần bờ Bắc (650 POI, 159 cơ sở); riêng vòng 1 km quanh Cầu Trường Tiền có 783 POI và 103 quán cà phê.",
+        "en": "Huế has 259 named alley segments (Thuận Hóa 94, Phú Xuân 41). South bank concentrates 1,158 POIs and 353 sample businesses (9,006/km²), nearly 1.8× North bank (650 POIs, 159 businesses); 1 km around Trường Tiền Bridge holds 783 POIs and 103 cafés."
+      },
+      "featuresCovered": [
+        "Kiệt/ngõ có tên",
+        "Hai bờ sông",
+        "Quét quanh di tích",
+        "Biểu đồ bán kính"
+      ],
+      "state": {
+        "workMode": "map",
+        "mapMode": "light",
+        "visible": {
+          "city": true,
+          "wards": true,
+          "roads": true,
+          "pois": true,
+          "population": false,
+          "companies": true
+        },
+        "namedAlleyOnly": true,
+        "poiMode": "points",
+        "industryKind": "",
+        "compare": [
+          "19753",
+          "19774",
+          "19789",
+          "19777"
+        ],
+        "surveyCenters": [
+          {
+            "lon": 107.5887855,
+            "lat": 16.4689507
+          }
+        ],
+        "radiusKm": 1,
+        "selection": {
+          "dataset": "pois",
+          "id": "way/1431129413"
+        },
+        "sectionFilter": "river-radius"
+      }
+    },
+    {
+      "id": "hue-site-screening-3-pins-gaps",
+      "page": "hue",
+      "title": {
+        "vi": "Chấm vị trí 3 mặt bằng & khoảng trống F&B",
+        "en": "3-site screening & F&B market gaps"
+      },
+      "question": {
+        "vi": "Trong chế độ Chấm vị trí (ngành Ăn uống, bán kính 1 km), mặt bằng nào dẫn đầu khi chấm 3 điểm Mọt – Highlands Coffee – Mr. Rado kèm bản đồ khoảng trống thị trường?",
+        "en": "In Site Screening mode (Food sector, 1 km radius), which of Mọt, Highlands Coffee, and Mr. Rado leads alongside the market-gap overlay?"
+      },
+      "expectedTakeaway": {
+        "vi": "Highlands Coffee (An Cựu) dẫn đầu với 64,61 điểm (71 đối thủ ăn uống/1 km), nhỉnh hơn Mọt (Thuận Hóa: 64,21 điểm; 301 đối thủ dày đặc) và Mr. Rado (Vỹ Dạ: 63,95 điểm; 26 đối thủ). Lớp khoảng trống ghi nhận 9 phường/xã chưa có điểm ăn uống (cần phân biệt thiếu dữ liệu khỏi vắng cầu).",
+        "en": "Highlands Coffee (An Cựu) leads at 64.61 (71 food competitors/1 km), ahead of Mọt (Thuận Hóa: 64.21; 301 dense competitors) and Mr. Rado (Vỹ Dạ: 63.95; 26 competitors). Market-gap overlay flags 9 units with zero recorded food POIs (distinguish data gaps from zero demand)."
+      },
+      "featuresCovered": [
+        "Chế độ Chấm vị trí",
+        "So sánh 3 ghim A/B/C",
+        "Khoảng trống thị trường",
+        "Bán kính 1 km"
+      ],
+      "state": {
+        "workMode": "sites",
+        "mapMode": "light",
+        "sites": {
+          "pins": [
+            {
+              "name": "Mọt",
+              "lon": 107.5983449,
+              "lat": 16.4695754
+            },
+            {
+              "name": "Highlands Coffee",
+              "lon": 107.6041147,
+              "lat": 16.4607933
+            },
+            {
+              "name": "Mr. Rado",
+              "lon": 107.6100545,
+              "lat": 16.4682071
+            }
+          ],
+          "sector": "food",
+          "radiusKm": 1,
+          "gap": true
+        },
+        "scrollTo": "fieldwork"
+      }
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "id": "hue-cafe-heatmap-ab-radius",
+  "page": "hue",
+  "title": {
+    "vi": "Bản đồ nhiệt cà phê & quét bán kính A/B",
+    "en": "Café heatmap & A/B 1 km radius scan"
+  },
+  "question": {
+    "vi": "Nếu mở quán cà phê, mật độ đối thủ và POI trong bán kính 1 km quanh lõi Thuận Hóa (Mọt) khác vùng An Cựu (Highlands Coffee) thế nào?",
+    "en": "For opening a café, how do competitor density and POIs within 1 km differ between Thuận Hóa core (Mọt) and An Cựu (Highlands Coffee)?"
+  },
+  "expectedTakeaway": {
+    "vi": "Toàn TP có 318 quán cà phê (235 có tên). Trong bán kính 1 km, quanh Mọt có 81 quán cà phê, 661 POI và 111 cơ sở mẫu (cạnh tranh dày); quanh Highlands Coffee có 27 quán cà phê (thấp hơn 3 lần), 166 POI nhưng tới 119 cơ sở mẫu.",
+    "en": "Citywide has 318 cafés (235 named). Within 1 km, Mọt faces 81 cafés, 661 POIs, and 111 sample businesses; Highlands Coffee faces 27 cafés (3× fewer), 166 POIs, and 119 sample businesses."
+  },
+  "featuresCovered": [
+    "Chế độ tối",
+    "Bản đồ nhiệt",
+    "Ngành cà phê",
+    "Quét bán kính A/B"
+  ],
+  "state": {
+    "workMode": "map",
+    "mapMode": "dark",
+    "visible": {
+      "city": true,
+      "wards": true,
+      "roads": true,
+      "pois": true,
+      "population": false,
+      "companies": true
+    },
+    "namedAlleyOnly": false,
+    "poiMode": "heat",
+    "industryKind": "cafe",
+    "surveyCenters": [
+      {
+        "lon": 107.5983449,
+        "lat": 16.4695754
+      },
+      {
+        "lon": 107.6041147,
+        "lat": 16.4607933
+      }
+    ],
+    "radiusKm": 1,
+    "selection": {
+      "dataset": "pois",
+      "id": "node/9852477504"
+    },
+    "sectionFilter": "market-survey"
+  }
+}

@@ -1,0 +1,376 @@
+{
+	"schemaVersion": 1,
+	"page": "fieldwork",
+	"cases": [
+		{
+			"id": "fieldwork-f05-south-vs-north-catchment",
+			"page": "fieldwork",
+			"title": {
+				"vi": "Vùng đi bộ F05 (5/10/15 phút) Bờ Nam vs Bờ Bắc",
+				"en": "F05 non-overlapping 5/10/15 min walking rings: South vs North bank"
+			},
+			"question": {
+				"vi": "Tại Lam Cafè (Bờ Nam), vùng đi bộ 5/10/15 phút theo mạng đường (4,5 km/h) có bao nhiêu đối thủ, trường học và cơ sở kinh doanh so với ước lượng đường tròn và đầu bắc Cầu Trường Tiền (Bờ Bắc)?",
+				"en": "At Lam Cafè (South bank), how many competitors, schools, and businesses sit inside the 5/10/15 min street-network walking rings (4.5 km/h) versus radius fallback and the North bank of Trường Tiền Bridge?"
+			},
+			"expectedTakeaway": {
+				"vi": "Bờ Nam (Lam Cafè): 0–5 phút có 5 quán · 0 trường · 13 CSKD; 5–10 phút thêm 12 quán · 2 trường · 36 CSKD; 10–15 phút thêm 50 quán · 2 trường · 66 CSKD → tổng ≤15 phút là 67 quán · 4 trường · 115 CSKD (fallback thiếu đường: 92 quán). Bờ Bắc (Highlands đầu bắc Cầu Trường Tiền) chỉ đạt 64 quán (2+11+51) · 2 trường · 57 CSKD so với 107 quán fallback do sông Hương và thành nội cắt dòng đi bộ.",
+				"en": "South bank (Lam Cafè): 0–5 min = 5 cafés · 0 schools · 13 businesses; 5–10 min = +12 · 2 · 36; 10–15 min = +50 · 2 · 66 → ≤15 min total of 67 cafés · 4 schools · 115 businesses (fallback: 92 cafés). North bank (Highlands north of Trường Tiền Bridge) yields 64 cafés (2+11+51) · 2 schools · 57 businesses vs 107 fallback because the river and Citadel walls constrain walking."
+			},
+			"featuresCovered": [
+				"F05 Vùng đi bộ",
+				"Bờ Nam vs Bờ Bắc",
+				"Fallback thiếu đường",
+				"Đếm không trùng"
+			],
+			"state": {
+				"scope": {
+					"centers": [
+						{ "lon": 107.5983449, "lat": 16.4695754 },
+						{ "lon": 107.5933372, "lat": 16.4694958 },
+						{ "lon": 107.5909898, "lat": 16.4581855 }
+					],
+					"industry": "cafe",
+					"radiusKm": 0.5,
+					"wards": ["19789", "19753"]
+				},
+				"bridgeName": null,
+				"showCatchment": true,
+				"loadRoads": true,
+				"activeAnchor": {
+					"kind": "stop",
+					"id": "node/6448927585",
+					"slot": "C",
+					"label": "Lam Cafè",
+					"coordinates": { "lon": 107.5909898, "lat": 16.4581855 }
+				},
+				"workingPoint": { "lon": 107.5909898, "lat": 16.4581855 },
+				"stops": [
+					{
+						"dataset": "pois",
+						"id": "node/6448927585",
+						"access": false,
+						"parking": false,
+						"delivery": "",
+						"rent": "",
+						"frontage": null,
+						"footfall": { "morning": null, "midday": null, "evening": null },
+						"notes": "",
+						"mapAttributes": {
+							"source": "map",
+							"slot": "C",
+							"poiId": "node/6448927585",
+							"name": "Lam Cafè",
+							"coordinates": { "lon": 107.5909898, "lat": 16.4581855 },
+							"ward": "19789",
+							"wardName": "Thuận Hóa",
+							"industry": "cafe",
+							"radiusKm": 0.5
+						}
+					},
+					{
+						"dataset": "pois",
+						"id": "node/13410370101",
+						"access": false,
+						"parking": false,
+						"delivery": "",
+						"rent": "",
+						"frontage": null,
+						"footfall": { "morning": null, "midday": null, "evening": null },
+						"notes": "",
+						"mapAttributes": {
+							"source": "map",
+							"poiId": "node/13410370101",
+							"name": "Highlands Coffee (Đầu bắc Cầu Trường Tiền)",
+							"coordinates": { "lon": 107.5871, "lat": 16.4712 },
+							"ward": "19753",
+							"wardName": "Phú Xuân",
+							"industry": "cafe",
+							"radiusKm": 0.5
+						}
+					}
+				],
+				"originKey": "preset:truong-tien",
+				"scrollToSection": "hue-fieldwork-catchment"
+			}
+		},
+		{
+			"id": "fieldwork-corridor-truong-tien-250m",
+			"page": "fieldwork",
+			"title": {
+				"vi": "Hành lang Cầu Trường Tiền: quét 250 m hai đầu cầu",
+				"en": "Trường Tiền Bridge corridor: 250 m bridgehead scan"
+			},
+			"question": {
+				"vi": "Quanh hai đầu Cầu Trường Tiền trong bán kính 250 m, mật độ POI có tên và đường kết nối giữa đầu bắc (Phú Xuân) và đầu nam (Thuận Hóa) chênh lệch ra sao, và vì sao Cầu Bạch Hổ không được đo?",
+				"en": "Within 250 m of both ends of Trường Tiền Bridge, how do named POI counts and connecting streets differ between the North end (Phú Xuân) and South end (Thuận Hóa), and why is Bạch Hổ Bridge omitted?"
+			},
+			"expectedTakeaway": {
+				"vi": "Cầu Trường Tiền có khoảng cách thẳng 0,52 km (3 đoạn · 10 đỉnh). Trong bán kính 250 m, Đầu nam (Thuận Hóa) tập trung 48 POI (27 có tên) — gấp đôi Đầu bắc (Phú Xuân) với 24 POI (17 có tên). Hai điểm gợi ý sát cầu là Phê-La (51 m đầu nam) và Highlands Coffee (68 m đầu bắc). Cầu Bạch Hổ được báo rõ thiếu hình học trong lớp đường OSM.",
+				"en": "Trường Tiền Bridge has a 0.52 km straight span (3 segments · 10 vertices). Within 250 m, the South end (Thuận Hóa) holds 48 POIs (27 named) — double the North end (Phú Xuân) at 24 POIs (17 named). Suggested stops are Phê-La (51 m south) and Highlands Coffee (68 m north). Bạch Hổ Bridge is transparently flagged as missing OSM geometry."
+			},
+			"featuresCovered": [
+				"Hành lang cầu",
+				"Quét 250 m",
+				"Gợi ý điểm dừng",
+				"Minh bạch cầu thiếu"
+			],
+			"state": {
+				"scope": {
+					"centers": [
+						{ "lon": 107.586801, "lat": 16.470671 },
+						{ "lon": 107.590401, "lat": 16.467498 }
+					],
+					"industry": "cafe",
+					"radiusKm": 0.5,
+					"wards": ["19753", "19789"]
+				},
+				"bridgeName": "Cầu Trường Tiền",
+				"showCatchment": true,
+				"loadRoads": true,
+				"activeAnchor": {
+					"kind": "corridor",
+					"id": "corridor:Cầu Trường Tiền",
+					"label": "Cầu Trường Tiền",
+					"coordinates": { "lon": 107.588601, "lat": 16.469085 }
+				},
+				"workingPoint": { "lon": 107.588601, "lat": 16.469085 },
+				"stops": [
+					{
+						"dataset": "pois",
+						"id": "node/13427921565",
+						"access": false,
+						"parking": false,
+						"delivery": "",
+						"rent": "",
+						"frontage": null,
+						"footfall": { "morning": null, "midday": null, "evening": null },
+						"notes": ""
+					},
+					{
+						"dataset": "pois",
+						"id": "node/13410370101",
+						"access": false,
+						"parking": false,
+						"delivery": "",
+						"rent": "",
+						"frontage": null,
+						"footfall": { "morning": null, "midday": null, "evening": null },
+						"notes": ""
+					}
+				],
+				"originKey": "preset:cho-dong-ba",
+				"scrollToSection": "hue-fieldwork-corridor"
+			}
+		},
+		{
+			"id": "fieldwork-nguyen-hoang-alleys-checklist",
+			"page": "fieldwork",
+			"title": {
+				"vi": "Kiệt Cầu Nguyễn Hoàng, phiếu khảo sát & CSV/GeoJSON",
+				"en": "Nguyễn Hoàng Bridge alleys, checklist & CSV/GeoJSON"
+			},
+			"question": {
+				"vi": "Tại hành lang Cầu Nguyễn Hoàng (điểm mẫu mỏng Cà phê Chân Cầu), vì sao có kiệt tên đường trên OSM vẫn phải kiểm tra thực địa mặt tiền, đỗ xe, lưu lượng và ngập lụt trước khi xuất phiếu?",
+				"en": "Along the Nguyễn Hoàng Bridge corridor (thin-sample site Cà phê Chân Cầu), why do named OSM alleys still require on-site frontage, parking, footfall, and flood checks before exporting?"
+			},
+			"expectedTakeaway": {
+				"vi": "Cầu Nguyễn Hoàng dài 0,55 km, đầu nam có 2 kiệt có tên trong 250 m là Kiệt 254 và Kiệt 257 Bùi Thị Xuân, nhưng OSM không cho biết tải trọng hay chỗ quay đầu xe. Phiếu thực địa đã lập 3 điểm theo thứ tự khảo sát: Cà phê Chân Cầu đủ 6/6 mục; Amber Homestay Huế và Huyền An còn mục mở để điền tiếp tại chỗ và xuất CSV/GeoJSON.",
+				"en": "Nguyễn Hoàng Bridge spans 0.55 km with two named alleys within 250 m south (Kiệt 254 & Kiệt 257 Bùi Thị Xuân), yet OSM never states truck capacity or turning space. The ordered 3-stop sheet marks Cà phê Chân Cầu 6/6 complete while Amber Homestay Huế and Huyền An keep open checks ready for CSV/GeoJSON export."
+			},
+			"featuresCovered": [
+				"Kiệt có tên 250 m",
+				"Phiếu kiểm tra",
+				"Mặt tiền/Ngập",
+				"Xuất CSV/GeoJSON"
+			],
+			"state": {
+				"scope": {
+					"centers": [
+						{ "lon": 107.559076, "lat": 16.457193 },
+						{ "lon": 107.560993, "lat": 16.452614 }
+					],
+					"industry": "cafe",
+					"radiusKm": 0.5,
+					"wards": ["19789", "19774"]
+				},
+				"bridgeName": "Cầu Nguyễn Hoàng",
+				"showCatchment": true,
+				"loadRoads": true,
+				"activeAnchor": {
+					"kind": "stop",
+					"id": "node/13764151602",
+					"slot": "A",
+					"label": "Cà phê Chân Cầu",
+					"coordinates": { "lon": 107.5616013, "lat": 16.4539007 }
+				},
+				"workingPoint": { "lon": 107.5616013, "lat": 16.4539007 },
+				"stops": [
+					{
+						"dataset": "pois",
+						"id": "node/13764151602",
+						"access": true,
+						"parking": true,
+						"delivery": "6h30–8h30 hàng ngày",
+						"rent": "9 triệu/tháng",
+						"frontage": 5.5,
+						"footfall": { "morning": 42, "midday": 18, "evening": 55 },
+						"approachDirection": "2 chiều đường Bùi Thị Xuân, cách Kiệt 254 khoảng 80 m",
+						"surveyedAt": "2026-12-20 08:30",
+						"floodStatus": "localized",
+						"notes": "Mặt tiền thoáng gần đầu nam Cầu Nguyễn Hoàng; vỉa hè đỗ được 8 xe máy, mưa lớn ngập nhẹ mép đường.",
+						"mapAttributes": {
+							"source": "map",
+							"slot": "A",
+							"poiId": "node/13764151602",
+							"name": "Cà phê Chân Cầu",
+							"coordinates": { "lon": 107.5616013, "lat": 16.4539007 },
+							"ward": "19789",
+							"wardName": "Thuận Hóa",
+							"industry": "cafe",
+							"radiusKm": 0.5,
+							"checklist": [
+								"Đo mặt tiền thực tế (m)",
+								"Kiểm tra chỗ dừng / đỗ xe",
+								"Hỏi tình trạng ngập mưa lớn / lũ quanh khu vực"
+							]
+						}
+					},
+					{
+						"dataset": "pois",
+						"id": "node/13706048892",
+						"access": true,
+						"parking": false,
+						"delivery": "",
+						"rent": "",
+						"frontage": 4.2,
+						"footfall": { "morning": 25, "midday": null, "evening": null },
+						"approachDirection": "Rẽ từ Bùi Thị Xuân vào gần Kiệt 257",
+						"surveyedAt": "2026-12-20 09:05",
+						"floodStatus": "unknown",
+						"notes": "Cần hỏi thêm chủ nhà về khung giờ xe giao hàng và mực nước mùa lũ."
+					},
+					{
+						"dataset": "pois",
+						"id": "node/4933612221",
+						"access": false,
+						"parking": false,
+						"delivery": "",
+						"rent": "",
+						"frontage": null,
+						"footfall": { "morning": null, "midday": null, "evening": null },
+						"notes": ""
+					}
+				],
+				"originKey": "preset:dien-thai-hoa",
+				"scrollToSection": "hue-fieldwork-checklist"
+			}
+		},
+		{
+			"id": "fieldwork-pin-nudge-utm-routing",
+			"page": "fieldwork",
+			"title": {
+				"vi": "Tinh chỉnh ghim WGS84/UTM 48N & ranh giới định tuyến",
+				"en": "Pin nudging (WGS84/UTM 48N) & routing boundary"
+			},
+			"question": {
+				"vi": "Khi dịch ghim +10 m Bắc, +25 m Đông so với Lam Cafè, khoảng cách đường thẳng từ các mốc công khai Huế là bao nhiêu và điểm OSM ID khác ghim tùy chỉnh thế nào khi tính tuyến?",
+				"en": "When nudging a survey pin +10 m N, +25 m E from Lam Cafè, what are the straight-line distances from Huế's public presets, and how do OSM IDs differ from custom pins for routing?"
+			},
+			"expectedTakeaway": {
+				"vi": "Dịch ghim +10 m Bắc, +25 m Đông (lệch 27 m) giữ nguyên tọa độ gốc Lam Cafè để hoàn tác. Từ Cầu Trường Tiền tới Lam Cafè là 1,22 km (Highlands 38 Lê Lợi: 0,49 km; Mọt: 1,02 km). Điểm có mã OSM có thể gửi yêu cầu tính tuyến thực tế khi đồng ý; ghim tùy chỉnh chỉ đo đường thẳng trên thiết bị.",
+				"en": "Nudging +10 m N, +25 m E (27 m offset) preserves Lam Cafè's anchor for undo. From Trường Tiền Bridge, straight-line distance is 1.22 km to Lam Cafè (0.49 km to Highlands 38 Lê Lợi; 1.02 km to Mọt). Published OSM IDs can request routing with consent; custom pins stay strictly straight-line on device."
+			},
+			"featuresCovered": [
+				"WGS84/UTM 48N",
+				"Mốc công khai Huế",
+				"Đường thẳng vs Tuyến",
+				"Ghim tùy chỉnh"
+			],
+			"state": {
+				"scope": {
+					"centers": [
+						{ "lon": 107.5983449, "lat": 16.4695754 },
+						{ "lon": 107.5933372, "lat": 16.4694958 },
+						{ "lon": 107.5909898, "lat": 16.4581855 }
+					],
+					"industry": "cafe",
+					"radiusKm": 0.5,
+					"wards": ["19789"]
+				},
+				"bridgeName": null,
+				"showCatchment": true,
+				"loadRoads": true,
+				"activeAnchor": {
+					"kind": "stop",
+					"id": "node/6448927585",
+					"slot": "C",
+					"label": "Lam Cafè",
+					"coordinates": { "lon": 107.5909898, "lat": 16.4581855 }
+				},
+				"workingPoint": { "lon": 107.5912239, "lat": 16.4582759 },
+				"nudgeStep": 25,
+				"stops": [
+					{
+						"dataset": "pois",
+						"id": "node/6448927585",
+						"access": false,
+						"parking": false,
+						"delivery": "",
+						"rent": "",
+						"frontage": null,
+						"footfall": { "morning": null, "midday": null, "evening": null },
+						"notes": ""
+					},
+					{
+						"dataset": "pois",
+						"id": "node/7127627927",
+						"access": false,
+						"parking": false,
+						"delivery": "",
+						"rent": "",
+						"frontage": null,
+						"footfall": { "morning": null, "midday": null, "evening": null },
+						"notes": ""
+					},
+					{
+						"dataset": "pois",
+						"id": "node/9852477504",
+						"access": false,
+						"parking": false,
+						"delivery": "",
+						"rent": "",
+						"frontage": null,
+						"footfall": { "morning": null, "midday": null, "evening": null },
+						"notes": ""
+					},
+					{
+						"dataset": "custom",
+						"id": "custom:pin:16.458276,107.591224",
+						"access": false,
+						"parking": false,
+						"delivery": "",
+						"rent": "",
+						"frontage": null,
+						"footfall": { "morning": null, "midday": null, "evening": null },
+						"notes": "",
+						"mapAttributes": {
+							"source": "map",
+							"poiId": null,
+							"name": "Ghim khảo sát mặt tiền (+10m B, +25m Đ)",
+							"coordinates": { "lon": 107.5912239, "lat": 16.4582759 },
+							"ward": "19789",
+							"wardName": "Thuận Hóa",
+							"industry": "cafe",
+							"radiusKm": 0.5
+						}
+					}
+				],
+				"originKey": "preset:truong-tien",
+				"targetStopId": "node/6448927585",
+				"triggerRoutePreview": true,
+				"scrollToSection": "hue-fieldwork-route"
+			}
+		}
+	]
+}

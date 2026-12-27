@@ -1,0 +1,49 @@
+{
+  "id": "hue-site-screening-3-pins-gaps",
+  "page": "hue",
+  "title": {
+    "vi": "Chấm vị trí 3 mặt bằng & khoảng trống F&B",
+    "en": "3-site screening & F&B market gaps"
+  },
+  "question": {
+    "vi": "Trong chế độ Chấm vị trí (ngành Ăn uống, bán kính 1 km), mặt bằng nào dẫn đầu khi chấm 3 điểm Mọt – Highlands Coffee – Mr. Rado kèm bản đồ khoảng trống thị trường?",
+    "en": "In Site Screening mode (Food sector, 1 km radius), which of Mọt, Highlands Coffee, and Mr. Rado leads alongside the market-gap overlay?"
+  },
+  "expectedTakeaway": {
+    "vi": "Highlands Coffee (An Cựu) dẫn đầu với 64,61 điểm (71 đối thủ ăn uống/1 km), nhỉnh hơn Mọt (Thuận Hóa: 64,21 điểm; 301 đối thủ dày đặc) và Mr. Rado (Vỹ Dạ: 63,95 điểm; 26 đối thủ). Lớp khoảng trống ghi nhận 9 phường/xã chưa có điểm ăn uống (cần phân biệt thiếu dữ liệu khỏi vắng cầu).",
+    "en": "Highlands Coffee (An Cựu) leads at 64.61 (71 food competitors/1 km), ahead of Mọt (Thuận Hóa: 64.21; 301 dense competitors) and Mr. Rado (Vỹ Dạ: 63.95; 26 competitors). Market-gap overlay flags 9 units with zero recorded food POIs (distinguish data gaps from zero demand)."
+  },
+  "featuresCovered": [
+    "Chế độ Chấm vị trí",
+    "So sánh 3 ghim A/B/C",
+    "Khoảng trống thị trường",
+    "Bán kính 1 km"
+  ],
+  "state": {
+    "workMode": "sites",
+    "mapMode": "light",
+    "sites": {
+      "pins": [
+        {
+          "name": "Mọt",
+          "lon": 107.5983449,
+          "lat": 16.4695754
+        },
+        {
+          "name": "Highlands Coffee",
+          "lon": 107.6041147,
+          "lat": 16.4607933
+        },
+        {
+          "name": "Mr. Rado",
+          "lon": 107.6100545,
+          "lat": 16.4682071
+        }
+      ],
+      "sector": "food",
+      "radiusKm": 1,
+      "gap": true
+    },
+    "scrollTo": "fieldwork"
+  }
+}

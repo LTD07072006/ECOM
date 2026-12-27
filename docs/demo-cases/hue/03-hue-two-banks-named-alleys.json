@@ -1,0 +1,55 @@
+{
+  "id": "hue-two-banks-named-alleys",
+  "page": "hue",
+  "title": {
+    "vi": "Hai bờ sông Hương & kiệt, ngõ có tên",
+    "en": "Two river banks & named alleys"
+  },
+  "question": {
+    "vi": "Cấu trúc kiệt/ngõ có tên và phân bổ dịch vụ quanh Cầu Trường Tiền giữa bờ Bắc (Phú Xuân, Kim Long) và bờ Nam (Thuận Hóa, Vỹ Dạ) khác nhau ra sao?",
+    "en": "How do named alleys and service concentration around Trường Tiền Bridge differ between North bank (Phú Xuân, Kim Long) and South bank (Thuận Hóa, Vỹ Dạ)?"
+  },
+  "expectedTakeaway": {
+    "vi": "Toàn TP có 259 đoạn kiệt/ngõ có tên (Thuận Hóa 94, Phú Xuân 41). Bờ Nam tập trung 1.158 POI và 353 cơ sở mẫu (mật độ 9.006 người/km²), gấp gần 1,8 lần bờ Bắc (650 POI, 159 cơ sở); riêng vòng 1 km quanh Cầu Trường Tiền có 783 POI và 103 quán cà phê.",
+    "en": "Huế has 259 named alley segments (Thuận Hóa 94, Phú Xuân 41). South bank concentrates 1,158 POIs and 353 sample businesses (9,006/km²), nearly 1.8× North bank (650 POIs, 159 businesses); 1 km around Trường Tiền Bridge holds 783 POIs and 103 cafés."
+  },
+  "featuresCovered": [
+    "Kiệt/ngõ có tên",
+    "Hai bờ sông",
+    "Quét quanh di tích",
+    "Biểu đồ bán kính"
+  ],
+  "state": {
+    "workMode": "map",
+    "mapMode": "light",
+    "visible": {
+      "city": true,
+      "wards": true,
+      "roads": true,
+      "pois": true,
+      "population": false,
+      "companies": true
+    },
+    "namedAlleyOnly": true,
+    "poiMode": "points",
+    "industryKind": "",
+    "compare": [
+      "19753",
+      "19774",
+      "19789",
+      "19777"
+    ],
+    "surveyCenters": [
+      {
+        "lon": 107.5887855,
+        "lat": 16.4689507
+      }
+    ],
+    "radiusKm": 1,
+    "selection": {
+      "dataset": "pois",
+      "id": "way/1431129413"
+    },
+    "sectionFilter": "river-radius"
+  }
+}

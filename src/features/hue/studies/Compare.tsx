@@ -99,6 +99,16 @@ import {
 	type PaneMeasurement,
 	projectToUtm48N,
 } from "../engines/OpenLayersCompareMap";
+import compareCasesBundle from "../demo-cases/compare-cases.json";
+import { DemoCaseBar } from "../demo-cases/DemoCaseBar";
+import {
+	type CompareChannelDemoState,
+	type CompareDemoState,
+	type HueDemoCase,
+	parseDemoCaseJson,
+	validateCompareDemoState,
+} from "../demo-cases/schema";
+import { useMasterDemoAutoApply } from "../demo-cases/storage";
 import {
 	CumulativeCashFlowChart,
 	type CumulativeCashFlowSiteSeries,
@@ -1777,6 +1787,25 @@ export type CompareProps = StudyProps & {
 	initialIsochroneAvailability?: WalkingIsochroneAvailability;
 };
 
+const BUILT_IN_COMPARE_CASES: readonly HueDemoCase<CompareDemoState>[] =
+	(() => {
+		const parsed = parseDemoCaseJson(
+			JSON.stringify(compareCasesBundle),
+			"compare",
+			validateCompareDemoState,
+		);
+		return parsed.ok ? parsed.cases : [];
+	})();
+
+type DemoFinancePreset = {
+	nonce: number;
+	cashFlowHorizon?: CashFlowHorizon;
+	rampUpEnabled?: boolean;
+	seasonalityEnabled?: boolean;
+	floodClosureDays?: number;
+	channelScenario?: CompareChannelDemoState;
+};
+
 export function Compare({
 	locale,
 	onlineBasemap,
@@ -1885,6 +1914,8 @@ export function Compare({
 		disruptionDays: number;
 		orderDeltaPct: number;
 	} | null>(null);
+	const [demoFinancePreset, setDemoFinancePreset] =
+		useState<DemoFinancePreset | null>(null);
 	useEffect(() => {
 		if (typeof window === "undefined") return;
 		const params = new URLSearchParams(window.location.search);
@@ -4128,8 +4159,151 @@ export function Compare({
 
 	/* --------------------------------------------------------------- render */
 
+	const applyCompareDemoCase = (demoCase: HueDemoCase<CompareDemoState>) => {
+		const { state } = demoCase;
+		const nextCenters = state.scope.centers.slice(0, maxSites);
+		update({
+			centers: nextCenters,
+			industry: state.scope.industry,
+			radiusKm: state.scope.radiusKm,
+			wards: state.scope.wards ? [...state.scope.wards] : [],
+			finance: state.finance ? state.finance.map((f) => ({ ...f })) : undefined,
+		});
+		setLocalRadiusOverride(null);
+		setConfigBackup(null);
+		setWeightsDraft(
+			state.weights
+				? {
+						demand: String(state.weights.demand),
+						competition: String(state.weights.competition),
+						access: String(state.weights.access),
+					}
+				: null,
+		);
+		setActiveTab(state.activeTab ?? "overview");
+		if (state.desktopPair) setDesktopPair(state.desktopPair);
+		if (state.whyExpanded !== undefined) setWhyExpanded(state.whyExpanded);
+		if (state.dasymetricOpen !== undefined)
+			setDasymetricOpen(state.dasymetricOpen);
+		if (state.accessV3Open !== undefined) setAccessV3Open(state.accessV3Open);
+		if (state.topOpen !== undefined) setTopOpen(state.topOpen);
+		if (state.catchmentMode !== undefined)
+			setCatchmentMode(state.catchmentMode);
+		if (state.walkingMinutes !== undefined)
+			setWalkingMinutes(state.walkingMinutes);
+		if (state.loadRoads && !data.roads && roadState !== "loading") {
+			loadRoads();
+		}
+		if (
+			state.finance ||
+			state.channelScenario ||
+			state.cashFlowHorizon !== undefined ||
+			state.rampUpEnabled !== undefined ||
+			state.seasonalityEnabled !== undefined ||
+			state.floodClosureDays !== undefined
+		) {
+			setFinanceEpoch((value) => value + 1);
+			setDemoFinancePreset((prev) => ({
+				nonce: (prev?.nonce ?? 0) + 1,
+				cashFlowHorizon: state.cashFlowHorizon,
+				rampUpEnabled: state.rampUpEnabled,
+				seasonalityEnabled: state.seasonalityEnabled,
+				floodClosureDays: state.floodClosureDays,
+				channelScenario: state.channelScenario,
+			}));
+			if (state.channelScenario?.floodDays !== undefined) {
+				setInitialFloodScenario({
+					disruptionDays: state.channelScenario.floodDays,
+					orderDeltaPct: state.channelScenario.floodOrderDeltaPct ?? 0,
+				});
+			}
+		}
+		if (state.scrollToSection && typeof document !== "undefined") {
+			const targetId = state.scrollToSection;
+			requestAnimationFrame(() => {
+				document
+					.getElementById(targetId)
+					?.scrollIntoView({ behavior: "smooth", block: "start" });
+			});
+		}
+	};
+
+	const getCurrentCompareState = (): CompareDemoState => {
+		const w = weightsDraft
+			? {
+					demand: Number(weightsDraft.demand),
+					competition: Number(weightsDraft.competition),
+					access: Number(weightsDraft.access),
+				}
+			: undefined;
+		const validWeights =
+			w &&
+			Number.isFinite(w.demand) &&
+			Number.isFinite(w.competition) &&
+			Number.isFinite(w.access) &&
+			Math.abs(w.demand + w.competition + w.access - 100) < 1e-6
+				? w
+				: undefined;
+		return {
+			scope: {
+				centers: scope.centers.slice(0, maxSites).map((c) => ({ ...c })),
+				industry: scope.industry,
+				radiusKm: effectiveRadiusKm,
+				wards: [...scope.wards],
+			},
+			...(validWeights ? { weights: validWeights } : {}),
+			activeTab,
+			desktopPair: desktopPair as CompareDemoState["desktopPair"],
+			whyExpanded,
+			dasymetricOpen,
+			accessV3Open,
+			topOpen,
+			catchmentMode,
+			walkingMinutes,
+			...(scope.finance?.length
+				? { finance: scope.finance.map((f) => ({ ...f })) }
+				: {}),
+			loadRoads: Boolean(data.roads),
+		};
+	};
+
+	const handleResetDemoCase = () => {
+		update({
+			wards: ["19789"],
+			centers: demoCenters,
+			industry: "cafe",
+			radiusKm: 0.5,
+			finance: undefined,
+		});
+		setLocalRadiusOverride(null);
+		setWeightsDraft(null);
+		setConfigBackup(null);
+		setInitialFloodScenario(null);
+		setDemoFinancePreset(null);
+		setActiveTab("overview");
+		setDesktopPair([0, 1]);
+		setCatchmentMode("radius");
+		setWalkingMinutes(10);
+		setTopOpen(false);
+		setDasymetricOpen(false);
+		setAccessV3Open(false);
+		setWhyExpanded(true);
+		setFinanceEpoch((value) => value + 1);
+	};
+
+	useMasterDemoAutoApply("compare", applyCompareDemoCase);
+
 	return (
 		<div className="study-compare">
+			<DemoCaseBar<CompareDemoState>
+				locale={locale}
+				page="compare"
+				cases={BUILT_IN_COMPARE_CASES}
+				validateState={validateCompareDemoState}
+				onApplyCase={applyCompareDemoCase}
+				getCurrentState={getCurrentCompareState}
+				onReset={handleResetDemoCase}
+			/>
 			{/* ====================== 1. P0.4 TOP-OF-PAGE VERDICT SUMMARY ====================== */}
 			<section
 				className="study-compare-verdict"
@@ -6797,6 +6971,7 @@ export function Compare({
 					fill={fill}
 					onFinanceSummaryChange={handleFinanceSummaryChange}
 					onDraftChange={setHasFinanceDraft}
+					demoFinancePreset={demoFinancePreset}
 					initialFloodScenario={initialFloodScenario}
 				/>
 				<section
@@ -7086,6 +7261,7 @@ function CompareFinanceAndReport({
 	onFinanceSummaryChange,
 	onDraftChange,
 	initialFloodScenario,
+	demoFinancePreset = null,
 }: Pick<StudyProps, "locale" | "data" | "scope" | "update"> & {
 	thinSampleWarning: React.ReactNode;
 	effectiveRadiusKm: number;
@@ -7109,6 +7285,7 @@ function CompareFinanceAndReport({
 		disruptionDays: number;
 		orderDeltaPct: number;
 	} | null;
+	demoFinancePreset?: DemoFinancePreset | null;
 	onFinanceSummaryChange: (
 		summaries: (
 			| (CompareSiteFinanceSummary & { input: CompareFinance })
@@ -7158,6 +7335,21 @@ function CompareFinanceAndReport({
 	const [floodClosureDays, setFloodClosureDays] = useState(
 		String(HUE_DEFAULT_FLOOD_CLOSURE_DAYS),
 	);
+	useEffect(() => {
+		if (!demoFinancePreset) return;
+		if (demoFinancePreset.cashFlowHorizon !== undefined) {
+			setCashFlowHorizon(demoFinancePreset.cashFlowHorizon);
+		}
+		if (demoFinancePreset.rampUpEnabled !== undefined) {
+			setRampUpEnabled(demoFinancePreset.rampUpEnabled);
+		}
+		if (demoFinancePreset.seasonalityEnabled !== undefined) {
+			setSeasonalityEnabled(demoFinancePreset.seasonalityEnabled);
+		}
+		if (demoFinancePreset.floodClosureDays !== undefined) {
+			setFloodClosureDays(String(demoFinancePreset.floodClosureDays));
+		}
+	}, [demoFinancePreset]);
 	const [discountRatePct, setDiscountRatePct] = useState("10");
 	const [tornadoShockPct, setTornadoShockPct] = useState("10");
 	const [heatmapSiteIndex, setHeatmapSiteIndex] = useState(0);
@@ -7660,6 +7852,14 @@ function CompareFinanceAndReport({
 							consent={researchConsent}
 							scopeKey={channelFinanceScopeKey}
 							initialFloodScenario={initialFloodScenario}
+							demoChannelPreset={
+								demoFinancePreset?.channelScenario
+									? {
+											nonce: demoFinancePreset.nonce,
+											scenario: demoFinancePreset.channelScenario,
+										}
+									: null
+							}
 							sites={sites.map((site, index) => ({
 								id: `${site.lon},${site.lat}`,
 								label: analysis.sites[index]

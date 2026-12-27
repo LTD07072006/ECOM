@@ -1,0 +1,447 @@
+{
+  "schemaVersion": 1,
+  "id": "master-hue-cafe-market-research",
+  "page": "all",
+  "title": {
+    "vi": "Kịch bản tổng thể: Nghiên cứu thị trường mở quán Cà phê đa kênh tại lõi TP. Huế (INT3506E)",
+    "en": "Master Scenario: Omnichannel Café Market Research in Huế Urban Core (INT3506E)"
+  },
+  "question": {
+    "vi": "Đi từ 40 phường/xã toàn TP. Huế đến chọn mặt bằng mở quán Cà phê đa kênh: địa bàn nào tối ưu, nhu cầu–cạnh tranh ra sao, vị trí nào dẫn đầu GIS 40/35/25 và chịu được 30% đơn online + 7 ngày mưa lũ, cùng kết quả kiểm chứng thực địa?",
+    "en": "From Huế's 40 wards to a signed omnichannel café lease: which wards pass screening, how do demand/competition compare, which site leads under 40/35/25 GIS + 30% online + 7 flood days, and what does fieldwork confirm?"
+  },
+  "expectedTakeaway": {
+    "vi": "Chuỗi 5 bước khép kín: (1) 6 lớp WeMap 3D xác định 4 phường lõi; (2) Atlas chốt shortlist 3 phường (Thuận Hóa #1 mật độ 13.068/km², Phú Xuân #1 dân số 130.247, An Cựu #3); (3) Khách hàng đối chiếu A (41 cà phê / 152 POI, top 5 đối thủ F08) vs B và minh bạch 28/40 xã/phường mẫu mỏng F06; (4) Mặt bằng chấm C Lam Cafè dẫn đầu 61,84 > A 59,87 > B 53,29 (40/35/25, thắng 10/20 ma trận 4×5), tài chính 0% online lãi +21,0 tr/tháng (hoàn vốn 14,3 tháng, +204 tr sau 24 tháng) → 30% online còn +10,425 tr → thêm 7 ngày lũ (30→23 ngày) lỗ −3,2075 tr/tháng, sẵn sàng PDF A4 F10; (5) Thực địa chứng minh F05 đi bộ 5/10/15 phút (Lam Cafè 67 vs 92 fallback; Bờ Bắc 64 vs 107), hành lang Cầu Trường Tiền 250 m, phiếu 6/6, UTM 48N, cách Cầu Trường Tiền 1,22 km và xuất CSV/GeoJSON.",
+    "en": "End-to-end 5-step proof: (1) 6-layer 3D WeMap identifies 4 core wards; (2) Atlas shortlists 3 wards (Thuận Hóa #1 density 13,068/km², Phú Xuân #1 pop 130,247, An Cựu #3); (3) Customers contrasts A (41 cafés / 152 POIs, F08 nearest 5) vs B and flags 28/40 thin-sample units on F06; (4) Compare scores C Lam Cafè 61.84 > A 59.87 > B 53.29 (40/35/25, 10/20 matrix wins), dine-in +21.0M/mo (+204M at 24m) → 30% online +10.425M → +7 flood days (30→23d) −3.2075M/mo, ready for F10 A4 PDF; (5) Fieldwork verifies F05 5/10/15m walking rings (67 vs 92 fallback; North bank 64 vs 107), 250 m Trường Tiền corridor, 6/6 checklist, UTM 48N, 1.22 km straight-line, and CSV/GeoJSON export."
+  },
+  "featuresCovered": [
+    "6 lớp WeMap 3D",
+    "40 phường & Shortlist",
+    "F06/F08 Khách hàng",
+    "GIS 40/35/25 & F02",
+    "Đa kênh 30% & F09 Lũ",
+    "F10 PDF A4",
+    "F05 Đi bộ & CSV/GeoJSON"
+  ],
+  "pageBriefs": {
+    "hue": {
+      "question": {
+        "vi": "Hệ thống có đủ 6 lớp dữ liệu theo yêu cầu đề bài trên nền 3D WeMap tại 4 phường lõi TP. Huế không?",
+        "en": "Are all 6 required data layers displayed in 3D across Huế's 4 core wards?"
+      },
+      "expectedTakeaway": {
+        "vi": "Đủ 6 lớp trên 40 phường/xã (30.444 đoạn đường, 2.935 POI, 772 cơ sở mẫu). Thuận Hóa dẫn đầu mật độ (13.068/km², 977 POI); Phú Xuân dẫn đầu dân số (130.247).",
+        "en": "All 6 layers active across 40 units (30,444 road segments, 2,935 POIs, 772 sample businesses). Thuận Hóa leads density (13,068/km², 977 POIs); Phú Xuân leads population (130,247)."
+      }
+    },
+    "atlas": {
+      "question": {
+        "vi": "Sàng lọc 40 đơn vị hành chính nên giữ lại 3 phường nào vào shortlist kèm lý do định lượng?",
+        "en": "Which 3 wards pass screening into the reasoned shortlist from Huế's 40 units?"
+      },
+      "expectedTakeaway": {
+        "vi": "Shortlist 3 phường lõi: Thuận Hóa (#1 mật độ 13.068/km²), Phú Xuân (#1 dân số 130.247), An Cựu (#3 dân số 55.305, gần cụm Đại học Huế).",
+        "en": "Shortlist of 3 core wards: Thuận Hóa (#1 density 13,068/km²), Phú Xuân (#1 pop 130,247), An Cựu (#3 pop 55,305 near Hue University)."
+      }
+    },
+    "customers": {
+      "question": {
+        "vi": "Trong bán kính 500 m, Tâm A (Thuận Hóa) và Tâm B (Phú Xuân) khác nhau ra sao về đối thủ và top 5 quán gần nhất?",
+        "en": "Within 500 m, how do Centre A (Thuận Hóa) and Centre B (Phú Xuân) differ in competitors and nearest 5 rivals?"
+      },
+      "expectedTakeaway": {
+        "vi": "A (Thuận Hóa) có 41 cà phê / 152 POI (gần nhất Hanok Cafe 15 m). Trên F06, 28/40 phường/xã được khóa nhóm Cần xác minh vì dưới 3 quán cà phê ghi nhận.",
+        "en": "A (Thuận Hóa) holds 41 cafés / 152 POIs (nearest: Hanok Cafe 15 m). On F06, 28/40 units stay in Needs verification (< 3 recorded cafés)."
+      }
+    },
+    "compare": {
+      "question": {
+        "vi": "Giữa A (Mọt), B (Highlands) và C (Lam Cafè) theo công thức 40/35/25, vị trí nào dẫn đầu về GIS, tài chính đa kênh 30% online và chịu ngập lụt 30→23 ngày?",
+        "en": "Among A (Mọt), B (Highlands), and C (Lam Cafè) under 40/35/25, which site leads in GIS, 30% online finance, and 30→23 day flood stress?"
+      },
+      "expectedTakeaway": {
+        "vi": "C (Lam Cafè) dẫn đầu 61,84 > A 59,87 > B 53,29 (500 m). Tài chính tại chỗ lãi +21,0 tr/tháng (hoàn vốn 14,3 tháng, +204 tr sau 24 tháng); 30% online còn +10,425 tr; thêm 7 ngày lũ lỗ −3,2075 tr/tháng.",
+        "en": "C (Lam Cafè) leads at 61.84 > A 59.87 > B 53.29 (500 m). Dine-in +21.0M/mo (14.3m payback, +204M at 24m); 30% online +10.425M; +7 flood days flips to −3.2075M/mo."
+      }
+    },
+    "fieldwork": {
+      "question": {
+        "vi": "Thực địa xác minh vùng đi bộ 5/10/15 phút Bờ Nam vs Bờ Bắc, hành lang Cầu Trường Tiền và tọa độ UTM 48N của điểm C ra sao?",
+        "en": "What does fieldwork verify for 5/10/15m South vs North walking rings, Trường Tiền Bridge 250 m corridor, and UTM 48N coordinates for Site C?"
+      },
+      "expectedTakeaway": {
+        "vi": "Lam Cafè (Bờ Nam) đi bộ ≤15 phút đạt 67 quán · 4 trường · 115 CSKD (fallback: 92), cách Cầu Trường Tiền 1,22 km, đã dịch ghim kiểm chứng mặt tiền (+27 m).",
+        "en": "Lam Cafè (South bank) ≤15m walk covers 67 cafés · 4 schools · 115 businesses (fallback: 92), 1.22 km from Trường Tiền Bridge, with nudged pin (+27 m) verified."
+      }
+    }
+  },
+  "pages": {
+    "hue": {
+      "workMode": "map",
+      "mapMode": "3d",
+      "visible": {
+        "city": true,
+        "wards": true,
+        "roads": true,
+        "pois": true,
+        "population": true,
+        "companies": true
+      },
+      "namedAlleyOnly": false,
+      "poiMode": "clusters",
+      "industryKind": "cafe",
+      "ward": {
+        "codes": [
+          "19789",
+          "19753",
+          "19815",
+          "19777"
+        ],
+        "metric": "density",
+        "isolate": false,
+        "opacity": 0.72
+      },
+      "compare": [
+        "19789",
+        "19753",
+        "19815",
+        "19777"
+      ],
+      "selection": {
+        "dataset": "wards",
+        "id": "19789"
+      },
+      "sectionFilter": "overview"
+    },
+    "atlas": {
+      "metric": "density",
+      "mode": "3d",
+      "pitch": 52,
+      "bearing": -18,
+      "rules": {
+        "population": null,
+        "density": null,
+        "poiDensity": null,
+        "coverage": null,
+        "requireData": false
+      },
+      "scope": {
+        "wards": [
+          "19789",
+          "19753",
+          "19815"
+        ],
+        "industry": "cafe",
+        "radiusKm": 0.5
+      },
+      "picked": "19789",
+      "shortlist": [
+        {
+          "code": "19789",
+          "reason": "Đứng #1 mật độ dân số (13.068 người/km²), 977 POI, 189 cơ sở mẫu — lõi F&B bờ Nam."
+        },
+        {
+          "code": "19753",
+          "reason": "Đứng #1 dân số toàn TP (130.247 người), gắn cụm Di sản Kinh thành bờ Bắc."
+        },
+        {
+          "code": "19815",
+          "reason": "Đứng #3 dân số (55.305 người), kề cụm trường đại học và trục mở rộng phía Nam."
+        }
+      ],
+      "loadRoads": true
+    },
+    "customers": {
+      "scope": {
+        "centers": [
+          {
+            "lon": 107.5983449,
+            "lat": 16.4695754
+          },
+          {
+            "lon": 107.5784,
+            "lat": 16.4698
+          }
+        ],
+        "industry": "cafe",
+        "radiusKm": 0.5,
+        "wards": [
+          "19789",
+          "19753",
+          "19815"
+        ]
+      },
+      "mode": "points",
+      "sources": {
+        "industry": true,
+        "lodging": true,
+        "education": true,
+        "heritage": true
+      },
+      "activeIndex": 0,
+      "isochroneEnabled": true,
+      "costing": "pedestrian",
+      "gapGroupFilter": "all",
+      "showAllGapWards": false
+    },
+    "compare": {
+      "scope": {
+        "centers": [
+          {
+            "lon": 107.5983449,
+            "lat": 16.4695754
+          },
+          {
+            "lon": 107.5933372,
+            "lat": 16.4694958
+          },
+          {
+            "lon": 107.5909898,
+            "lat": 16.4581855
+          }
+        ],
+        "industry": "cafe",
+        "radiusKm": 0.5,
+        "wards": [
+          "19789",
+          "19753",
+          "19815"
+        ]
+      },
+      "weights": {
+        "demand": 40,
+        "competition": 35,
+        "access": 25
+      },
+      "activeTab": "overview",
+      "desktopPair": [
+        0,
+        2
+      ],
+      "whyExpanded": true,
+      "dasymetricOpen": true,
+      "topOpen": true,
+      "rampUpEnabled": true,
+      "seasonalityEnabled": true,
+      "loadRoads": true,
+      "finance": [
+        {
+          "rent": 12000000,
+          "fitOut": 300000000,
+          "payroll": 25000000,
+          "utilities": 3000000,
+          "operations": 2000000,
+          "price": 35000,
+          "variableCost": 12000,
+          "days": 30,
+          "orders": 90
+        },
+        {
+          "rent": 28000000,
+          "fitOut": 300000000,
+          "payroll": 25000000,
+          "utilities": 3000000,
+          "operations": 2000000,
+          "price": 35000,
+          "variableCost": 12000,
+          "days": 30,
+          "orders": 105
+        },
+        {
+          "rent": 18000000,
+          "fitOut": 300000000,
+          "payroll": 25000000,
+          "utilities": 3000000,
+          "operations": 2000000,
+          "price": 35000,
+          "variableCost": 12000,
+          "days": 30,
+          "orders": 100
+        }
+      ],
+      "cashFlowHorizon": 24,
+      "floodClosureDays": 7,
+      "channelScenario": {
+        "channel": "hybrid",
+        "siteIndex": 2,
+        "onlineSharePct": 30,
+        "platformFeePct": 25,
+        "packagingVnd": 3000,
+        "maxOrdersPerDay": 130,
+        "profitTargetVnd": 0,
+        "floodDays": 7,
+        "floodOrderDeltaPct": 0
+      }
+    },
+    "fieldwork": {
+      "scope": {
+        "centers": [
+          {
+            "lon": 107.5983449,
+            "lat": 16.4695754
+          },
+          {
+            "lon": 107.5933372,
+            "lat": 16.4694958
+          },
+          {
+            "lon": 107.5909898,
+            "lat": 16.4581855
+          }
+        ],
+        "industry": "cafe",
+        "radiusKm": 0.5,
+        "wards": [
+          "19789",
+          "19753"
+        ]
+      },
+      "bridgeName": "Cầu Trường Tiền",
+      "showCatchment": true,
+      "triggerRoutePreview": true,
+      "loadRoads": true,
+      "activeAnchor": {
+        "kind": "stop",
+        "id": "node/6448927585",
+        "label": "Lam Cafè",
+        "coordinates": {
+          "lon": 107.5909898,
+          "lat": 16.4581855
+        },
+        "slot": "C"
+      },
+      "workingPoint": {
+        "lon": 107.5912239,
+        "lat": 16.4582759
+      },
+      "nudgeStep": 25,
+      "stops": [
+        {
+          "dataset": "pois",
+          "id": "node/6448927585",
+          "access": true,
+          "parking": true,
+          "delivery": "6h30–9h00 & 14h00–16h00",
+          "rent": "18 triệu/tháng",
+          "frontage": 6,
+          "footfall": {
+            "morning": 68,
+            "midday": 45,
+            "evening": 82
+          },
+          "notes": "Điểm C dẫn đầu GIS (61,84) & tài chính; vỉa hè đỗ 12 xe máy, cần nâng bậc thềm 25 cm phòng mưa lũ tháng 10–11.",
+          "approachDirection": "2 chiều trục Nguyễn Huệ, tiếp cận dễ từ cầu Trường Tiền (1,22 km)",
+          "surveyedAt": "2026-12-22 08:30",
+          "floodStatus": "localized",
+          "mapAttributes": {
+            "source": "map",
+            "slot": "C",
+            "poiId": "node/6448927585",
+            "name": "Lam Cafè",
+            "coordinates": {
+              "lon": 107.5909898,
+              "lat": 16.4581855
+            },
+            "ward": "19789",
+            "wardName": "Thuận Hóa",
+            "industry": "cafe",
+            "radiusKm": 0.5
+          }
+        },
+        {
+          "dataset": "pois",
+          "id": "node/13410370101",
+          "access": true,
+          "parking": false,
+          "delivery": "Trước 7h30 (cấm dừng giờ cao điểm đầu cầu)",
+          "rent": "26 triệu/tháng",
+          "frontage": 5,
+          "footfall": {
+            "morning": 54,
+            "midday": 38,
+            "evening": 70
+          },
+          "notes": "Điểm đối chứng Bờ Bắc (F05: 64 vs 107 fallback) & hành lang 250 m đầu bắc Cầu Trường Tiền.",
+          "approachDirection": "Đầu bắc Cầu Trường Tiền (Phú Xuân), dòng đi bộ bị sông Hương & thành nội giới hạn (64 quán/15 phút)",
+          "surveyedAt": "2026-12-22 09:15",
+          "floodStatus": "none",
+          "mapAttributes": {
+            "source": "map",
+            "poiId": "node/13410370101",
+            "name": "Highlands Coffee (Đầu bắc Cầu Trường Tiền)",
+            "coordinates": {
+              "lon": 107.5871,
+              "lat": 16.4712
+            },
+            "ward": "19753",
+            "wardName": "Phú Xuân",
+            "industry": "cafe",
+            "radiusKm": 0.5
+          }
+        },
+        {
+          "dataset": "pois",
+          "id": "node/9852477504",
+          "access": true,
+          "parking": false,
+          "delivery": "6h00–8h00 qua trục phố đi bộ",
+          "rent": "12 triệu/tháng",
+          "frontage": 4.2,
+          "footfall": {
+            "morning": 48,
+            "midday": 32,
+            "evening": 95
+          },
+          "notes": "Điểm A (Mọt) — đối chứng cạnh tranh dày (59,87 điểm), chỗ đỗ xe hạn chế buổi tối.",
+          "approachDirection": "Lõi phố du lịch Thuận Hóa (41 quán/500 m), cạnh tranh rất dày",
+          "surveyedAt": "2026-12-22 10:00",
+          "floodStatus": "localized",
+          "mapAttributes": {
+            "source": "map",
+            "slot": "A",
+            "poiId": "node/9852477504",
+            "name": "Mọt",
+            "coordinates": {
+              "lon": 107.5983449,
+              "lat": 16.4695754
+            },
+            "ward": "19789",
+            "wardName": "Thuận Hóa",
+            "industry": "cafe",
+            "radiusKm": 0.5
+          }
+        },
+        {
+          "dataset": "custom",
+          "id": "custom:pin:16.458276,107.591224",
+          "access": false,
+          "parking": false,
+          "delivery": "",
+          "rent": "",
+          "frontage": null,
+          "footfall": {
+            "morning": null,
+            "midday": null,
+            "evening": null
+          },
+          "notes": "Ghim tùy chỉnh +10m B, +25m Đ (UTM 48N): chỉ đo đường thẳng trên thiết bị, không gửi ra ngoài.",
+          "mapAttributes": {
+            "source": "map",
+            "poiId": null,
+            "name": "Ghim khảo sát mặt tiền Lam Cafè (+10m B, +25m Đ)",
+            "coordinates": {
+              "lon": 107.5912239,
+              "lat": 16.4582759
+            },
+            "ward": "19789",
+            "wardName": "Thuận Hóa",
+            "industry": "cafe",
+            "radiusKm": 0.5
+          }
+        }
+      ],
+      "originKey": "preset:truong-tien",
+      "targetStopId": "node/6448927585"
+    }
+  }
+}

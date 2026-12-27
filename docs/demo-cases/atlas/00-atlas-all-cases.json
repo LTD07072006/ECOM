@@ -1,0 +1,227 @@
+{
+  "schemaVersion": 1,
+  "page": "atlas",
+  "cases": [
+    {
+      "id": "atlas-urban-core-3d",
+      "page": "atlas",
+      "title": {
+        "vi": "Toàn cảnh 3D & mật độ dân số lõi",
+        "en": "3D overview & core population density"
+      },
+      "question": {
+        "vi": "Trong 40 phường/xã TP. Huế, đâu là lõi đông dân nhất khi đổi từ dân số tuyệt đối sang mật độ?",
+        "en": "Across Huế's 40 units, which core wards lead when switching from population totals to density?"
+      },
+      "expectedTakeaway": {
+        "vi": "Thuận Hóa đứng #1 mật độ (13.068 người/km²); Phú Xuân đứng #1 dân số tổng (130.247 người); An Cựu giữ hạng cao ở cả hai (55.305 người).",
+        "en": "Thuận Hóa ranks #1 in density (13,068 people/km²); Phú Xuân ranks #1 in total population (130,247); An Cựu stays near the top on both (55,305)."
+      },
+      "featuresCovered": [
+        "3D",
+        "Mật độ",
+        "Phạm vi",
+        "Shortlist"
+      ],
+      "state": {
+        "metric": "density",
+        "mode": "3d",
+        "pitch": 52,
+        "bearing": -18,
+        "rules": {
+          "population": null,
+          "density": null,
+          "poiDensity": null,
+          "coverage": null,
+          "requireData": false
+        },
+        "scope": {
+          "wards": [
+            "19789",
+            "19753",
+            "19815"
+          ],
+          "industry": "cafe",
+          "radiusKm": 0.5
+        },
+        "picked": "19789",
+        "shortlist": [
+          {
+            "code": "19789",
+            "reason": "Đứng #1 mật độ dân số (13.068 người/km²), tập trung cao nhất cho mô hình F&B lõi trung tâm."
+          },
+          {
+            "code": "19753",
+            "reason": "Đứng #1 quy mô dân số toàn TP (130.247 người), gắn với cụm Di sản Kinh thành bờ Bắc."
+          },
+          {
+            "code": "19815",
+            "reason": "Đứng #3 dân số (55.305 người), mật độ cao và kề cụm trường đại học."
+          }
+        ],
+        "loadRoads": false
+      }
+    },
+    {
+      "id": "atlas-inner-city-fb-screen",
+      "page": "atlas",
+      "title": {
+        "vi": "Sàng lọc phường nội đô cho F&B",
+        "en": "Inner-city ward screening for F&B"
+      },
+      "question": {
+        "vi": "Áp ngưỡng mật độ ≥ 1.000 người/km² và độ phủ POI ≥ 60% thì còn lại bao nhiêu địa bàn tiềm năng?",
+        "en": "Filtering by density ≥ 1,000 people/km² and POI coverage ≥ 60%, how many candidate wards remain?"
+      },
+      "expectedTakeaway": {
+        "vi": "Giữ lại đúng 6 phường nội đô và loại 34 đơn vị kèm lý do rõ ràng; Thuận Hóa dẫn đầu cơ sở kinh doanh (231 điểm), theo sau là Vỹ Dạ (122 điểm).",
+        "en": "Keeps exactly 6 inner-city wards and excludes 34 units with explicit reasons; Thuận Hóa leads business sites (231), followed by Vỹ Dạ (122)."
+      },
+      "featuresCovered": [
+        "Lọc ngưỡng",
+        "Cơ sở kinh doanh",
+        "Bảng đơn vị"
+      ],
+      "state": {
+        "metric": "companies",
+        "mode": "light",
+        "rules": {
+          "population": null,
+          "density": 1000,
+          "poiDensity": null,
+          "coverage": 60,
+          "requireData": false
+        },
+        "scope": {
+          "wards": [
+            "19789",
+            "19777",
+            "19815"
+          ],
+          "industry": "cafe",
+          "radiusKm": 0.5
+        },
+        "picked": "19789",
+        "shortlist": [
+          {
+            "code": "19789",
+            "reason": "231 cơ sở kinh doanh ghi nhận, nhóm Ăn uống chiếm 42,2% — dẫn đầu toàn TP sau sàng lọc."
+          },
+          {
+            "code": "19777",
+            "reason": "122 cơ sở kinh doanh ghi nhận, nhóm Ăn uống chiếm 42,5% — mật độ F&B nội đô rõ rệt."
+          }
+        ],
+        "loadRoads": false
+      }
+    },
+    {
+      "id": "atlas-two-banks-access",
+      "page": "atlas",
+      "title": {
+        "vi": "So sánh hai bờ & mật độ kiệt, ngõ",
+        "en": "Two banks & alley density comparison"
+      },
+      "question": {
+        "vi": "Bờ Bắc và bờ Nam sông Hương khác nhau thế nào về mạng đường phố và mật độ kiệt, ngõ khi mở quán ăn?",
+        "en": "How do the North and South banks of the Hương River differ in street and alley density?"
+      },
+      "expectedTakeaway": {
+        "vi": "Lớp đường được tải tự động để tính mật độ kiệt, ngõ: Thuận Hóa (bờ Nam) đạt 1,50 km/km² (#1 toàn TP), cao hơn Phú Xuân (bờ Bắc) 0,43 km/km² dù đường chính ngang nhau (~20,4 km/km²).",
+        "en": "Loads roads on demand for alley density: Thuận Hóa (South) reaches 1.50 km/km² (#1 citywide), above Phú Xuân (North) at 0.43 km/km² despite similar street density (~20.4 km/km²)."
+      },
+      "featuresCovered": [
+        "Tải lớp đường",
+        "Kiệt/ngõ",
+        "Hai bờ sông"
+      ],
+      "state": {
+        "metric": "alleyDensity",
+        "mode": "light",
+        "rules": {
+          "population": null,
+          "density": null,
+          "poiDensity": null,
+          "coverage": null,
+          "requireData": false
+        },
+        "scope": {
+          "wards": [
+            "19789",
+            "19753",
+            "19777"
+          ],
+          "industry": "restaurant",
+          "radiusKm": 0.5
+        },
+        "picked": "19753",
+        "shortlist": [
+          {
+            "code": "19753",
+            "reason": "Bờ Bắc sông Hương: đường phố 20,33 km/km², kiệt/ngõ 0,43 km/km² — dễ tiếp cận bằng xe lớn."
+          },
+          {
+            "code": "19789",
+            "reason": "Bờ Nam sông Hương: đường phố 20,44 km/km², kiệt/ngõ 1,50 km/km² (#1 toàn TP) — nhiều hẻm sâu cần khảo sát thực địa."
+          }
+        ],
+        "loadRoads": true,
+        "scrollToSection": "hue-atlas-banks"
+      }
+    },
+    {
+      "id": "atlas-coverage-gaps-audit",
+      "page": "atlas",
+      "title": {
+        "vi": "Kiểm toán khoảng trống dữ liệu",
+        "en": "Data coverage & gap audit"
+      },
+      "question": {
+        "vi": "Những xã vùng cao nào đang thiếu dữ liệu POI/cơ sở kinh doanh và không được kết luận nhầm là thị trường trống?",
+        "en": "Which upland communes lack POI/business records and must not be misread as zero-demand markets?"
+      },
+      "expectedTakeaway": {
+        "vi": "Long Quảng thiếu 13/13 nhóm (0 POI ghi nhận); A Lưới 4 thiếu 10 nhóm (6 POI, 0 cơ sở kinh doanh) và có lưu ý lệch ranh giới đa giác so với hồ sơ diện tích.",
+        "en": "Long Quảng misses 13/13 groups (0 recorded POIs); A Lưới 4 misses 10 groups (6 POIs, 0 business records) with a polygon-vs-profile area caveat."
+      },
+      "featuresCovered": [
+        "Chế độ tối",
+        "Khoảng trống POI",
+        "Kiểm toán"
+      ],
+      "state": {
+        "metric": "gaps",
+        "mode": "dark",
+        "rules": {
+          "population": null,
+          "density": null,
+          "poiDensity": null,
+          "coverage": null,
+          "requireData": false
+        },
+        "scope": {
+          "wards": [
+            "20101",
+            "20182",
+            "20179"
+          ],
+          "industry": "tourism",
+          "radiusKm": 1
+        },
+        "picked": "20101",
+        "shortlist": [
+          {
+            "code": "20101",
+            "reason": "Xã A Lưới 4 thiếu 10/13 nhóm POI (6 điểm, 0 cơ sở kinh doanh); cần tách biệt thiếu dữ liệu khỏi vắng cầu."
+          },
+          {
+            "code": "20182",
+            "reason": "Xã Long Quảng thiếu 13/13 nhóm POI (0 điểm ghi nhận) — bắt buộc xác minh thực địa trước mọi đánh giá."
+          }
+        ],
+        "loadRoads": false,
+        "scrollToSection": "hue-atlas-groups"
+      }
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "id": "hue-6-layers-urban-core",
+  "page": "hue",
+  "title": {
+    "vi": "Toàn cảnh 6 lớp & mật độ lõi đô thị",
+    "en": "6-layer overview & urban core density"
+  },
+  "question": {
+    "vi": "Bật đủ 6 lớp dữ liệu ở chế độ 3D, 4 phường lõi (Thuận Hóa, Phú Xuân, An Cựu, Vỹ Dạ) phân bổ dân số, POI và cơ sở kinh doanh ra sao?",
+    "en": "With all 6 layers on in 3D, how do population, POIs, and business sites distribute across the 4 core wards?"
+  },
+  "expectedTakeaway": {
+    "vi": "Toàn TP gồm 40 phường/xã, 30.444 đoạn đường, 2.935 POI (1.754 có tên) và 772 cơ sở mẫu. Thuận Hóa dẫn đầu mật độ (13.068 người/km², 977 POI, 189 cơ sở); Phú Xuân dẫn đầu tổng dân số (130.247 người, 488 POI).",
+    "en": "Citywide: 40 units, 30,444 road segments, 2,935 POIs (1,754 named), and 772 sample businesses. Thuận Hóa leads density (13,068/km², 977 POIs, 189 businesses); Phú Xuân leads total population (130,247, 488 POIs)."
+  },
+  "featuresCovered": [
+    "6 lớp dữ liệu",
+    "3D",
+    "Gom cụm POI",
+    "So sánh 4 phường"
+  ],
+  "state": {
+    "workMode": "map",
+    "mapMode": "3d",
+    "visible": {
+      "city": true,
+      "wards": true,
+      "roads": true,
+      "pois": true,
+      "population": true,
+      "companies": true
+    },
+    "namedAlleyOnly": false,
+    "poiMode": "clusters",
+    "industryKind": "",
+    "ward": {
+      "metric": "density",
+      "codes": [
+        "19789",
+        "19753",
+        "19815",
+        "19777"
+      ],
+      "isolate": false,
+      "opacity": 0.72
+    },
+    "compare": [
+      "19789",
+      "19753",
+      "19815",
+      "19777"
+    ],
+    "selection": {
+      "dataset": "wards",
+      "id": "19789"
+    },
+    "sectionFilter": "overview"
+  }
+}

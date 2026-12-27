@@ -8,6 +8,7 @@ import {
 	financeFields,
 	type SalesChannel,
 } from "../compare-finance";
+import type { CompareChannelDemoState } from "../demo-cases/schema";
 import type { Locale } from "../research-flow/types";
 
 export type ChannelFinanceSite = {
@@ -21,12 +22,18 @@ export type InitialFloodScenario = {
 	orderDeltaPct?: number;
 };
 
+export type DemoChannelPreset = {
+	nonce: number;
+	scenario: CompareChannelDemoState;
+};
+
 export type ChannelFinancePanelProps = {
 	locale: Locale;
 	sites: readonly ChannelFinanceSite[];
 	scopeKey: string;
 	consent: boolean;
 	initialFloodScenario?: InitialFloodScenario | null;
+	demoChannelPreset?: DemoChannelPreset | null;
 };
 
 const labels = {
@@ -140,6 +147,7 @@ export function ChannelFinancePanel({
 	scopeKey,
 	consent,
 	initialFloodScenario = null,
+	demoChannelPreset = null,
 }: ChannelFinancePanelProps) {
 	const vi = locale === "vi";
 	const text = labels[locale];
@@ -181,6 +189,58 @@ export function ChannelFinancePanel({
 			String(clampFloodOrderDeltaPct(initialFloodScenario.orderDeltaPct ?? 0)),
 		);
 	}, [initialFloodScenario]);
+
+	useEffect(() => {
+		if (!demoChannelPreset) return;
+		const { scenario } = demoChannelPreset;
+		const targetSite =
+			scenario.siteIndex !== undefined
+				? (sites[scenario.siteIndex] ?? sites[0])
+				: sites[0];
+		if (targetSite) {
+			setSelectedSiteId(targetSite.id);
+		}
+		setChannel(scenario.channel);
+		if (scenario.onlineSharePct !== undefined) {
+			setShare(String(scenario.onlineSharePct));
+		} else {
+			setShare(
+				scenario.channel === "delivery"
+					? "100"
+					: scenario.channel === "dine_in"
+						? ""
+						: "30",
+			);
+		}
+		setFee(
+			scenario.platformFeePct !== undefined
+				? String(scenario.platformFeePct)
+				: "",
+		);
+		setPackaging(
+			scenario.packagingVnd !== undefined ? String(scenario.packagingVnd) : "",
+		);
+		setTarget(
+			scenario.profitTargetVnd !== undefined
+				? String(scenario.profitTargetVnd)
+				: "0",
+		);
+		if (scenario.floodDays !== undefined) {
+			setFloodDaysDraft(String(clampFloodDays(scenario.floodDays)));
+		}
+		if (scenario.floodOrderDeltaPct !== undefined) {
+			setFloodOrderDeltaDraft(
+				String(clampFloodOrderDeltaPct(scenario.floodOrderDeltaPct)),
+			);
+		}
+		if (targetSite && scenario.maxOrdersPerDay !== undefined) {
+			const siteKey = JSON.stringify([scopeKey, targetSite.id]);
+			setCapacity((prev) => ({
+				...prev,
+				[siteKey]: String(scenario.maxOrdersPerDay),
+			}));
+		}
+	}, [demoChannelPreset, scopeKey, sites]);
 
 	useEffect(() => {
 		if (!consent) return;

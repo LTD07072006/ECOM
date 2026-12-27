@@ -1,0 +1,59 @@
+{
+  "id": "compare-case-study-500m-top3",
+  "page": "compare",
+  "title": {
+    "vi": "Case study A/B/C 500 m, công thức 40/35/25 & giải thích Top 3",
+    "en": "Case study A/B/C at 500 m, 40/35/25 formula & Top-3 explainability"
+  },
+  "question": {
+    "vi": "Với công thức GIS 40/35/25 ở bán kính 500 m tại Phường Thuận Hóa, giữa Mọt (A), Highlands 38 Lê Lợi (B) và Lam Cafè 100 Nguyễn Huệ (C), mặt bằng nào dẫn đầu và vì sao?",
+    "en": "Under the 40/35/25 GIS formula at 500 m in Thuận Hóa Ward, which of Mọt (A), Highlands 38 Lê Lợi (B), and Lam Cafè 100 Nguyễn Huệ (C) leads and why?"
+  },
+  "expectedTakeaway": {
+    "vi": "Ở vòng 500 m (40/35/25), C (Lam Cafè — 100 Nguyễn Huệ) dẫn đầu với 61,84 điểm (Nhu cầu 97,4 · Cạnh tranh 5,3 với 14 quán · Tiếp cận 84,2), vượt A (Mọt: 59,87 điểm; 41 quán) 1,97 điểm và B (Highlands: 53,29 điểm; 43 quán) 8,55 điểm. Trên ma trận độ nhạy 4×5 (20 cấu hình hợp lệ), C thắng 10/20 (1 hòa), A thắng 9/20 (1 hòa) và B thắng 0/20.",
+    "en": "At 500 m (40/35/25), C (Lam Cafè — 100 Nguyễn Huệ) leads at 61.84 (Demand 97.4 · Competition 5.3 with 14 cafés · Access 84.2), ahead of A (Mọt: 59.87; 41 cafés) by 1.97 pts and B (Highlands: 53.29; 43 cafés) by 8.55 pts. Across the 4×5 sensitivity matrix (20 valid configs), C wins 10/20 (1 tie), A wins 9/20 (1 tie), and B wins 0/20."
+  },
+  "featuresCovered": [
+    "A/B/C 500 m",
+    "Công thức 40/35/25",
+    "F02 Top 3",
+    "Ma trận 4×5"
+  ],
+  "state": {
+    "scope": {
+      "centers": [
+        {
+          "lon": 107.5983449,
+          "lat": 16.4695754
+        },
+        {
+          "lon": 107.5933372,
+          "lat": 16.4694958
+        },
+        {
+          "lon": 107.5909898,
+          "lat": 16.4581855
+        }
+      ],
+      "industry": "cafe",
+      "radiusKm": 0.5,
+      "wards": [
+        "19789"
+      ]
+    },
+    "weights": {
+      "demand": 40,
+      "competition": 35,
+      "access": 25
+    },
+    "activeTab": "overview",
+    "desktopPair": [
+      0,
+      2
+    ],
+    "whyExpanded": true,
+    "dasymetricOpen": true,
+    "loadRoads": true,
+    "scrollToSection": "compare-why-score"
+  }
+}

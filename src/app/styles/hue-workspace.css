@@ -1477,6 +1477,14 @@
 	.hue-layout[data-field="false"][data-rail="open"] .hue-route-tools {
 		inset-inline-end: 17rem;
 	}
+	.hue-layout[data-field="false"] .hue-map-hover {
+		inset-block-start: 6rem;
+		inset-inline-end: 0.75rem;
+	}
+	.hue-layout[data-field="false"][data-rail="open"] .hue-map-hover {
+		inset-block-start: 3.5rem;
+		inset-inline-end: 17rem;
+	}
 	.hue-layout[data-field="false"]:has(.hue-basemap-menu-popover:not([hidden]))
 		.hue-rail {
 		visibility: hidden;

@@ -101,6 +101,18 @@ import {
 	urlFallbackToHandoff,
 	writeFieldPlan,
 } from "./fieldwork-plan";
+import { DemoCaseBar } from "../demo-cases/DemoCaseBar";
+import fieldworkCasesBundle from "../demo-cases/fieldwork-cases.json";
+import {
+	type FieldworkDemoState,
+	type HueDemoCase,
+	parseDemoCaseJson,
+	validateFieldworkDemoState,
+} from "../demo-cases/schema";
+import {
+	readActiveMasterDemoCase,
+	useMasterDemoAutoApply,
+} from "../demo-cases/storage";
 import { CaseStudyEvidenceSection } from "./CaseStudyEvidenceSection";
 import { formatPointDD, formatPointDMS, placeDetail } from "./point-readout";
 import { StudyPointReadout } from "./StudyPointReadout";
@@ -649,6 +661,16 @@ function importItemStatusText(
 	return t.importStatusMissing;
 }
 
+const BUILT_IN_FIELDWORK_CASES: readonly HueDemoCase<FieldworkDemoState>[] =
+	(() => {
+		const parsed = parseDemoCaseJson(
+			JSON.stringify(fieldworkCasesBundle),
+			"fieldwork",
+			validateFieldworkDemoState,
+		);
+		return parsed.ok ? parsed.cases : [];
+	})();
+
 export function Fieldwork({
 	locale,
 	onlineBasemap,
@@ -825,6 +847,7 @@ export function Fieldwork({
 		[data, workingPoint, scope.industry],
 	);
 	const [showCatchment, setShowCatchment] = useState(true);
+	const [demoRevision, setDemoRevision] = useState(0);
 
 	const roleCounts = useMemo(() => {
 		let named = 0;
@@ -913,6 +936,10 @@ export function Fieldwork({
 	// pending Compare handoff ever overwrites saved stops until the user
 	// explicitly confirms an action.
 	useEffect(() => {
+		if (readActiveMasterDemoCase()) {
+			setLoaded(true);
+			return;
+		}
 		let initialStops: FieldStop[] = [];
 		try {
 			initialStops = readFieldPlan(localStorage.getItem(fieldPlanKey));
@@ -1576,8 +1603,162 @@ export function Fieldwork({
 		return preset ? [preset.coordinates[1], preset.coordinates[0]] : null;
 	})();
 
+	const applyFieldworkDemoCase = (
+		demoCase: HueDemoCase<FieldworkDemoState>,
+	) => {
+		const { state } = demoCase;
+		const nextCenters = state.scope.centers.slice(0, 3);
+		update({
+			centers: nextCenters,
+			industry: state.scope.industry,
+			radiusKm: state.scope.radiusKm,
+			wards: state.scope.wards ? [...state.scope.wards] : [],
+		});
+		if (state.loadRoads && !roadsLoaded) {
+			loadRoads();
+		}
+		setBridgeName(state.bridgeName ?? null);
+		setShowCatchment(state.showCatchment ?? true);
+
+		const fallbackPoint = nextCenters[0] ?? defaultFieldPin;
+		const nextAnchor = state.activeAnchor ?? {
+			kind: "center" as const,
+			id: "center:0",
+			slot: nextCenters[0] ? ("A" as const) : undefined,
+			label: vi ? "Điểm A" : "Site A",
+			coordinates: fallbackPoint,
+		};
+		const nextPin = state.workingPoint ?? nextAnchor.coordinates;
+		setActiveAnchor(nextAnchor);
+		setWorkingPoint(nextPin);
+		setMapFocus(nextPin);
+		setNudgeHistory(
+			nextPin.lon !== nextAnchor.coordinates.lon ||
+				nextPin.lat !== nextAnchor.coordinates.lat
+				? [nextAnchor.coordinates]
+				: [],
+		);
+		if (state.nudgeStep) setNudgeStep(state.nudgeStep);
+
+		setPendingHandoff(null);
+		setUrlRecoverySearch("");
+		const nextStops = state.stops ? [...state.stops] : [];
+		commitStops(nextStops);
+		setDemoRevision((rev) => rev + 1);
+
+		const nextOriginKey = state.originKey ?? "preset:truong-tien";
+		if (state.targetStopId) {
+			skipNextOriginResetRef.current = true;
+		}
+		setOriginKey(nextOriginKey);
+		setConsent(false);
+		setTarget(state.targetStopId ?? null);
+
+		if (state.triggerRoutePreview && state.targetStopId) {
+			const resolvedRows = resolveFieldPlan(data, nextStops).rows;
+			const targetRow = resolvedRows.find((r) => r.id === state.targetStopId);
+			const preset = hueRoutePresets.find(
+				(entry) => `preset:${entry.id}` === nextOriginKey,
+			);
+			const fieldOrigin: FieldOrigin | null = preset
+				? { kind: "preset", id: preset.id }
+				: nextOriginKey === "pin:field"
+					? { kind: "point", coordinates: nextPin }
+					: null;
+			if (targetRow && fieldOrigin) {
+				const offlineResult = fieldRouteOffline({
+					origin: fieldOrigin,
+					destination: targetRow,
+					consent: false,
+				});
+				setOutcome({ stopId: state.targetStopId, result: offlineResult });
+			} else {
+				setOutcome(null);
+			}
+		} else {
+			setOutcome(null);
+		}
+
+		if (state.scrollToSection && typeof document !== "undefined") {
+			const targetId = state.scrollToSection;
+			requestAnimationFrame(() => {
+				document
+					.getElementById(targetId)
+					?.scrollIntoView({ behavior: "smooth", block: "start" });
+			});
+		}
+	};
+
+	const getCurrentFieldworkState = (): FieldworkDemoState => ({
+		scope: {
+			centers: scope.centers.slice(0, 3).map((pt) => ({ ...pt })),
+			industry: scope.industry,
+			radiusKm: scope.radiusKm,
+			wards: [...scope.wards],
+		},
+		bridgeName,
+		showCatchment,
+		activeAnchor: {
+			kind: activeAnchor.kind,
+			id: activeAnchor.id,
+			...(activeAnchor.slot === "A" ||
+			activeAnchor.slot === "B" ||
+			activeAnchor.slot === "C"
+				? { slot: activeAnchor.slot }
+				: {}),
+			label: activeAnchor.label,
+			coordinates: { ...activeAnchor.coordinates },
+		},
+		workingPoint: { ...workingPoint },
+		nudgeStep,
+		stops: [...stops],
+		originKey,
+		targetStopId: target,
+		loadRoads: roadsLoaded,
+	});
+
+	const handleResetDemoCase = () => {
+		update({
+			wards: ["19789"],
+			centers: demoCenters,
+			industry: "cafe",
+			radiusKm: 0.5,
+		});
+		setBridgeName(null);
+		setShowCatchment(true);
+		commitStops([]);
+		setDemoRevision((rev) => rev + 1);
+		setOriginKey("preset:truong-tien");
+		setConsent(false);
+		setTarget(null);
+		setOutcome(null);
+		setNudgeStep(10);
+		setNudgeHistory([]);
+		const resetPoint = demoCenters[0] ?? defaultFieldPin;
+		setActiveAnchor({
+			kind: "center",
+			id: "center:0",
+			slot: "A",
+			label: vi ? "Điểm A" : "Site A",
+			coordinates: resetPoint,
+		});
+		setWorkingPoint(resetPoint);
+		setMapFocus(resetPoint);
+	};
+
+	useMasterDemoAutoApply("fieldwork", applyFieldworkDemoCase);
+
 	return (
 		<div className="fieldwork" ref={recordRef}>
+			<DemoCaseBar<FieldworkDemoState>
+				locale={locale}
+				page="fieldwork"
+				cases={BUILT_IN_FIELDWORK_CASES}
+				validateState={validateFieldworkDemoState}
+				onApplyCase={applyFieldworkDemoCase}
+				getCurrentState={getCurrentFieldworkState}
+				onReset={handleResetDemoCase}
+			/>
 			{flowState.storageError && (
 				<p role="alert">
 					{locale === "vi"
@@ -1895,7 +2076,7 @@ export function Fieldwork({
 						place={activeAnchor.label}
 					/>
 
-					<div className="fieldwork-pin-card">
+					<div id="hue-fieldwork-pin" className="fieldwork-pin-card">
 						<h3>{t.pinHeading}</h3>
 						<div className="fieldwork-pin-coords">
 							<span>
@@ -2116,6 +2297,7 @@ export function Fieldwork({
 					</div>
 
 					<section
+						id="hue-fieldwork-catchment"
 						className="fieldwork-catchment-card"
 						aria-label={t.catchmentHeading}
 						data-catchment-mode={catchment.mode}
@@ -2213,6 +2395,7 @@ export function Fieldwork({
 						</div>
 					) : (
 						<div
+							id="hue-fieldwork-corridor"
 							className="study-actions"
 							role="group"
 							aria-labelledby={headingId}
@@ -2469,14 +2652,18 @@ export function Fieldwork({
 				</section>
 			</div>
 
-			<section className="study-section" aria-labelledby={`${headingId}-check`}>
+			<section
+				id="hue-fieldwork-checklist"
+				className="study-section"
+				aria-labelledby={`${headingId}-check`}
+			>
 				<h2 id={`${headingId}-check`}>{t.checkHeading}</h2>
 				<p className="fieldwork-note">{t.checkLede}</p>
 				{plan.rows.length ? (
 					<ul className="fieldwork-sheet">
 						{plan.rows.map((row, index) => (
 							<FieldStopCard
-								key={row.id}
+								key={`${row.id}-${demoRevision}`}
 								row={row}
 								index={index}
 								locale={locale}
@@ -2495,7 +2682,11 @@ export function Fieldwork({
 				) : null}
 			</section>
 
-			<section className="study-section" aria-labelledby={`${headingId}-route`}>
+			<section
+				id="hue-fieldwork-route"
+				className="study-section"
+				aria-labelledby={`${headingId}-route`}
+			>
 				<h2 id={`${headingId}-route`}>{t.routeHeading}</h2>
 				<fieldset className="fieldwork-origin">
 					<legend>{t.origin}</legend>
@@ -2638,6 +2829,7 @@ export function Fieldwork({
 			</section>
 
 			<section
+				id="hue-fieldwork-summary"
 				className="study-section"
 				aria-labelledby={`${headingId}-summary`}
 			>

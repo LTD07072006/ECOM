@@ -1,0 +1,92 @@
+{
+  "id": "fieldwork-corridor-truong-tien-250m",
+  "page": "fieldwork",
+  "title": {
+    "vi": "Hành lang Cầu Trường Tiền: quét 250 m hai đầu cầu",
+    "en": "Trường Tiền Bridge corridor: 250 m bridgehead scan"
+  },
+  "question": {
+    "vi": "Quanh hai đầu Cầu Trường Tiền trong bán kính 250 m, mật độ POI có tên và đường kết nối giữa đầu bắc (Phú Xuân) và đầu nam (Thuận Hóa) chênh lệch ra sao, và vì sao Cầu Bạch Hổ không được đo?",
+    "en": "Within 250 m of both ends of Trường Tiền Bridge, how do named POI counts and connecting streets differ between the North end (Phú Xuân) and South end (Thuận Hóa), and why is Bạch Hổ Bridge omitted?"
+  },
+  "expectedTakeaway": {
+    "vi": "Cầu Trường Tiền có khoảng cách thẳng 0,52 km (3 đoạn · 10 đỉnh). Trong bán kính 250 m, Đầu nam (Thuận Hóa) tập trung 48 POI (27 có tên) — gấp đôi Đầu bắc (Phú Xuân) với 24 POI (17 có tên). Hai điểm gợi ý sát cầu là Phê-La (51 m đầu nam) và Highlands Coffee (68 m đầu bắc). Cầu Bạch Hổ được báo rõ thiếu hình học trong lớp đường OSM.",
+    "en": "Trường Tiền Bridge has a 0.52 km straight span (3 segments · 10 vertices). Within 250 m, the South end (Thuận Hóa) holds 48 POIs (27 named) — double the North end (Phú Xuân) at 24 POIs (17 named). Suggested stops are Phê-La (51 m south) and Highlands Coffee (68 m north). Bạch Hổ Bridge is transparently flagged as missing OSM geometry."
+  },
+  "featuresCovered": [
+    "Hành lang cầu",
+    "Quét 250 m",
+    "Gợi ý điểm dừng",
+    "Minh bạch cầu thiếu"
+  ],
+  "state": {
+    "scope": {
+      "centers": [
+        {
+          "lon": 107.586801,
+          "lat": 16.470671
+        },
+        {
+          "lon": 107.590401,
+          "lat": 16.467498
+        }
+      ],
+      "industry": "cafe",
+      "radiusKm": 0.5,
+      "wards": [
+        "19753",
+        "19789"
+      ]
+    },
+    "bridgeName": "Cầu Trường Tiền",
+    "showCatchment": true,
+    "loadRoads": true,
+    "activeAnchor": {
+      "kind": "corridor",
+      "id": "corridor:Cầu Trường Tiền",
+      "label": "Cầu Trường Tiền",
+      "coordinates": {
+        "lon": 107.588601,
+        "lat": 16.469085
+      }
+    },
+    "workingPoint": {
+      "lon": 107.588601,
+      "lat": 16.469085
+    },
+    "stops": [
+      {
+        "dataset": "pois",
+        "id": "node/13427921565",
+        "access": false,
+        "parking": false,
+        "delivery": "",
+        "rent": "",
+        "frontage": null,
+        "footfall": {
+          "morning": null,
+          "midday": null,
+          "evening": null
+        },
+        "notes": ""
+      },
+      {
+        "dataset": "pois",
+        "id": "node/13410370101",
+        "access": false,
+        "parking": false,
+        "delivery": "",
+        "rent": "",
+        "frontage": null,
+        "footfall": {
+          "morning": null,
+          "midday": null,
+          "evening": null
+        },
+        "notes": ""
+      }
+    ],
+    "originKey": "preset:cho-dong-ba",
+    "scrollToSection": "hue-fieldwork-corridor"
+  }
+}

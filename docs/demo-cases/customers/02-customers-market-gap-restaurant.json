@@ -1,0 +1,52 @@
+{
+  "id": "customers-market-gap-restaurant",
+  "page": "customers",
+  "title": {
+    "vi": "Khoảng trống thị trường F06: Mật độ cao · Ít đối thủ",
+    "en": "F06 market gaps: High density · Fewer competitors"
+  },
+  "question": {
+    "vi": "Trên toàn 40 phường/xã cho ngành Nhà hàng, những phường nào mật độ dân số cao nhưng số đối thủ trên 10.000 dân thấp hơn trung vị? So sánh An Cựu (A) với Thuận Hóa (B) ở bán kính 1 km.",
+    "en": "Across all 40 units for Restaurants, which high-density wards sit below median competitors per 10,000 residents? Compare An Cựu (A) with Thuận Hóa (B) at 1 km."
+  },
+  "expectedTakeaway": {
+    "vi": "Trung vị toàn TP đạt 1.183 người/km² và 2,12 nhà hàng/10.000 dân; đúng 4 phường thuộc nhóm Mật độ cao · Ít đối thủ: An Cựu (11 điểm; 1,99/10.000), Mỹ Thượng (3), Thuận An (3) và Hóa Châu (3). Trong vòng 1 km, Tâm A (An Cựu) ghi nhận 19 nhà hàng (44 POI 4 nhóm), thấp hơn nhiều so với Tâm B (Thuận Hóa) 159 nhà hàng (340 POI).",
+    "en": "Citywide medians are 1,183 people/km² and 2.12 restaurants/10,000; exactly 4 wards fall into High density · Fewer competitors: An Cựu (11; 1.99/10k), Mỹ Thượng (3), Thuận An (3), and Hóa Châu (3). Within 1 km, Centre A (An Cựu) records 19 restaurants (44 POIs) versus 159 (340 POIs) around Centre B (Thuận Hóa)."
+  },
+  "featuresCovered": [
+    "Bản đồ nhiệt",
+    "F06 Khoảng trống",
+    "Nhà hàng",
+    "Xe đạp"
+  ],
+  "state": {
+    "scope": {
+      "centers": [
+        {
+          "lon": 107.5955,
+          "lat": 16.4535
+        },
+        {
+          "lon": 107.5983449,
+          "lat": 16.4695754
+        }
+      ],
+      "industry": "restaurant",
+      "radiusKm": 1,
+      "wards": []
+    },
+    "mode": "heat",
+    "sources": {
+      "industry": true,
+      "lodging": false,
+      "education": true,
+      "heritage": false
+    },
+    "activeIndex": 0,
+    "isochroneEnabled": true,
+    "costing": "bicycle",
+    "gapGroupFilter": "high-demand-low-competition",
+    "showAllGapWards": false,
+    "scrollToSection": "hue-customers-market-gaps"
+  }
+}

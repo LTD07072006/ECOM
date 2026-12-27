@@ -1,0 +1,50 @@
+{
+  "id": "compare-thin-sample-pdf-report",
+  "page": "compare",
+  "title": {
+    "vi": "Cảnh báo mẫu mỏng & Báo cáo 1 trang A4 PDF (F10)",
+    "en": "Thin-sample caveat & 1-page A4 PDF report (F10)"
+  },
+  "question": {
+    "vi": "Vì sao A (Cà phê Chân Cầu) đạt 70,07 điểm trước B (Mọt: 59,87 điểm) ở vòng 500 m nhưng hệ thống vẫn gắn cảnh báo mẫu mỏng và đưa rõ giới hạn dữ liệu vào bản xuất PDF A4?",
+    "en": "Why does A (Cà phê Chân Cầu) score 70.07 over B (Mọt: 59.87) at 500 m while still carrying a thin-sample warning and explicit data caveats in the A4 PDF report?"
+  },
+  "expectedTakeaway": {
+    "vi": "A (Cà phê Chân Cầu) đạt 70,07 điểm nhưng chỉ ghi nhận 1 quán cà phê OSM trong vòng 500 m (dưới ngưỡng 10 đối thủ), nên hệ thống bật cảnh báo mẫu mỏng: không được kết luận cạnh tranh thấp khi dữ liệu OSM thưa. B (Mọt) đạt 59,87 điểm nhưng có mẫu dày (41 quán cà phê). Tab Báo cáo gom điểm số, giới hạn dữ liệu và sẵn sàng xuất bản PDF A4 1 trang (F10).",
+    "en": "A (Cà phê Chân Cầu) scores 70.07 but records only 1 OSM café within 500 m (below the 10-competitor floor), triggering the thin-sample caveat: sparse OSM data never proves low competition. B (Mọt) scores 59.87 with a dense sample (41 cafés). The Report tab consolidates scores and caveats for 1-page A4 PDF export (F10)."
+  },
+  "featuresCovered": [
+    "Cảnh báo mẫu mỏng",
+    "So sánh A/B",
+    "Top 5 sàng lọc",
+    "F10 PDF A4"
+  ],
+  "state": {
+    "scope": {
+      "centers": [
+        {
+          "lon": 107.5616013,
+          "lat": 16.4539007
+        },
+        {
+          "lon": 107.5983449,
+          "lat": 16.4695754
+        }
+      ],
+      "industry": "cafe",
+      "radiusKm": 0.5,
+      "wards": [
+        "19789"
+      ]
+    },
+    "weights": {
+      "demand": 40,
+      "competition": 35,
+      "access": 25
+    },
+    "activeTab": "report",
+    "topOpen": true,
+    "loadRoads": true,
+    "scrollToSection": "hue-compare-report"
+  }
+}

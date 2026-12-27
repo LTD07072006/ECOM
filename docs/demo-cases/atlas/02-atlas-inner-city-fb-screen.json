@@ -1,0 +1,53 @@
+{
+  "id": "atlas-inner-city-fb-screen",
+  "page": "atlas",
+  "title": {
+    "vi": "Sàng lọc phường nội đô cho F&B",
+    "en": "Inner-city ward screening for F&B"
+  },
+  "question": {
+    "vi": "Áp ngưỡng mật độ ≥ 1.000 người/km² và độ phủ POI ≥ 60% thì còn lại bao nhiêu địa bàn tiềm năng?",
+    "en": "Filtering by density ≥ 1,000 people/km² and POI coverage ≥ 60%, how many candidate wards remain?"
+  },
+  "expectedTakeaway": {
+    "vi": "Giữ lại đúng 6 phường nội đô và loại 34 đơn vị kèm lý do rõ ràng; Thuận Hóa dẫn đầu cơ sở kinh doanh (231 điểm), theo sau là Vỹ Dạ (122 điểm).",
+    "en": "Keeps exactly 6 inner-city wards and excludes 34 units with explicit reasons; Thuận Hóa leads business sites (231), followed by Vỹ Dạ (122)."
+  },
+  "featuresCovered": [
+    "Lọc ngưỡng",
+    "Cơ sở kinh doanh",
+    "Bảng đơn vị"
+  ],
+  "state": {
+    "metric": "companies",
+    "mode": "light",
+    "rules": {
+      "population": null,
+      "density": 1000,
+      "poiDensity": null,
+      "coverage": 60,
+      "requireData": false
+    },
+    "scope": {
+      "wards": [
+        "19789",
+        "19777",
+        "19815"
+      ],
+      "industry": "cafe",
+      "radiusKm": 0.5
+    },
+    "picked": "19789",
+    "shortlist": [
+      {
+        "code": "19789",
+        "reason": "231 cơ sở kinh doanh ghi nhận, nhóm Ăn uống chiếm 42,2% — dẫn đầu toàn TP sau sàng lọc."
+      },
+      {
+        "code": "19777",
+        "reason": "122 cơ sở kinh doanh ghi nhận, nhóm Ăn uống chiếm 42,5% — mật độ F&B nội đô rõ rệt."
+      }
+    ],
+    "loadRoads": false
+  }
+}

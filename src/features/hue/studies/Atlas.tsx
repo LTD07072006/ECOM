@@ -56,6 +56,18 @@ import {
 	HUE_UNIVERSITY_CLUSTERS,
 	HUE_UNIVERSITY_ENROLLMENT_CITATIONS,
 } from "../hue-ward-context";
+import atlasCasesBundle from "../demo-cases/atlas-cases.json";
+import { DemoCaseBar } from "../demo-cases/DemoCaseBar";
+import {
+	type AtlasDemoState,
+	type HueDemoCase,
+	parseDemoCaseJson,
+	validateAtlasDemoState,
+} from "../demo-cases/schema";
+import {
+	readActiveMasterDemoCase,
+	useMasterDemoAutoApply,
+} from "../demo-cases/storage";
 import { boundsCenter, placeDetail } from "./point-readout";
 import { StudyMap } from "./StudyMap";
 import { StudyPointReadout } from "./StudyPointReadout";
@@ -408,6 +420,15 @@ function RankRows({
 	);
 }
 
+const BUILT_IN_ATLAS_CASES: readonly HueDemoCase<AtlasDemoState>[] = (() => {
+	const parsed = parseDemoCaseJson(
+		JSON.stringify(atlasCasesBundle),
+		"atlas",
+		validateAtlasDemoState,
+	);
+	return parsed.ok ? parsed.cases : [];
+})();
+
 export function Atlas({
 	locale,
 	onlineBasemap,
@@ -479,6 +500,105 @@ export function Atlas({
 		[],
 	);
 
+	const applyAtlasDemoCase = useCallback(
+		(demoCase: HueDemoCase<AtlasDemoState>) => {
+			const { state } = demoCase;
+			setMetric(state.metric);
+			const nextMode = state.mode ?? "light";
+			setMode(nextMode);
+			if (nextMode === "3d") {
+				const nextPitch = state.pitch ?? default3d.pitch;
+				const nextBearing = state.bearing ?? default3d.bearing;
+				setPitch(nextPitch);
+				setBearing(nextBearing);
+				applyCameraAngle(nextPitch, nextBearing);
+			} else {
+				applyCameraAngle(0, 0);
+			}
+			setRules(state.rules ?? noExclusions);
+			if (state.scope) {
+				const patch: Partial<typeof scope> = {};
+				if (state.scope.wards !== undefined) patch.wards = state.scope.wards;
+				if (state.scope.industry !== undefined)
+					patch.industry = state.scope.industry;
+				if (state.scope.radiusKm !== undefined)
+					patch.radiusKm = state.scope.radiusKm;
+				update(patch);
+			}
+			setPicked(state.picked ?? null);
+			setShortlist(state.shortlist ?? []);
+			setLimitHit(false);
+			if (state.loadRoads && !data.roads && roadState !== "loading") {
+				loadRoads();
+			}
+			if (state.scrollToSection && typeof document !== "undefined") {
+				const targetId = state.scrollToSection;
+				requestAnimationFrame(() => {
+					document
+						.querySelector(`[aria-labelledby="${targetId}"]`)
+						?.scrollIntoView({ behavior: "smooth", block: "start" });
+				});
+			}
+		},
+		[
+			applyCameraAngle,
+			data.roads,
+			default3d.bearing,
+			default3d.pitch,
+			loadRoads,
+			roadState,
+			update,
+		],
+	);
+
+	const getCurrentAtlasState = useCallback((): AtlasDemoState => {
+		return {
+			metric,
+			mode,
+			...(mode === "3d" ? { pitch, bearing } : {}),
+			rules: { ...rules },
+			scope: {
+				wards: [...scope.wards],
+				industry: scope.industry,
+				radiusKm: scope.radiusKm,
+			},
+			picked,
+			shortlist: shortlist.map((entry) => ({ ...entry })),
+			loadRoads: Boolean(data.roads),
+		};
+	}, [
+		bearing,
+		data.roads,
+		metric,
+		mode,
+		picked,
+		pitch,
+		rules,
+		scope.industry,
+		scope.radiusKm,
+		scope.wards,
+		shortlist,
+	]);
+
+	const handleResetDemoCase = useCallback(() => {
+		setMetric(initialMetric);
+		setMode("light");
+		setPitch(default3d.pitch);
+		setBearing(default3d.bearing);
+		applyCameraAngle(0, 0);
+		setRules(noExclusions);
+		setPicked(null);
+		setShortlist([]);
+		setLimitHit(false);
+		update({ wards: [], industry: "cafe", radiusKm: 0.5 });
+	}, [
+		applyCameraAngle,
+		default3d.bearing,
+		default3d.pitch,
+		initialMetric,
+		update,
+	]);
+
 	const handleMapReady = useCallback(
 		(live: WemapMap | null) => {
 			mapRef.current = live;
@@ -516,9 +636,13 @@ export function Atlas({
 	);
 
 	useEffect(() => {
-		setShortlist(readShortlist());
+		if (!readActiveMasterDemoCase()) {
+			setShortlist(readShortlist());
+		}
 		setRestored(true);
 	}, []);
+
+	useMasterDemoAutoApply("atlas", applyAtlasDemoCase);
 
 	useEffect(() => {
 		if (restored) writeShortlist(shortlist);
@@ -784,6 +908,15 @@ export function Atlas({
 
 	return (
 		<div className="hue-atlas">
+			<DemoCaseBar<AtlasDemoState>
+				locale={locale}
+				page="atlas"
+				cases={BUILT_IN_ATLAS_CASES}
+				validateState={validateAtlasDemoState}
+				onApplyCase={applyAtlasDemoCase}
+				getCurrentState={getCurrentAtlasState}
+				onReset={handleResetDemoCase}
+			/>
 			<section
 				className="hue-atlas-kpis"
 				aria-label={

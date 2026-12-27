@@ -1,0 +1,107 @@
+{
+  "id": "compare-multichannel-flood-cashflow",
+  "page": "compare",
+  "title": {
+    "vi": "Tài chính đa kênh (F03/F04/F07), Lũ lụt 30 → 23 ngày (F09) & Dòng tiền 24 tháng",
+    "en": "Multi-channel finance (F03/F04/F07), Flood 30 → 23 days (F09) & 24-month cashflow"
+  },
+  "question": {
+    "vi": "Với mặt bằng C (Lam Cafè, thuê 18 tr/tháng, 100 ly/ngày, 35.000 đ/ly), khi chuyển từ 0% lên 30% đơn online (phí 25%, đóng gói 3.000 đ) và chịu 7 ngày gián đoạn mưa lũ (30 → 23 ngày mở), hòa vốn và lãi vận hành biến động ra sao?",
+    "en": "For site C (Lam Cafè, 18M VND/mo rent, 100 cups/day at 35,000 VND), how do break-even and operating profit shift when moving from 0% to 30% online orders (25% fee, 3,000 VND packaging) and facing 7 flood-closure days (30 → 23 open days)?"
+  },
+  "expectedTakeaway": {
+    "vi": "Tại chỗ 0% online, C dẫn đầu tài chính: định phí 48 tr/tháng, hòa vốn 70 ly/ngày, thặng dư +21,0 tr/tháng, hoàn vốn 14,3 tháng (dòng tiền lũy kế tháng 24 đạt +204 tr). Khi 30% đơn qua sàn (phí 7,875 tr + đóng gói 2,7 tr), lãi tháng giảm còn +10,425 tr và hòa vốn tăng lên 83 ly/ngày. Nếu thêm 7 ngày lũ (30 → 23 ngày mở, giữ nguyên tiền thuê), doanh thu tụt từ 105 tr xuống 80,5 tr, lãi đảo chiều thành −3,2075 tr/tháng, hòa vốn vọt lên 108 ly/ngày.",
+    "en": "At 0% online (dine-in), C leads financially: 48M VND/mo fixed cost, 70 cups/day break-even, +21.0M VND/mo surplus, 14.3-month payback (+204M cumulative at month 24). At 30% online (7.875M fee + 2.7M packaging), profit halves to +10.425M and break-even rises to 83 cups/day. Adding 7 flood-closure days (30 → 23 open days, rent unchanged) cuts revenue from 105M to 80.5M and flips profit to −3.2075M/mo (108 cups/day break-even)."
+  },
+  "featuresCovered": [
+    "Tài chính A/B/C",
+    "Đa kênh 30% online",
+    "F09 Lũ 30→23 ngày",
+    "Dòng tiền 24 tháng"
+  ],
+  "state": {
+    "scope": {
+      "centers": [
+        {
+          "lon": 107.5983449,
+          "lat": 16.4695754
+        },
+        {
+          "lon": 107.5933372,
+          "lat": 16.4694958
+        },
+        {
+          "lon": 107.5909898,
+          "lat": 16.4581855
+        }
+      ],
+      "industry": "cafe",
+      "radiusKm": 0.5,
+      "wards": [
+        "19789"
+      ]
+    },
+    "weights": {
+      "demand": 40,
+      "competition": 35,
+      "access": 25
+    },
+    "activeTab": "finance",
+    "desktopPair": [
+      0,
+      2
+    ],
+    "finance": [
+      {
+        "rent": 12000000,
+        "fitOut": 300000000,
+        "payroll": 25000000,
+        "utilities": 3000000,
+        "operations": 2000000,
+        "price": 35000,
+        "variableCost": 12000,
+        "days": 30,
+        "orders": 90
+      },
+      {
+        "rent": 28000000,
+        "fitOut": 300000000,
+        "payroll": 25000000,
+        "utilities": 3000000,
+        "operations": 2000000,
+        "price": 35000,
+        "variableCost": 12000,
+        "days": 30,
+        "orders": 105
+      },
+      {
+        "rent": 18000000,
+        "fitOut": 300000000,
+        "payroll": 25000000,
+        "utilities": 3000000,
+        "operations": 2000000,
+        "price": 35000,
+        "variableCost": 12000,
+        "days": 30,
+        "orders": 100
+      }
+    ],
+    "cashFlowHorizon": 24,
+    "rampUpEnabled": true,
+    "seasonalityEnabled": true,
+    "floodClosureDays": 7,
+    "channelScenario": {
+      "siteIndex": 2,
+      "channel": "hybrid",
+      "onlineSharePct": 30,
+      "platformFeePct": 25,
+      "packagingVnd": 3000,
+      "maxOrdersPerDay": 130,
+      "profitTargetVnd": 0,
+      "floodDays": 7,
+      "floodOrderDeltaPct": 0
+    },
+    "loadRoads": true,
+    "scrollToSection": "study-compare-finance"
+  }
+}

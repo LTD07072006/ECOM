@@ -1,0 +1,215 @@
+{
+	"schemaVersion": 1,
+	"page": "compare",
+	"cases": [
+		{
+			"id": "compare-case-study-500m-top3",
+			"page": "compare",
+			"title": {
+				"vi": "Case study A/B/C 500 m, công thức 40/35/25 & giải thích Top 3",
+				"en": "Case study A/B/C at 500 m, 40/35/25 formula & Top-3 explainability"
+			},
+			"question": {
+				"vi": "Với công thức GIS 40/35/25 ở bán kính 500 m tại Phường Thuận Hóa, giữa Mọt (A), Highlands 38 Lê Lợi (B) và Lam Cafè 100 Nguyễn Huệ (C), mặt bằng nào dẫn đầu và vì sao?",
+				"en": "Under the 40/35/25 GIS formula at 500 m in Thuận Hóa Ward, which of Mọt (A), Highlands 38 Lê Lợi (B), and Lam Cafè 100 Nguyễn Huệ (C) leads and why?"
+			},
+			"expectedTakeaway": {
+				"vi": "Ở vòng 500 m (40/35/25), C (Lam Cafè — 100 Nguyễn Huệ) dẫn đầu với 61,84 điểm (Nhu cầu 97,4 · Cạnh tranh 5,3 với 14 quán · Tiếp cận 84,2), vượt A (Mọt: 59,87 điểm; 41 quán) 1,97 điểm và B (Highlands: 53,29 điểm; 43 quán) 8,55 điểm. Trên ma trận độ nhạy 4×5 (20 cấu hình hợp lệ), C thắng 10/20 (1 hòa), A thắng 9/20 (1 hòa) và B thắng 0/20.",
+				"en": "At 500 m (40/35/25), C (Lam Cafè — 100 Nguyễn Huệ) leads at 61.84 (Demand 97.4 · Competition 5.3 with 14 cafés · Access 84.2), ahead of A (Mọt: 59.87; 41 cafés) by 1.97 pts and B (Highlands: 53.29; 43 cafés) by 8.55 pts. Across the 4×5 sensitivity matrix (20 valid configs), C wins 10/20 (1 tie), A wins 9/20 (1 tie), and B wins 0/20."
+			},
+			"featuresCovered": [
+				"A/B/C 500 m",
+				"Công thức 40/35/25",
+				"F02 Top 3",
+				"Ma trận 4×5"
+			],
+			"state": {
+				"scope": {
+					"centers": [
+						{ "lon": 107.5983449, "lat": 16.4695754 },
+						{ "lon": 107.5933372, "lat": 16.4694958 },
+						{ "lon": 107.5909898, "lat": 16.4581855 }
+					],
+					"industry": "cafe",
+					"radiusKm": 0.5,
+					"wards": ["19789"]
+				},
+				"weights": { "demand": 40, "competition": 35, "access": 25 },
+				"activeTab": "overview",
+				"desktopPair": [0, 2],
+				"whyExpanded": true,
+				"dasymetricOpen": true,
+				"loadRoads": true,
+				"scrollToSection": "compare-why-score"
+			}
+		},
+		{
+			"id": "compare-radius-1km-reversal-radar",
+			"page": "compare",
+			"title": {
+				"vi": "Độ nhạy bán kính 1 km, đảo hạng (< 1 điểm) & Radar/Giao vùng",
+				"en": "1 km radius sensitivity, rank flip (< 1 pt) & Radar/Overlap"
+			},
+			"question": {
+				"vi": "Khi mở rộng bán kính từ 500 m lên 1 km cho cùng 3 điểm A/B/C, thứ hạng có đảo chiều không, biên cách biệt còn bao nhiêu và vùng phục vụ giao nhau thế nào?",
+				"en": "When expanding the radius from 500 m to 1 km for the same three sites A/B/C, does the ranking flip, how wide is the margin, and how much do their catchments overlap?"
+			},
+			"expectedTakeaway": {
+				"vi": "Ở bán kính 1 km (40/35/25), thứ hạng đảo chiều: A (Mọt) vươn lên 63,16 điểm, vượt B (Highlands: 62,70; 100 quán) và C (Lam Cafè: 62,50; 73 quán). Biên cách biệt cả Top 3 thu hẹp còn 0,66 điểm (< 1,00 điểm), kích hoạt cảnh báo F02 rằng chỉ số GIS đơn lẻ không đủ để chốt vị trí nếu chưa kiểm tra giá thuê và thực địa. Hai vòng 1 km của A–B giao nhau tới 66,4% (cách 0,53 km), trong khi A–C chỉ giao 14,9% (cách 1,49 km).",
+				"en": "At 1 km (40/35/25), the ranking flips: A (Mọt) rises to 63.16, edging out B (Highlands: 62.70; 100 cafés) and C (Lam Cafè: 62.50; 73 cafés). The Top-3 spread narrows to 0.66 pts (< 1.00 pt), triggering the F02 narrow-margin warning that GIS scores alone cannot pick a winner without rent and field checks. A–B's 1 km circles overlap by 66.4% (0.53 km apart), versus 14.9% for A–C (1.49 km apart)."
+			},
+			"featuresCovered": [
+				"Bán kính 1 km",
+				"Đảo hạng < 1 điểm",
+				"Biểu đồ Radar",
+				"Giao vùng"
+			],
+			"state": {
+				"scope": {
+					"centers": [
+						{ "lon": 107.5983449, "lat": 16.4695754 },
+						{ "lon": 107.5933372, "lat": 16.4694958 },
+						{ "lon": 107.5909898, "lat": 16.4581855 }
+					],
+					"industry": "cafe",
+					"radiusKm": 1,
+					"wards": ["19789"]
+				},
+				"weights": { "demand": 40, "competition": 35, "access": 25 },
+				"activeTab": "market",
+				"desktopPair": [0, 2],
+				"catchmentMode": "walking",
+				"walkingMinutes": 10,
+				"loadRoads": true,
+				"scrollToSection": "study-compare-radar"
+			}
+		},
+		{
+			"id": "compare-multichannel-flood-cashflow",
+			"page": "compare",
+			"title": {
+				"vi": "Tài chính đa kênh (F03/F04/F07), Lũ lụt 30 → 23 ngày (F09) & Dòng tiền 24 tháng",
+				"en": "Multi-channel finance (F03/F04/F07), Flood 30 → 23 days (F09) & 24-month cashflow"
+			},
+			"question": {
+				"vi": "Với mặt bằng C (Lam Cafè, thuê 18 tr/tháng, 100 ly/ngày, 35.000 đ/ly), khi chuyển từ 0% lên 30% đơn online (phí 25%, đóng gói 3.000 đ) và chịu 7 ngày gián đoạn mưa lũ (30 → 23 ngày mở), hòa vốn và lãi vận hành biến động ra sao?",
+				"en": "For site C (Lam Cafè, 18M VND/mo rent, 100 cups/day at 35,000 VND), how do break-even and operating profit shift when moving from 0% to 30% online orders (25% fee, 3,000 VND packaging) and facing 7 flood-closure days (30 → 23 open days)?"
+			},
+			"expectedTakeaway": {
+				"vi": "Tại chỗ 0% online, C dẫn đầu tài chính: định phí 48 tr/tháng, hòa vốn 70 ly/ngày, thặng dư +21,0 tr/tháng, hoàn vốn 14,3 tháng (dòng tiền lũy kế tháng 24 đạt +204 tr). Khi 30% đơn qua sàn (phí 7,875 tr + đóng gói 2,7 tr), lãi tháng giảm còn +10,425 tr và hòa vốn tăng lên 83 ly/ngày. Nếu thêm 7 ngày lũ (30 → 23 ngày mở, giữ nguyên tiền thuê), doanh thu tụt từ 105 tr xuống 80,5 tr, lãi đảo chiều thành −3,2075 tr/tháng, hòa vốn vọt lên 108 ly/ngày.",
+				"en": "At 0% online (dine-in), C leads financially: 48M VND/mo fixed cost, 70 cups/day break-even, +21.0M VND/mo surplus, 14.3-month payback (+204M cumulative at month 24). At 30% online (7.875M fee + 2.7M packaging), profit halves to +10.425M and break-even rises to 83 cups/day. Adding 7 flood-closure days (30 → 23 open days, rent unchanged) cuts revenue from 105M to 80.5M and flips profit to −3.2075M/mo (108 cups/day break-even)."
+			},
+			"featuresCovered": [
+				"Tài chính A/B/C",
+				"Đa kênh 30% online",
+				"F09 Lũ 30→23 ngày",
+				"Dòng tiền 24 tháng"
+			],
+			"state": {
+				"scope": {
+					"centers": [
+						{ "lon": 107.5983449, "lat": 16.4695754 },
+						{ "lon": 107.5933372, "lat": 16.4694958 },
+						{ "lon": 107.5909898, "lat": 16.4581855 }
+					],
+					"industry": "cafe",
+					"radiusKm": 0.5,
+					"wards": ["19789"]
+				},
+				"weights": { "demand": 40, "competition": 35, "access": 25 },
+				"activeTab": "finance",
+				"desktopPair": [0, 2],
+				"finance": [
+					{
+						"rent": 12000000,
+						"fitOut": 300000000,
+						"payroll": 25000000,
+						"utilities": 3000000,
+						"operations": 2000000,
+						"price": 35000,
+						"variableCost": 12000,
+						"days": 30,
+						"orders": 90
+					},
+					{
+						"rent": 28000000,
+						"fitOut": 300000000,
+						"payroll": 25000000,
+						"utilities": 3000000,
+						"operations": 2000000,
+						"price": 35000,
+						"variableCost": 12000,
+						"days": 30,
+						"orders": 105
+					},
+					{
+						"rent": 18000000,
+						"fitOut": 300000000,
+						"payroll": 25000000,
+						"utilities": 3000000,
+						"operations": 2000000,
+						"price": 35000,
+						"variableCost": 12000,
+						"days": 30,
+						"orders": 100
+					}
+				],
+				"cashFlowHorizon": 24,
+				"rampUpEnabled": true,
+				"seasonalityEnabled": true,
+				"floodClosureDays": 7,
+				"channelScenario": {
+					"siteIndex": 2,
+					"channel": "hybrid",
+					"onlineSharePct": 30,
+					"platformFeePct": 25,
+					"packagingVnd": 3000,
+					"maxOrdersPerDay": 130,
+					"profitTargetVnd": 0,
+					"floodDays": 7,
+					"floodOrderDeltaPct": 0
+				},
+				"loadRoads": true,
+				"scrollToSection": "study-compare-finance"
+			}
+		},
+		{
+			"id": "compare-thin-sample-pdf-report",
+			"page": "compare",
+			"title": {
+				"vi": "Cảnh báo mẫu mỏng & Báo cáo 1 trang A4 PDF (F10)",
+				"en": "Thin-sample caveat & 1-page A4 PDF report (F10)"
+			},
+			"question": {
+				"vi": "Vì sao A (Cà phê Chân Cầu) đạt 70,07 điểm trước B (Mọt: 59,87 điểm) ở vòng 500 m nhưng hệ thống vẫn gắn cảnh báo mẫu mỏng và đưa rõ giới hạn dữ liệu vào bản xuất PDF A4?",
+				"en": "Why does A (Cà phê Chân Cầu) score 70.07 over B (Mọt: 59.87) at 500 m while still carrying a thin-sample warning and explicit data caveats in the A4 PDF report?"
+			},
+			"expectedTakeaway": {
+				"vi": "A (Cà phê Chân Cầu) đạt 70,07 điểm nhưng chỉ ghi nhận 1 quán cà phê OSM trong vòng 500 m (dưới ngưỡng 10 đối thủ), nên hệ thống bật cảnh báo mẫu mỏng: không được kết luận cạnh tranh thấp khi dữ liệu OSM thưa. B (Mọt) đạt 59,87 điểm nhưng có mẫu dày (41 quán cà phê). Tab Báo cáo gom điểm số, giới hạn dữ liệu và sẵn sàng xuất bản PDF A4 1 trang (F10).",
+				"en": "A (Cà phê Chân Cầu) scores 70.07 but records only 1 OSM café within 500 m (below the 10-competitor floor), triggering the thin-sample caveat: sparse OSM data never proves low competition. B (Mọt) scores 59.87 with a dense sample (41 cafés). The Report tab consolidates scores and caveats for 1-page A4 PDF export (F10)."
+			},
+			"featuresCovered": [
+				"Cảnh báo mẫu mỏng",
+				"So sánh A/B",
+				"Top 5 sàng lọc",
+				"F10 PDF A4"
+			],
+			"state": {
+				"scope": {
+					"centers": [
+						{ "lon": 107.5616013, "lat": 16.4539007 },
+						{ "lon": 107.5983449, "lat": 16.4695754 }
+					],
+					"industry": "cafe",
+					"radiusKm": 0.5,
+					"wards": ["19789"]
+				},
+				"weights": { "demand": 40, "competition": 35, "access": 25 },
+				"activeTab": "report",
+				"topOpen": true,
+				"loadRoads": true,
+				"scrollToSection": "hue-compare-report"
+			}
+		}
+	]
+}

@@ -76,6 +76,15 @@ import {
 	useResearchFlowState,
 } from "../research-flow";
 import { buildScopeKey } from "../research-flow/brief";
+import customersCasesBundle from "../demo-cases/customers-cases.json";
+import { DemoCaseBar } from "../demo-cases/DemoCaseBar";
+import {
+	type CustomersDemoState,
+	type HueDemoCase,
+	parseDemoCaseJson,
+	validateCustomersDemoState,
+} from "../demo-cases/schema";
+import { useMasterDemoAutoApply } from "../demo-cases/storage";
 import { CaseStudyEvidenceSection } from "./CaseStudyEvidenceSection";
 import { placeDetail } from "./point-readout";
 // `./study` (props, demo centres) and `./StudyMap` (the shared map wrapper) are
@@ -495,6 +504,16 @@ export function selectedWardLabels(
  * the hypotheses and questions a field visit can answer. The parent owns the
  * page frame, the data and the AI; this page only shows counts it can name.
  */
+const BUILT_IN_CUSTOMERS_CASES: readonly HueDemoCase<CustomersDemoState>[] =
+	(() => {
+		const parsed = parseDemoCaseJson(
+			JSON.stringify(customersCasesBundle),
+			"customers",
+			validateCustomersDemoState,
+		);
+		return parsed.ok ? parsed.cases : [];
+	})();
+
 export function Customers({
 	locale,
 	loadRoads,
@@ -929,6 +948,76 @@ export function Customers({
 		),
 	);
 
+	const applyCustomersDemoCase = (
+		demoCase: HueDemoCase<CustomersDemoState>,
+	) => {
+		const { state } = demoCase;
+		const nextCenters = state.scope.centers.slice(0, 2);
+		update({
+			centers: nextCenters,
+			industry: state.scope.industry,
+			radiusKm: state.scope.radiusKm,
+			wards: state.scope.wards ? [...state.scope.wards] : [],
+		});
+		setMode(state.mode ?? "heat");
+		setSources(
+			state.sources ? { ...defaultSources, ...state.sources } : defaultSources,
+		);
+		setActive(
+			Math.min(state.activeIndex ?? 0, Math.max(0, nextCenters.length - 1)),
+		);
+		setIsochroneEnabled(state.isochroneEnabled ?? true);
+		setCosting(state.costing ?? "auto");
+		setGapGroupFilter(state.gapGroupFilter ?? "all");
+		setShowAllGapWards(state.showAllGapWards ?? false);
+		setSelected(null);
+		setFocusedPoi(null);
+		setArmed(false);
+		if (nextCenters.length === 2) {
+			setFitNonce((v) => v + 1);
+		}
+		if (state.scrollToSection && typeof document !== "undefined") {
+			const targetId = state.scrollToSection;
+			requestAnimationFrame(() => {
+				document
+					.getElementById(targetId)
+					?.scrollIntoView({ behavior: "smooth", block: "start" });
+			});
+		}
+	};
+
+	const getCurrentCustomersState = (): CustomersDemoState => ({
+		scope: {
+			centers: scope.centers.slice(0, 2).map((pt) => ({ ...pt })),
+			industry: scope.industry,
+			radiusKm: scope.radiusKm,
+			wards: [...scope.wards],
+		},
+		mode,
+		sources: { ...sources },
+		activeIndex: active === 1 ? 1 : 0,
+		isochroneEnabled,
+		costing,
+		gapGroupFilter,
+		showAllGapWards,
+	});
+
+	const handleResetDemoCase = () => {
+		update({ centers: [], industry: "cafe", radiusKm: 0.5, wards: [] });
+		setMode("heat");
+		setSources(defaultSources);
+		setActive(0);
+		setSelected(null);
+		setFocusedPoi(null);
+		setArmed(false);
+		setIsochroneEnabled(true);
+		setCosting("auto");
+		setGapGroupFilter("all");
+		setShowAllGapWards(false);
+	};
+
+	useMasterDemoAutoApply("customers", applyCustomersDemoCase);
+
 	return (
 		<>
 			{activeCentre ? (
@@ -964,6 +1053,15 @@ export function Customers({
 					/>
 				</div>
 			) : null}
+			<DemoCaseBar<CustomersDemoState>
+				locale={locale}
+				page="customers"
+				cases={BUILT_IN_CUSTOMERS_CASES}
+				validateState={validateCustomersDemoState}
+				onApplyCase={applyCustomersDemoCase}
+				getCurrentState={getCurrentCustomersState}
+				onReset={handleResetDemoCase}
+			/>
 			<header className="hue-customers-intro">
 				<div>
 					<p>

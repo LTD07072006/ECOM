@@ -1,0 +1,54 @@
+{
+  "id": "atlas-two-banks-access",
+  "page": "atlas",
+  "title": {
+    "vi": "So sánh hai bờ & mật độ kiệt, ngõ",
+    "en": "Two banks & alley density comparison"
+  },
+  "question": {
+    "vi": "Bờ Bắc và bờ Nam sông Hương khác nhau thế nào về mạng đường phố và mật độ kiệt, ngõ khi mở quán ăn?",
+    "en": "How do the North and South banks of the Hương River differ in street and alley density?"
+  },
+  "expectedTakeaway": {
+    "vi": "Lớp đường được tải tự động để tính mật độ kiệt, ngõ: Thuận Hóa (bờ Nam) đạt 1,50 km/km² (#1 toàn TP), cao hơn Phú Xuân (bờ Bắc) 0,43 km/km² dù đường chính ngang nhau (~20,4 km/km²).",
+    "en": "Loads roads on demand for alley density: Thuận Hóa (South) reaches 1.50 km/km² (#1 citywide), above Phú Xuân (North) at 0.43 km/km² despite similar street density (~20.4 km/km²)."
+  },
+  "featuresCovered": [
+    "Tải lớp đường",
+    "Kiệt/ngõ",
+    "Hai bờ sông"
+  ],
+  "state": {
+    "metric": "alleyDensity",
+    "mode": "light",
+    "rules": {
+      "population": null,
+      "density": null,
+      "poiDensity": null,
+      "coverage": null,
+      "requireData": false
+    },
+    "scope": {
+      "wards": [
+        "19789",
+        "19753",
+        "19777"
+      ],
+      "industry": "restaurant",
+      "radiusKm": 0.5
+    },
+    "picked": "19753",
+    "shortlist": [
+      {
+        "code": "19753",
+        "reason": "Bờ Bắc sông Hương: đường phố 20,33 km/km², kiệt/ngõ 0,43 km/km² — dễ tiếp cận bằng xe lớn."
+      },
+      {
+        "code": "19789",
+        "reason": "Bờ Nam sông Hương: đường phố 20,44 km/km², kiệt/ngõ 1,50 km/km² (#1 toàn TP) — nhiều hẻm sâu cần khảo sát thực địa."
+      }
+    ],
+    "loadRoads": true,
+    "scrollToSection": "hue-atlas-banks"
+  }
+}

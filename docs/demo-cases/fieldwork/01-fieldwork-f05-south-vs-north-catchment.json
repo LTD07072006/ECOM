@@ -1,0 +1,124 @@
+{
+  "id": "fieldwork-f05-south-vs-north-catchment",
+  "page": "fieldwork",
+  "title": {
+    "vi": "Vùng đi bộ F05 (5/10/15 phút) Bờ Nam vs Bờ Bắc",
+    "en": "F05 non-overlapping 5/10/15 min walking rings: South vs North bank"
+  },
+  "question": {
+    "vi": "Tại Lam Cafè (Bờ Nam), vùng đi bộ 5/10/15 phút theo mạng đường (4,5 km/h) có bao nhiêu đối thủ, trường học và cơ sở kinh doanh so với ước lượng đường tròn và đầu bắc Cầu Trường Tiền (Bờ Bắc)?",
+    "en": "At Lam Cafè (South bank), how many competitors, schools, and businesses sit inside the 5/10/15 min street-network walking rings (4.5 km/h) versus radius fallback and the North bank of Trường Tiền Bridge?"
+  },
+  "expectedTakeaway": {
+    "vi": "Bờ Nam (Lam Cafè): 0–5 phút có 5 quán · 0 trường · 13 CSKD; 5–10 phút thêm 12 quán · 2 trường · 36 CSKD; 10–15 phút thêm 50 quán · 2 trường · 66 CSKD → tổng ≤15 phút là 67 quán · 4 trường · 115 CSKD (fallback thiếu đường: 92 quán). Bờ Bắc (Highlands đầu bắc Cầu Trường Tiền) chỉ đạt 64 quán (2+11+51) · 2 trường · 57 CSKD so với 107 quán fallback do sông Hương và thành nội cắt dòng đi bộ.",
+    "en": "South bank (Lam Cafè): 0–5 min = 5 cafés · 0 schools · 13 businesses; 5–10 min = +12 · 2 · 36; 10–15 min = +50 · 2 · 66 → ≤15 min total of 67 cafés · 4 schools · 115 businesses (fallback: 92 cafés). North bank (Highlands north of Trường Tiền Bridge) yields 64 cafés (2+11+51) · 2 schools · 57 businesses vs 107 fallback because the river and Citadel walls constrain walking."
+  },
+  "featuresCovered": [
+    "F05 Vùng đi bộ",
+    "Bờ Nam vs Bờ Bắc",
+    "Fallback thiếu đường",
+    "Đếm không trùng"
+  ],
+  "state": {
+    "scope": {
+      "centers": [
+        {
+          "lon": 107.5983449,
+          "lat": 16.4695754
+        },
+        {
+          "lon": 107.5933372,
+          "lat": 16.4694958
+        },
+        {
+          "lon": 107.5909898,
+          "lat": 16.4581855
+        }
+      ],
+      "industry": "cafe",
+      "radiusKm": 0.5,
+      "wards": [
+        "19789",
+        "19753"
+      ]
+    },
+    "bridgeName": null,
+    "showCatchment": true,
+    "loadRoads": true,
+    "activeAnchor": {
+      "kind": "stop",
+      "id": "node/6448927585",
+      "slot": "C",
+      "label": "Lam Cafè",
+      "coordinates": {
+        "lon": 107.5909898,
+        "lat": 16.4581855
+      }
+    },
+    "workingPoint": {
+      "lon": 107.5909898,
+      "lat": 16.4581855
+    },
+    "stops": [
+      {
+        "dataset": "pois",
+        "id": "node/6448927585",
+        "access": false,
+        "parking": false,
+        "delivery": "",
+        "rent": "",
+        "frontage": null,
+        "footfall": {
+          "morning": null,
+          "midday": null,
+          "evening": null
+        },
+        "notes": "",
+        "mapAttributes": {
+          "source": "map",
+          "slot": "C",
+          "poiId": "node/6448927585",
+          "name": "Lam Cafè",
+          "coordinates": {
+            "lon": 107.5909898,
+            "lat": 16.4581855
+          },
+          "ward": "19789",
+          "wardName": "Thuận Hóa",
+          "industry": "cafe",
+          "radiusKm": 0.5
+        }
+      },
+      {
+        "dataset": "pois",
+        "id": "node/13410370101",
+        "access": false,
+        "parking": false,
+        "delivery": "",
+        "rent": "",
+        "frontage": null,
+        "footfall": {
+          "morning": null,
+          "midday": null,
+          "evening": null
+        },
+        "notes": "",
+        "mapAttributes": {
+          "source": "map",
+          "poiId": "node/13410370101",
+          "name": "Highlands Coffee (Đầu bắc Cầu Trường Tiền)",
+          "coordinates": {
+            "lon": 107.5871,
+            "lat": 16.4712
+          },
+          "ward": "19753",
+          "wardName": "Phú Xuân",
+          "industry": "cafe",
+          "radiusKm": 0.5
+        }
+      }
+    ],
+    "originKey": "preset:truong-tien",
+    "scrollToSection": "hue-fieldwork-catchment"
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "id": "compare-radius-1km-reversal-radar",
+  "page": "compare",
+  "title": {
+    "vi": "Độ nhạy bán kính 1 km, đảo hạng (< 1 điểm) & Radar/Giao vùng",
+    "en": "1 km radius sensitivity, rank flip (< 1 pt) & Radar/Overlap"
+  },
+  "question": {
+    "vi": "Khi mở rộng bán kính từ 500 m lên 1 km cho cùng 3 điểm A/B/C, thứ hạng có đảo chiều không, biên cách biệt còn bao nhiêu và vùng phục vụ giao nhau thế nào?",
+    "en": "When expanding the radius from 500 m to 1 km for the same three sites A/B/C, does the ranking flip, how wide is the margin, and how much do their catchments overlap?"
+  },
+  "expectedTakeaway": {
+    "vi": "Ở bán kính 1 km (40/35/25), thứ hạng đảo chiều: A (Mọt) vươn lên 63,16 điểm, vượt B (Highlands: 62,70; 100 quán) và C (Lam Cafè: 62,50; 73 quán). Biên cách biệt cả Top 3 thu hẹp còn 0,66 điểm (< 1,00 điểm), kích hoạt cảnh báo F02 rằng chỉ số GIS đơn lẻ không đủ để chốt vị trí nếu chưa kiểm tra giá thuê và thực địa. Hai vòng 1 km của A–B giao nhau tới 66,4% (cách 0,53 km), trong khi A–C chỉ giao 14,9% (cách 1,49 km).",
+    "en": "At 1 km (40/35/25), the ranking flips: A (Mọt) rises to 63.16, edging out B (Highlands: 62.70; 100 cafés) and C (Lam Cafè: 62.50; 73 cafés). The Top-3 spread narrows to 0.66 pts (< 1.00 pt), triggering the F02 narrow-margin warning that GIS scores alone cannot pick a winner without rent and field checks. A–B's 1 km circles overlap by 66.4% (0.53 km apart), versus 14.9% for A–C (1.49 km apart)."
+  },
+  "featuresCovered": [
+    "Bán kính 1 km",
+    "Đảo hạng < 1 điểm",
+    "Biểu đồ Radar",
+    "Giao vùng"
+  ],
+  "state": {
+    "scope": {
+      "centers": [
+        {
+          "lon": 107.5983449,
+          "lat": 16.4695754
+        },
+        {
+          "lon": 107.5933372,
+          "lat": 16.4694958
+        },
+        {
+          "lon": 107.5909898,
+          "lat": 16.4581855
+        }
+      ],
+      "industry": "cafe",
+      "radiusKm": 1,
+      "wards": [
+        "19789"
+      ]
+    },
+    "weights": {
+      "demand": 40,
+      "competition": 35,
+      "access": 25
+    },
+    "activeTab": "market",
+    "desktopPair": [
+      0,
+      2
+    ],
+    "catchmentMode": "walking",
+    "walkingMinutes": 10,
+    "loadRoads": true,
+    "scrollToSection": "study-compare-radar"
+  }
+}
