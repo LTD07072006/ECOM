@@ -1,6 +1,7 @@
 name: Release checks
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -10,12 +11,12 @@ permissions:
 
 jobs:
   browser:
-    name: Browser tests (${{ matrix.shard }}/4)
+    name: Browser tests (${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       REQUIRE_RELEASE_APPROVAL: "0"
@@ -23,7 +24,8 @@ jobs:
       E2E_BASE_URL: http://127.0.0.1:3000
       INQUIRY_PRIVACY_CONTROLLER: ECOM test operator
       INQUIRY_PRIVACY_EMAIL: privacy@example.test
-      ECOM_E2E_SHARD: ${{ matrix.shard }}/4
+      ECOM_E2E_SHARD: ${{ matrix.shard }}/8
+      ECOM_E2E_FAST: ${{ github.event_name != 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -94,12 +96,10 @@ jobs:
         if: always()
         run: docker rm -f ecom-release-db || true
 
-  required:
-    name: Required release checks
-    needs: [hue-quality, browser]
-    if: ${{ !cancelled() }}
+  package:
+    name: Build, test and scan containers
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 20
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       REQUIRE_RELEASE_APPROVAL: "0"
@@ -108,11 +108,6 @@ jobs:
       INQUIRY_PRIVACY_CONTROLLER: ECOM test operator
       INQUIRY_PRIVACY_EMAIL: privacy@example.test
     steps:
-      - name: Require passing data quality and browser tests
-        if: >-
-          needs.hue-quality.result != 'success' ||
-          needs.browser.result != 'success'
-        run: exit 1
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
@@ -178,6 +173,37 @@ jobs:
           zstd -T0 -19 --long=27 "$RUNNER_TEMP/ecom-app-raw.tar" \
             -o "$RUNNER_TEMP/ecom-image/ecom-app.tar.zst"
           ls -lh "$RUNNER_TEMP/ecom-image"
+      - name: Stage the scanned image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ecom-candidate
+          path: ${{ runner.temp }}/ecom-image/ecom-app.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - name: Stop disposable PostgreSQL
+        if: always()
+        run: docker rm -f ecom-release-db || true
+
+  required:
+    name: Required release checks
+    needs: [hue-quality, browser, package]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require every check to pass
+        run: |
+          test "${{ needs.hue-quality.result }}" = success
+          test "${{ needs.browser.result }}" = success
+          test "${{ needs.package.result }}" = success
+      - name: Download the scanned image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: ecom-candidate
+          path: ${{ runner.temp }}/ecom-image
       - name: Upload the production image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -187,9 +213,6 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
-      - name: Stop disposable PostgreSQL
-        if: always()
-        run: docker rm -f ecom-release-db || true
 
   hue-quality:
     name: Huế data quality gate (HUE-25)
