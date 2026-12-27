@@ -5066,6 +5066,11 @@ export function Compare({
 						</table>
 					</div>
 				</details>
+				<p className="hue-hint">
+					{vi
+						? "Chỉ số sàng lọc từ dữ liệu đã công bố; không phải dự báo doanh thu hoặc lưu lượng khách."
+						: "Published screening data, not a revenue or footfall forecast."}
+				</p>
 			</section>
 
 			{/* ====================== 4. COMPACT DIFFERENCE TABLE ====================== */}

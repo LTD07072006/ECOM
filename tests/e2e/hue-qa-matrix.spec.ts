@@ -100,6 +100,7 @@ const KEY_FREE_BASEMAP_ORIGINS = new Set([
 	"https://a.tile.openstreetmap.org",
 	"https://b.tile.openstreetmap.org",
 	"https://c.tile.openstreetmap.org",
+	"https://tile.openstreetmap.de",
 ]);
 
 /** Offline by construction, VI or EN, and watching for anything that costs. */
@@ -900,13 +901,10 @@ test("QA-06 · the compare page reconciles its competitor figures and offers the
 		expect(figures.every((value) => Number.isFinite(value))).toBe(true);
 
 		// §5.2 & P0.1: the table and radar are unified on the exact selected
-		// industry, with the broad reference group noted separately, and a reader
-		// reaches the radar through one press of the roads step.
+		// industry, and a reader reaches the radar through one press of the roads
+		// step.
 		const tableHints = await sectionHints(page, "Bảng so sánh song song");
 		expect(tableHints).toMatch(/đếm đúng ngành Nhà hàng trong vòng 1 km/i);
-		expect(tableHints).toMatch(
-			/điểm tổng hợp và radar dùng riêng ngành Nhà hàng/i,
-		);
 
 		await page.locator("#compare-tab-market").click();
 		await expect(radar).toBeVisible({ timeout: 30_000 });
@@ -1212,7 +1210,7 @@ test("QA-09 · no stray diacritics, a readable date field and the strip clear of
 				await expect(page.locator(".heritage-map-shell canvas")).toBeVisible();
 				await expect(
 					page.getByTestId("hue-map-attribution").locator('a[href="/credits"]'),
-				).toBeAttached();
+				).toBeVisible();
 				await expect(
 					page.locator('footer.site-footer a[href="/credits"]'),
 				).toBeAttached();

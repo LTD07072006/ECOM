@@ -64,7 +64,7 @@ const copy: Record<Locale, Copy> = {
 			density: "Mật độ dân số",
 			roads: "Đoạn đường",
 			pois: "POI (có tên / tổng)",
-			companies: "Cơ sở kinh doanh",
+			companies: "Cơ sở kinh doanh mẫu",
 		},
 		units: {
 			population: "người",

@@ -91,7 +91,7 @@ describe("WeMap is a lazy genuine 2D SDK source", () => {
 		expect(source).toContain("WeMap could not be loaded");
 		// The credit line follows the active source.
 		expect(source).toContain(
-			'provider={activeSource === "wemap" ? "wemap" : "local"}',
+			'provider={activeSource === "codoco" ? "local" : activeSource}',
 		);
 	});
 

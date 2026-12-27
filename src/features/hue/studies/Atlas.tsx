@@ -761,7 +761,7 @@ export function Atlas({
 					: "Layer unavailable",
 		},
 		{
-			label: locale === "vi" ? "Cơ sở kinh doanh" : "Businesses",
+			label: locale === "vi" ? "Cơ sở kinh doanh mẫu" : "Sample establishments",
 			value:
 				sampleBusinesses === null
 					? "—"
@@ -1651,7 +1651,9 @@ export function Atlas({
 						<div className="hue-atlas-scroll">
 							<table className="hue-atlas-table">
 								<caption>
-									{locale === "vi" ? "Quy mô sinh viên" : "Student enrollment"}
+									{locale === "vi"
+										? "Quy mô sinh viên 2024–2025"
+										: "Student enrollment 2024–2025"}
 								</caption>
 								<thead>
 									<tr>
@@ -1688,8 +1690,8 @@ export function Atlas({
 					<section aria-labelledby="hue-atlas-context-macro">
 						<h3 id="hue-atlas-context-macro">
 							{locale === "vi"
-								? "Sức mua vĩ mô cấp thành phố"
-								: "City macro purchasing power"}
+								? "Sức mua vĩ mô cấp thành phố (NSO 2025)"
+								: "City macro purchasing power (NSO 2025)"}
 						</h3>
 						<dl className="hue-atlas-facts">
 							<div>

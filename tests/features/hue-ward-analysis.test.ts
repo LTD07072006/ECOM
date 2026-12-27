@@ -264,7 +264,7 @@ describe("compareCsv", () => {
 		expect(headers).toContain("POI (điểm)");
 		expect(headers).toContain("Kỳ dữ liệu — Điểm dịch vụ (POI)");
 		expect(headers).toContain("Phạm vi lọc");
-		expect(lines[1]).toContain("Hồ sơ sắp xếp đơn vị hành chính");
+		expect(lines[1]).toContain("Hồ sơ sắp xếp đơn vị hành chính 2025");
 		expect(lines[1]).toContain("03/12/2026");
 		// Group columns sit between coverage and the period.
 		expect(headers).toContain("Giáo dục (điểm)");

@@ -549,9 +549,19 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 		.click();
 	await canvas.focus();
 	await page.keyboard.press("ArrowRight");
-	await page.waitForTimeout(600);
 	const readout = page.locator(".hue-readout-value");
-	const center = await readout.innerText();
+	// The camera eases after the key press; compare only once it has stopped.
+	let center = "";
+	await expect
+		.poll(
+			async () => {
+				const previous = center;
+				center = await readout.innerText();
+				return center === previous;
+			},
+			{ intervals: [600] },
+		)
+		.toBe(true);
 	if (wemapAvailable) {
 		await selectHueBasemap(page, "wemap");
 		await expect.poll(tileCount).toBeGreaterThan(beforeSwitch);

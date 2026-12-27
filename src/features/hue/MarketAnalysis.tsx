@@ -326,7 +326,7 @@ export function MarketAnalysis({
 											? locale === "vi"
 												? "Chưa vẽ được lớp nhiệt"
 												: "Heat layer unavailable"
-											: ""
+											: fill(text.mapCount, { count: number(drawn) })
 										: text.coverage
 									: text.poisOff}
 						</p>

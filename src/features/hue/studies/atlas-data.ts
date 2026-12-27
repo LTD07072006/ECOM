@@ -52,8 +52,8 @@ export type AtlasMetric = {
 };
 
 const profilePeriod = {
-	vi: "Hồ sơ hành chính hiện hành",
-	en: "Current administrative record",
+	vi: "Hồ sơ hành chính 2025",
+	en: "2025 administrative record",
 } as const;
 const poiPeriod = {
 	vi: "Dữ liệu OSM 03/12/2026",
@@ -90,8 +90,8 @@ export const atlasMetrics: readonly AtlasMetric[] = [
 		label: { vi: "POI trên km²", en: "POI per km²" },
 		unit: { vi: "điểm/km²", en: "places/km²" },
 		period: {
-			vi: "POI 03/12/2026 · diện tích hành chính",
-			en: "POI 03/12/2026 · administrative area",
+			vi: "POI 03/12/2026 · diện tích 2025",
+			en: "POI 03/12/2026 · area 2025",
 		},
 		decimals: 1,
 	},
@@ -111,8 +111,8 @@ export const atlasMetrics: readonly AtlasMetric[] = [
 		},
 		unit: { vi: "km/km²", en: "km/km²" },
 		period: {
-			vi: "Đường 03/12/2026 · diện tích hành chính",
-			en: "Roads 03/12/2026 · administrative area",
+			vi: "Đường 03/12/2026 · diện tích 2025",
+			en: "Roads 03/12/2026 · area 2025",
 		},
 		decimals: 2,
 	},
@@ -121,8 +121,8 @@ export const atlasMetrics: readonly AtlasMetric[] = [
 		label: { vi: "Mật độ kiệt, ngõ", en: "Alley density" },
 		unit: { vi: "km/km²", en: "km/km²" },
 		period: {
-			vi: "Đường 03/12/2026 · diện tích hành chính",
-			en: "Roads 03/12/2026 · administrative area",
+			vi: "Đường 03/12/2026 · diện tích 2025",
+			en: "Roads 03/12/2026 · area 2025",
 		},
 		decimals: 2,
 	},

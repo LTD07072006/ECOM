@@ -2091,7 +2091,7 @@ export function HeritageMap({
 			</div>
 
 			<HueBasemapAttribution
-				provider={activeSource === "wemap" ? "wemap" : "local"}
+				provider={activeSource === "codoco" ? "local" : activeSource}
 				locale={locale}
 			/>
 
