@@ -121,7 +121,7 @@ jobs:
           docker save ecom-app:ci -o "$RUNNER_TEMP/ecom-app.tar"
           # Uncompressed layers let zstd shrink the image below the deploy host's 128 MiB artifact limit.
           skopeo copy --quiet "docker-archive:$RUNNER_TEMP/ecom-app.tar" "docker-archive:$RUNNER_TEMP/ecom-app-raw.tar:ecom-app:ci"
-          zstd -T0 -15 --long=27 "$RUNNER_TEMP/ecom-app-raw.tar" -o "$RUNNER_TEMP/ecom-image/ecom-app.tar.zst"
+          zstd -T0 -19 --long=27 "$RUNNER_TEMP/ecom-app-raw.tar" -o "$RUNNER_TEMP/ecom-image/ecom-app.tar.zst"
           ls -lh "$RUNNER_TEMP/ecom-image"
       - name: Upload the production image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

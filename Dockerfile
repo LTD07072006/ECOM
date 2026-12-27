@@ -15,8 +15,9 @@ COPY drizzle ./drizzle
 COPY data ./data
 COPY public ./public
 ENV NEXT_TELEMETRY_DISABLED=1
-# Next.js traces the TypeScript compiler into the standalone server, which never runs it.
-RUN bun run build && rm -rf .next/standalone/node_modules/typescript
+# Next.js traces the TypeScript compiler, which the server never runs, and a second
+# copy of public/, which the production stage copies in full, into the standalone server.
+RUN bun run build && rm -rf .next/standalone/node_modules/typescript .next/standalone/public
 
 FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS maintenance
 WORKDIR /app
