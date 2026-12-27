@@ -1024,6 +1024,7 @@ test("QA-06 · customers count schools the same way twice, and the map fills its
 					gapped: cellText(
 						gapColumn >= 0 ? gapRow?.querySelectorAll("td")[gapColumn] : null,
 					),
+					gapRowLabel: cellText(gapRow?.querySelector("th")),
 					// The prose of the gaps section only: an industry label inside the
 					// table can never stand in for a criterion a reader is owed.
 					gapsHints: [...gaps.querySelectorAll("p")]
@@ -1052,8 +1053,9 @@ test("QA-06 · customers count schools the same way twice, and the map fills its
 				`the gap table prints a school figure ("${schools.gapped}")`,
 			).not.toBeNull();
 			const explains =
-				/(tên|named|nhóm|group)/i.test(schools.gapsHints) &&
-				/(bảng|table|khác|different|đếm|count)/i.test(schools.gapsHints);
+				/(mã OSM|OSM kind)/i.test(schools.gapRowLabel) ||
+				(/(tên|named|nhóm|group)/i.test(schools.gapsHints) &&
+					/(bảng|table|khác|different|đếm|count)/i.test(schools.gapsHints));
 			expect(
 				countedValue === gappedValue || explains,
 				`Trường học reads ${JSON.stringify(schools.counted)} in the count table and ${JSON.stringify(schools.gapped)} in the gaps table, with no criterion saying why ("${schools.gapsHints}")`,

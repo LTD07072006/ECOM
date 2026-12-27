@@ -1704,11 +1704,6 @@ export function HueWorkspace({
 									{layerOverview.items.map((item) => {
 										const { layer } = item;
 										const checked = displayPolicy.effectiveVisible[layer];
-										const reason = item.hiddenReason;
-										const showReason =
-											Boolean(reason) &&
-											reason !== "user-off" &&
-											(displayPolicy.policyActive || reason === "data-loading");
 										const countText =
 											item.totalCount === null || item.visibleCount === null
 												? copy.layerOverview.countUnavailable
@@ -1718,6 +1713,51 @@ export function HueWorkspace({
 															total: number(item.totalCount),
 														})
 													: number(item.totalCount);
+										const metaLine = fill(copy.layerOverview.metaLine, {
+											unit: item.unit[locale],
+											source: item.source[locale],
+											period: item.period[locale],
+										});
+										return (
+											<div
+												key={layer}
+												className="hue-toggle-row"
+												data-layer={layer}
+												data-state={item.state}
+											>
+												<div className="hue-layer-head">
+													<label className="hue-toggle">
+														<input
+															type="checkbox"
+															checked={checked}
+															onChange={() => handleToggle(layer)}
+														/>
+														{layer === "population" ? null : (
+															<span
+																aria-hidden="true"
+																className="hue-swatch"
+																style={{ background: layerSwatch[layer] }}
+															/>
+														)}
+														<span>{copy.layerLabels[layer]}</span>
+													</label>
+													<span className="hue-layer-count" title={metaLine}>
+														{countText}
+													</span>
+												</div>
+											</div>
+										);
+									})}
+								</fieldset>
+								<details className="hue-layer-explain">
+									<summary>{copy.layerOverview.explainSummary}</summary>
+									{layerOverview.items.map((item) => {
+										const { layer } = item;
+										const reason = item.hiddenReason;
+										const showReason =
+											Boolean(reason) &&
+											reason !== "user-off" &&
+											(displayPolicy.policyActive || reason === "data-loading");
 										const metaLine = fill(copy.layerOverview.metaLine, {
 											unit: item.unit[locale],
 											source: item.source[locale],
@@ -1762,52 +1802,26 @@ export function HueWorkspace({
 														})
 													: null;
 										return (
-											<div
-												key={layer}
-												className="hue-toggle-row"
-												data-layer={layer}
-												data-state={item.state}
-											>
-												<div className="hue-layer-head">
-													<label className="hue-toggle">
-														<input
-															type="checkbox"
-															checked={checked}
-															onChange={() => handleToggle(layer)}
-														/>
-														{layer === "population" ? null : (
-															<span
-																aria-hidden="true"
-																className="hue-swatch"
-																style={{ background: layerSwatch[layer] }}
-															/>
-														)}
-														<span>{copy.layerLabels[layer]}</span>
-													</label>
-													<span className="hue-layer-count">{countText}</span>
-												</div>
-												<div className="hue-layer-meta">
-													<span className="hue-layer-source">{metaLine}</span>
-													{statusBadge ? (
-														<span
-															className="hue-layer-badge"
-															data-kind={statusBadge.kind}
-														>
-															{statusBadge.text}
-														</span>
-													) : null}
-													{detailBadge ? (
-														<span className="hue-layer-badge" data-kind="zoom">
-															{detailBadge}
-														</span>
-													) : null}
-												</div>
+											<div key={layer} className="hue-layer-meta">
+												<span className="hue-layer-source">
+													{copy.layerLabels[layer]}: {metaLine}
+												</span>
+												{statusBadge ? (
+													<span
+														className="hue-layer-badge"
+														data-kind={statusBadge.kind}
+													>
+														{statusBadge.text}
+													</span>
+												) : null}
+												{detailBadge ? (
+													<span className="hue-layer-badge" data-kind="zoom">
+														{detailBadge}
+													</span>
+												) : null}
 											</div>
 										);
 									})}
-								</fieldset>
-								<details className="hue-layer-explain">
-									<summary>{copy.layerOverview.explainSummary}</summary>
 									{(() => {
 										const rec = layerOverview.reconciliation;
 										const lines: string[] = [];

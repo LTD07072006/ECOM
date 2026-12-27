@@ -2134,11 +2134,6 @@ export function Fieldwork({
 							catchment.fallbackNotice && (
 								<div className="fieldwork-catchment-fallback" role="status">
 									<p>{catchment.fallbackNotice[locale]}</p>
-									{!roadsLoaded && (
-										<button type="button" className="btn" onClick={loadRoads}>
-											{t.roadsGateAction}
-										</button>
-									)}
 								</div>
 							)}
 						<div className="study-table fieldwork-catchment-table">
