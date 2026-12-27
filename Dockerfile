@@ -15,7 +15,8 @@ COPY drizzle ./drizzle
 COPY data ./data
 COPY public ./public
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN bun run build
+# Next.js traces the TypeScript compiler into the standalone server, which never runs it.
+RUN bun run build && rm -rf .next/standalone/node_modules/typescript
 
 FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS maintenance
 WORKDIR /app
@@ -28,7 +29,7 @@ COPY scripts ./scripts
 USER bun
 CMD ["bun", "run", "db:retention:scheduler"]
 
-FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS production
+FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS production
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build --chown=bun:bun /app/.next/standalone ./

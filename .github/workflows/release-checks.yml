@@ -89,7 +89,7 @@ jobs:
         run: bun run db:seed:surveys
       - name: Build production and maintenance container images
         run: |
-          docker build --target production -t ecom-app:ci .
+          docker build --target production --label "org.opencontainers.image.revision=$GITHUB_SHA" -t ecom-app:ci .
           docker build --target maintenance -t ecom-maint:ci .
       - name: Smoke-test production and maintenance containers
         run: |
@@ -113,6 +113,25 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
             image --severity CRITICAL --ignore-unfixed --exit-code 1 ecom-app:ci
+      # The production host deploys this exact image (scanned and smoke-tested above).
+      - name: Export the production image for deployment
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p "$RUNNER_TEMP/ecom-image"
+          docker save ecom-app:ci -o "$RUNNER_TEMP/ecom-app.tar"
+          # Uncompressed layers let zstd shrink the image below the deploy host's 128 MiB artifact limit.
+          skopeo copy --quiet "docker-archive:$RUNNER_TEMP/ecom-app.tar" "docker-archive:$RUNNER_TEMP/ecom-app-raw.tar:ecom-app:ci"
+          zstd -T0 -15 --long=27 "$RUNNER_TEMP/ecom-app-raw.tar" -o "$RUNNER_TEMP/ecom-image/ecom-app.tar.zst"
+          ls -lh "$RUNNER_TEMP/ecom-image"
+      - name: Upload the production image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ecom-image
+          path: ${{ runner.temp }}/ecom-image/ecom-app.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
       - name: Stop disposable PostgreSQL
         if: always()
         run: docker rm -f ecom-release-db || true
