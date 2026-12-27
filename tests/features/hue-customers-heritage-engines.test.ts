@@ -575,7 +575,7 @@ describe("Wikimedia Commons metadata integrity and page wiring", () => {
 		);
 		expect(html).toContain("Tìm địa danh Huế");
 		expect(html).toContain("Khám phá");
-		expect(html).toContain("Khám phá (20 mốc)");
+		expect(html).toContain("Khám phá (21 mốc)");
 		expect(html).toContain("Kinh thành (6)");
 		expect(html).toContain("Công cụ");
 		expect(html).not.toContain("heritage-showcase");

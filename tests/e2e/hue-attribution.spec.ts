@@ -21,7 +21,8 @@ async function assertAttributionVisible(
 	contextLabel: string,
 ) {
 	await expect(page.locator(".hue-map-credits"), contextLabel).toHaveCount(0);
-	await expect(attribution, contextLabel).toBeAttached({ timeout: 25_000 });
+	await expect(attribution, contextLabel).toBeVisible({ timeout: 25_000 });
+	await attribution.scrollIntoViewIfNeeded();
 
 	const insideDetails = await attribution.evaluate((el) =>
 		Boolean(el.closest("details")),
@@ -30,10 +31,65 @@ async function assertAttributionVisible(
 		false,
 	);
 
-	const display = await attribution.evaluate(
-		(el) => getComputedStyle(el).display,
+	const box = await attribution.boundingBox();
+	expect(box, `${contextLabel}: bounding box`).not.toBeNull();
+	expect(box?.width ?? 0, `${contextLabel}: width > 0`).toBeGreaterThan(20);
+	expect(box?.height ?? 0, `${contextLabel}: height > 0`).toBeGreaterThan(12);
+
+	const frameCheck = await attribution.evaluate((el) => {
+		const rect = el.getBoundingClientRect();
+		const host = el.closest(
+			".hue-map, .study-map, .heritage-map-shell, .fieldwork-leaflet-viewport, .ol-compare-viewport",
+		);
+		const hostRect = host?.getBoundingClientRect();
+		return {
+			clipped: el.scrollWidth > el.clientWidth + 1,
+			blocked: Array.from(el.querySelectorAll("a"))
+				.filter((link) => {
+					const box = link.getBoundingClientRect();
+					const hit = document.elementFromPoint(
+						box.left + box.width / 2,
+						box.top + box.height / 2,
+					);
+					return !hit || !link.contains(hit);
+				})
+				.map((link) => link.textContent),
+			inViewport:
+				rect.left >= -1 &&
+				rect.top >= -1 &&
+				rect.right <= window.innerWidth + 1 &&
+				rect.bottom <= window.innerHeight + 1,
+			inHost: hostRect
+				? rect.left >= hostRect.left - 1 &&
+					rect.top >= hostRect.top - 1 &&
+					rect.right <= hostRect.right + 1 &&
+					rect.bottom <= hostRect.bottom + 1
+				: true,
+			rect: {
+				left: rect.left,
+				top: rect.top,
+				right: rect.right,
+				bottom: rect.bottom,
+			},
+			vw: window.innerWidth,
+			vh: window.innerHeight,
+		};
+	});
+	expect(
+		frameCheck.inViewport,
+		`${contextLabel}: inside viewport (${JSON.stringify(frameCheck)})`,
+	).toBe(true);
+	expect(
+		frameCheck.inHost,
+		`${contextLabel}: inside map frame (${JSON.stringify(frameCheck)})`,
+	).toBe(true);
+
+	expect(frameCheck.clipped, `${contextLabel}: no credit is cut off`).toBe(
+		false,
 	);
-	expect(display, `${contextLabel}: hidden via CSS`).toBe("none");
+	expect(frameCheck.blocked, `${contextLabel}: every link clickable`).toEqual(
+		[],
+	);
 
 	const hrefs = await attribution
 		.locator("a[href]")
@@ -44,7 +100,7 @@ async function assertAttributionVisible(
 		expect(hrefs, `${contextLabel}: link ${expected}`).toContain(expected);
 	}
 
-	return null;
+	return box;
 }
 
 const ONE_BY_ONE_PNG = Buffer.from(
@@ -199,6 +255,9 @@ test.describe("P0.3 on-map compact basemap attribution E2E", () => {
 				.getByRole("button", { name: /Vệ tinh|Satellite/i })
 				.first()
 				.click();
+			await expect(fieldworkAttr).toHaveAttribute("data-basemap", "satellite", {
+				timeout: 15_000,
+			});
 			await assertAttributionVisible(
 				page,
 				fieldworkAttr,
@@ -212,6 +271,9 @@ test.describe("P0.3 on-map compact basemap attribution E2E", () => {
 				.getByRole("button", { name: /Nền cục bộ|Local vector/i })
 				.first()
 				.click();
+			await expect(fieldworkAttr).toHaveAttribute("data-basemap", "local", {
+				timeout: 15_000,
+			});
 			await assertAttributionVisible(
 				page,
 				fieldworkAttr,
@@ -253,6 +315,25 @@ test.describe("P0.3 on-map compact basemap attribution E2E", () => {
 					}
 				}
 			}
+
+			// The heritage satellite view draws Esri imagery, so its credit names Esri.
+			await page.getByRole("button", { name: /Cố đô/ }).first().click();
+			await page
+				.getByRole("menuitemradio", { name: "Vệ tinh", exact: true })
+				.click();
+			const heritageAttr = page.getByTestId("hue-map-attribution").first();
+			await expect(heritageAttr).toHaveAttribute("data-basemap", "satellite", {
+				timeout: 25_000,
+			});
+			await assertAttributionVisible(
+				page,
+				heritageAttr,
+				[
+					"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer",
+					"https://www.openstreetmap.org/copyright",
+				],
+				`${vp.name} /hue/heritage satellite`,
+			);
 
 			await context.close();
 		}

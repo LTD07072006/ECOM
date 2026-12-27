@@ -41,10 +41,7 @@ export const bankWardCodes: Record<Bank, readonly string[]> = {
 
 /** The figures the two banks are compared on, each with the period it covers. */
 export const bankPeriods = {
-	wards: {
-		vi: "Hồ sơ hành chính hiện hành",
-		en: "Current administrative record",
-	},
+	wards: { vi: "Hồ sơ hành chính 2025", en: "2025 administrative record" },
 	pois: { vi: "Ảnh chụp OSM 03/12/2026", en: "OSM snapshot 03/12/2026" },
 } as const;
 

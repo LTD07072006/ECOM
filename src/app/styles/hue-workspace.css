@@ -850,11 +850,20 @@
 	gap: 0.5rem;
 }
 
-/* Loading owns its own region below the search row so the chips never cover it. */
 .hue-map-status,
 .hue-map-basemap-status {
 	margin: 0;
 	line-height: 1.35;
+}
+
+/* Mid-frame at every width, clear of the search chips. Never in flow: a line
+   that leaves once the map is ready must not take height from it, or the map is
+   drawn short and then jumps. */
+.hue-map-status {
+	inset: 50% 0.5rem auto;
+	inline-size: fit-content;
+	margin-inline: auto;
+	translate: 0 -50%;
 }
 
 .hue-map-basemap-status {
@@ -1695,9 +1704,7 @@
 		min-block-size: 2.75rem;
 	}
 	.hue-stage .hue-readout {
-		inset-inline: 0.5rem;
 		flex-wrap: nowrap;
-		justify-content: flex-start;
 		gap: 0.375rem;
 		max-inline-size: calc(100% - 1rem);
 		overflow-x: auto;
@@ -1707,9 +1714,6 @@
 	}
 	.hue-stage .hue-readout > * {
 		flex: none;
-	}
-	.hue-stage .hue-readout-value {
-		margin-inline-end: auto;
 	}
 	.hue-stage .hue-readout :is(.hue-readout-source, .hue-readout-zoom) {
 		display: none;
@@ -2112,7 +2116,6 @@
 		margin: 0.5rem;
 	}
 
-	.hue-map-status,
 	.hue-map-basemap-status {
 		position: relative;
 		inset: auto;

@@ -1167,12 +1167,12 @@ export const guideSections: readonly GuideSection[] = [
 					{
 						title: ["Tìm hoặc khám phá địa danh", "Search or explore sights"],
 						text: [
-							"Gõ vào ô tìm kiếm “Tìm địa danh Huế”; kết quả gợi ý hiện tên và loại, dùng phím mũi tên và Enter hoặc bấm để chọn. Nút “Khám phá (20 mốc)” mở danh mục theo nhóm; các chip nhanh gồm “Kinh thành”, “Sông Hương”, “Đền chùa”, “Lăng tẩm”. Dùng “Về trung tâm” hoặc “Toàn Huế” để căn lại khung; Esc đóng menu, popup hoặc ngăn công cụ.",
-							"Type in “Search Huế sights”; suggestions show name and kind, use arrow keys and Enter or click to select. “Explore (20 sights)” opens the grouped catalogue; quick chips include “Citadel”, “Perfume River”, “Temples”, “Royal tombs”. “Back to centre” and “All Huế” reframe the map; Esc closes menus, popups or the tools drawer.",
+							"Gõ vào ô tìm kiếm “Tìm địa danh Huế”; kết quả gợi ý hiện tên và loại, dùng phím mũi tên và Enter hoặc bấm để chọn. Nút “Khám phá (21 mốc)” mở danh mục theo nhóm; các chip nhanh gồm “Kinh thành”, “Sông Hương”, “Đền chùa”, “Lăng tẩm”. Dùng “Về trung tâm” hoặc “Toàn Huế” để căn lại khung; Esc đóng menu, popup hoặc ngăn công cụ.",
+							"Type in “Search Huế sights”; suggestions show name and kind, use arrow keys and Enter or click to select. “Explore (21 sights)” opens the grouped catalogue; quick chips include “Citadel”, “Perfume River”, “Temples”, “Royal tombs”. “Back to centre” and “All Huế” reframe the map; Esc closes menus, popups or the tools drawer.",
 						],
 						controls: [
 							["Tìm địa danh Huế", "Search Huế sights"],
-							["Khám phá (20 mốc)", "Explore (20 sights)"],
+							["Khám phá (21 mốc)", "Explore (21 sights)"],
 							[
 								"Kinh thành / Sông Hương / Đền chùa / Lăng tẩm",
 								"Citadel / Perfume River / Temples / Royal tombs",

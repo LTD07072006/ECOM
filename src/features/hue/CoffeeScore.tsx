@@ -22,7 +22,7 @@ import { featureProperties } from "./workspace-data";
 const COPY = {
 	vi: {
 		heading: "Đánh giá vị trí kinh doanh · quán cà phê",
-		lede: "Chấm điểm từng phường, xã cho một quán cà phê mới từ sáu tiêu chí công khai.",
+		lede: "Chấm điểm từng phường, xã cho một quán cà phê mới từ sáu tiêu chí công khai. Điểm chỉ so sánh mức phù hợp tương đối, không phải dự báo doanh thu.",
 		weightsLegend: "Trọng số sáu tiêu chí, tổng phải bằng 100%",
 		reset: "Khôi phục mặc định",
 		total: (sum: string) => `Tổng trọng số: ${sum}%`,
