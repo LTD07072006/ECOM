@@ -6,8 +6,8 @@ import {
 } from "../../src/features/hue/dasymetric-population";
 import {
 	campusesForWards,
+	HUE_CITY_MACRO,
 	HUE_ENTERPRISE_DENOMINATORS,
-	HUE_MACRO_NSO_2025,
 	HUE_TOURISM_SEASONALITY,
 	HUE_UNIVERSITY_CLUSTERS,
 	HUE_UNIVERSITY_ENROLLMENT_CITATIONS,
@@ -238,20 +238,23 @@ describe("hue-ward-context", () => {
 		);
 	});
 
-	test("exposes cited enrollment, NSO 2025 macro, seasonality, denominators, and disclaimer", () => {
-		expect(HUE_UNIVERSITY_ENROLLMENT_CITATIONS.length).toBe(4);
+	test("exposes cited enrollment, 2026 macro, seasonality, denominators, and disclaimer", () => {
+		expect(HUE_UNIVERSITY_ENROLLMENT_CITATIONS.length).toBe(5);
 		for (const c of HUE_UNIVERSITY_ENROLLMENT_CITATIONS) {
 			expect(c.sourceUrl.startsWith("https://")).toBe(true);
 		}
-		expect(HUE_MACRO_NSO_2025.grdpPerCapitaMillionVnd).toBe(75.27);
-		expect(HUE_MACRO_NSO_2025.grdpGrowthPct).toBe(8.5);
-		expect(HUE_MACRO_NSO_2025.retailSalesBillionVnd).toBe(60382.49);
-		expect(HUE_MACRO_NSO_2025.laborForceThousands).toBe(628.52);
-		expect(HUE_MACRO_NSO_2025.trainedLaborPct).toBe(35.6);
-		expect(HUE_MACRO_NSO_2025.newEnterprises).toBe(1042);
+		expect(HUE_CITY_MACRO.grdpGrowthPct).toBe(10.02);
+		expect(HUE_CITY_MACRO.grdpBillionVnd).toBe(101052);
+		expect(HUE_CITY_MACRO.grdpPerCapitaUsd).toBe(3500);
+		expect(HUE_CITY_MACRO.retailSalesBillionVnd).toBe(78702);
+		expect(HUE_CITY_MACRO.newEnterprises).toBe(800);
+		expect(HUE_CITY_MACRO.laborForceThousands).toBe(628.52);
+		expect(HUE_CITY_MACRO.trainedLaborPct).toBe(35.6);
+		for (const source of HUE_CITY_MACRO.sources)
+			expect(source.url.startsWith("https://")).toBe(true);
 
-		expect(HUE_TOURISM_SEASONALITY.visitors2024Millions).toBe(3.9);
-		expect(HUE_TOURISM_SEASONALITY.visitors2025Millions).toBe(6.3);
+		expect(HUE_TOURISM_SEASONALITY.visitors2026Millions).toBe(7.66);
+		expect(HUE_TOURISM_SEASONALITY.revenue2026BillionVnd).toBe(20000);
 		expect(HUE_TOURISM_SEASONALITY.floodEvent2025.floodedWards).toBe(32);
 		expect(HUE_TOURISM_SEASONALITY.floodEvent2025.totalWards).toBe(40);
 

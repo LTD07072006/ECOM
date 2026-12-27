@@ -51,7 +51,7 @@ import {
 } from "./atlas-data";
 import "./atlas.css";
 import {
-	HUE_MACRO_NSO_2025,
+	HUE_CITY_MACRO,
 	HUE_TOURISM_SEASONALITY,
 	HUE_UNIVERSITY_CLUSTERS,
 	HUE_UNIVERSITY_ENROLLMENT_CITATIONS,
@@ -1651,9 +1651,7 @@ export function Atlas({
 						<div className="hue-atlas-scroll">
 							<table className="hue-atlas-table">
 								<caption>
-									{locale === "vi"
-										? "Quy mô sinh viên 2024–2025"
-										: "Student enrollment 2024–2025"}
+									{locale === "vi" ? "Quy mô sinh viên" : "Student enrollment"}
 								</caption>
 								<thead>
 									<tr>
@@ -1661,7 +1659,6 @@ export function Atlas({
 										<th scope="col">
 											{locale === "vi" ? "Quy mô" : "Enrollment"}
 										</th>
-										<th scope="col">{locale === "vi" ? "Năm" : "Period"}</th>
 										<th scope="col">{locale === "vi" ? "Nguồn" : "Source"}</th>
 									</tr>
 								</thead>
@@ -1669,8 +1666,7 @@ export function Atlas({
 									{HUE_UNIVERSITY_ENROLLMENT_CITATIONS.map((citation) => (
 										<tr key={citation.unit}>
 											<th scope="row">{citation.label[locale]}</th>
-											<td>{citation.enrollmentText}</td>
-											<td>{citation.yearLabel}</td>
+											<td>{citation.enrollmentText[locale]}</td>
 											<td>
 												<a
 													href={citation.sourceUrl}
@@ -1690,49 +1686,78 @@ export function Atlas({
 					<section aria-labelledby="hue-atlas-context-macro">
 						<h3 id="hue-atlas-context-macro">
 							{locale === "vi"
-								? "Sức mua vĩ mô cấp thành phố (NSO 2025)"
-								: "City macro purchasing power (NSO 2025)"}
+								? "Sức mua vĩ mô cấp thành phố"
+								: "City macro purchasing power"}
 						</h3>
 						<dl className="hue-atlas-facts">
 							<div>
 								<dt>
 									{locale === "vi"
-										? "GRDP bình quân đầu người"
-										: "GRDP per capita"}
+										? "Tăng trưởng GRDP (ước 2026)"
+										: "GRDP growth (2026 est.)"}
 								</dt>
 								<dd>
-									{atlasNumber(
-										HUE_MACRO_NSO_2025.grdpPerCapitaMillionVnd,
-										2,
-										locale,
-									)}{" "}
-									{locale === "vi" ? "triệu đồng" : "million VND"}
-								</dd>
-							</div>
-							<div>
-								<dt>{locale === "vi" ? "Tăng trưởng GRDP" : "GRDP growth"}</dt>
-								<dd>
-									{atlasNumber(HUE_MACRO_NSO_2025.grdpGrowthPct, 1, locale)}%
+									{atlasNumber(HUE_CITY_MACRO.grdpGrowthPct, 2, locale)}% ·{" "}
+									{locale === "vi" ? "quý IV" : "Q4"}{" "}
+									{atlasNumber(HUE_CITY_MACRO.grdpGrowthQ4Pct, 2, locale)}%
 								</dd>
 							</div>
 							<div>
 								<dt>
 									{locale === "vi"
-										? "Tổng mức bán lẻ hàng hóa & dịch vụ"
-										: "Retail sales & consumer services"}
+										? "Quy mô GRDP (ước 2026)"
+										: "GRDP (2026 est.)"}
 								</dt>
 								<dd>
+									{atlasNumber(HUE_CITY_MACRO.grdpBillionVnd, 0, locale)}{" "}
+									{locale === "vi" ? "tỷ đồng" : "billion VND"}
+								</dd>
+							</div>
+							<div>
+								<dt>
+									{locale === "vi"
+										? "GRDP bình quân đầu người (ước 2026)"
+										: "GRDP per capita (2026 est.)"}
+								</dt>
+								<dd>
+									~{atlasNumber(HUE_CITY_MACRO.grdpPerCapitaUsd, 0, locale)} USD
+									(+
 									{atlasNumber(
-										HUE_MACRO_NSO_2025.retailSalesBillionVnd,
-										2,
-										locale,
-									)}{" "}
-									{locale === "vi" ? "tỷ đồng" : "billion VND"} · 2024:{" "}
-									{atlasNumber(
-										HUE_MACRO_NSO_2025.retailSales2024BillionVnd,
-										2,
+										HUE_CITY_MACRO.grdpPerCapitaGrowthPct,
+										0,
 										locale,
 									)}
+									%)
+								</dd>
+							</div>
+							<div>
+								<dt>
+									{locale === "vi"
+										? "Tổng mức bán lẻ hàng hóa & dịch vụ (ước 2026)"
+										: "Retail sales & consumer services (2026 est.)"}
+								</dt>
+								<dd>
+									{atlasNumber(HUE_CITY_MACRO.retailSalesBillionVnd, 0, locale)}{" "}
+									{locale === "vi" ? "tỷ đồng" : "billion VND"} (+
+									{atlasNumber(HUE_CITY_MACRO.retailSalesGrowthPct, 1, locale)}
+									%)
+								</dd>
+							</div>
+							<div>
+								<dt>
+									{locale === "vi"
+										? "Doanh nghiệp thành lập mới (9 tháng 2026)"
+										: "New enterprises (first 9 months of 2026)"}
+								</dt>
+								<dd>
+									{atlasNumber(HUE_CITY_MACRO.newEnterprises, 0, locale)} ·{" "}
+									{locale === "vi" ? "vốn" : "capital"}{" "}
+									{atlasNumber(
+										HUE_CITY_MACRO.newEnterpriseCapitalBillionVnd,
+										0,
+										locale,
+									)}{" "}
+									{locale === "vi" ? "tỷ đồng" : "billion VND"}
 								</dd>
 							</div>
 							<div>
@@ -1740,11 +1765,7 @@ export function Atlas({
 									{locale === "vi" ? "Lực lượng lao động" : "Labor force"}
 								</dt>
 								<dd>
-									{atlasNumber(
-										HUE_MACRO_NSO_2025.laborForceThousands,
-										2,
-										locale,
-									)}{" "}
+									{atlasNumber(HUE_CITY_MACRO.laborForceThousands, 2, locale)}{" "}
 									{locale === "vi" ? "nghìn người" : "thousand"}
 								</dd>
 							</div>
@@ -1755,20 +1776,19 @@ export function Atlas({
 										: "Trained labor share"}
 								</dt>
 								<dd>
-									{atlasNumber(HUE_MACRO_NSO_2025.trainedLaborPct, 1, locale)}%
-								</dd>
-							</div>
-							<div>
-								<dt>
-									{locale === "vi"
-										? "Doanh nghiệp thành lập mới"
-										: "Newly registered enterprises"}
-								</dt>
-								<dd>
-									{atlasNumber(HUE_MACRO_NSO_2025.newEnterprises, 0, locale)}
+									{atlasNumber(HUE_CITY_MACRO.trainedLaborPct, 1, locale)}%
 								</dd>
 							</div>
 						</dl>
+						<ul className="hue-atlas-sources">
+							{HUE_CITY_MACRO.sources.map((src) => (
+								<li key={src.url}>
+									<a href={src.url} rel="noreferrer" target="_blank">
+										{src.label}
+									</a>
+								</li>
+							))}
+						</ul>
 					</section>
 
 					<section aria-labelledby="hue-atlas-context-tourism">
@@ -1780,22 +1800,32 @@ export function Atlas({
 						<dl className="hue-atlas-facts">
 							<div>
 								<dt>
-									{locale === "vi" ? "Lượt khách du lịch" : "Visitor arrivals"}
+									{locale === "vi"
+										? "Lượt khách du lịch (ước 2026)"
+										: "Visitor arrivals (2026 est.)"}
 								</dt>
 								<dd>
-									2024:{" "}
 									{atlasNumber(
-										HUE_TOURISM_SEASONALITY.visitors2024Millions,
-										1,
+										HUE_TOURISM_SEASONALITY.visitors2026Millions,
+										2,
 										locale,
-									)}
-									{locale === "vi" ? " triệu · 2025: trên " : "M · 2025: over "}
+									)}{" "}
+									{locale === "vi" ? "triệu" : "million"}
+								</dd>
+							</div>
+							<div>
+								<dt>
+									{locale === "vi"
+										? "Doanh thu du lịch (ước 2026)"
+										: "Tourism revenue (2026 est.)"}
+								</dt>
+								<dd>
 									{atlasNumber(
-										HUE_TOURISM_SEASONALITY.visitors2025Millions,
-										1,
+										HUE_TOURISM_SEASONALITY.revenue2026BillionVnd,
+										0,
 										locale,
-									)}
-									{locale === "vi" ? " triệu" : "M"}
+									)}{" "}
+									{locale === "vi" ? "tỷ đồng" : "billion VND"}
 								</dd>
 							</div>
 							<div>

@@ -76,7 +76,7 @@ export type WardMetric = {
 	key: WardMetricKey;
 	label: { vi: string; en: string };
 	unit: { vi: string; en: string };
-	/** Data period, so a figure is never read as a 2026 census count. */
+	/** Source record or snapshot date, so a figure is never read as a census count. */
 	period: { vi: string; en: string };
 	decimals: number;
 };
@@ -87,8 +87,8 @@ export const wardMetrics: readonly WardMetric[] = [
 		label: { vi: "Dân số hồ sơ", en: "Profile population" },
 		unit: { vi: "người", en: "people" },
 		period: {
-			vi: "Hồ sơ sắp xếp đơn vị hành chính 2025",
-			en: "Administrative reorganisation profile 2025",
+			vi: "Hồ sơ sắp xếp đơn vị hành chính",
+			en: "Administrative reorganisation profile",
 		},
 		decimals: 0,
 	},
@@ -97,8 +97,8 @@ export const wardMetrics: readonly WardMetric[] = [
 		label: { vi: "Mật độ dân số", en: "Population density" },
 		unit: { vi: "người/km²", en: "people/km²" },
 		period: {
-			vi: "Hồ sơ sắp xếp đơn vị hành chính 2025",
-			en: "Administrative reorganisation profile 2025",
+			vi: "Hồ sơ sắp xếp đơn vị hành chính",
+			en: "Administrative reorganisation profile",
 		},
 		decimals: 0,
 	},
@@ -107,8 +107,8 @@ export const wardMetrics: readonly WardMetric[] = [
 		label: { vi: "Diện tích hồ sơ", en: "Profile area" },
 		unit: { vi: "km²", en: "km²" },
 		period: {
-			vi: "Hồ sơ sắp xếp đơn vị hành chính 2025",
-			en: "Administrative reorganisation profile 2025",
+			vi: "Hồ sơ sắp xếp đơn vị hành chính",
+			en: "Administrative reorganisation profile",
 		},
 		decimals: 2,
 	},
@@ -124,8 +124,8 @@ export const wardMetrics: readonly WardMetric[] = [
 		label: { vi: "POI trên km²", en: "POI per km²" },
 		unit: { vi: "điểm/km²", en: "places/km²" },
 		period: {
-			vi: "POI 03/12/2026 · diện tích 2025",
-			en: "POI 03/12/2026 · area 2025",
+			vi: "POI 03/12/2026 · diện tích hồ sơ",
+			en: "POI 03/12/2026 · profile area",
 		},
 		decimals: 1,
 	},
@@ -134,8 +134,8 @@ export const wardMetrics: readonly WardMetric[] = [
 		label: { vi: "POI trên 10.000 dân", en: "POI per 10,000 people" },
 		unit: { vi: "điểm", en: "places" },
 		period: {
-			vi: "POI 03/12/2026 · dân số 2025",
-			en: "POI 03/12/2026 · population 2025",
+			vi: "POI 03/12/2026 · dân số hồ sơ",
+			en: "POI 03/12/2026 · profile population",
 		},
 		decimals: 1,
 	},
@@ -161,8 +161,8 @@ export const wardMetrics: readonly WardMetric[] = [
 		label: { vi: "Mật độ đường", en: "Road density" },
 		unit: { vi: "km/km²", en: "km/km²" },
 		period: {
-			vi: "Đường 03/12/2026 · diện tích 2025",
-			en: "Roads 03/12/2026 · area 2025",
+			vi: "Đường 03/12/2026 · diện tích hồ sơ",
+			en: "Roads 03/12/2026 · profile area",
 		},
 		decimals: 2,
 	},
@@ -602,9 +602,10 @@ export function csvCell(value: string): string {
 	const guarded = /^[=+\-@\t\r\n]/.test(value) ? `'${value}` : value;
 	return `"${guarded.replace(/"/g, '""')}"`;
 }
+/** The page leaves the profile year out; a file read on its own keeps it. */
 export function wardExportPeriods(locale: Locale) {
 	return [
-		wardMetric("population").period[locale],
+		`${wardMetric("population").period[locale]} 2025`,
 		wardMetric("pois").period[locale],
 		"Overture 18/11/2026",
 	].join(" · ");

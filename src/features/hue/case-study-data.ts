@@ -246,8 +246,8 @@ export const SECONDARY_RESEARCH_DISCLOSURE = {
 			key: "published" as EvidenceLayer,
 			label: { vi: "Công bố", en: "Published" },
 			description: {
-				vi: "Ranh giới OCHA COD-AB, dân số hồ sơ sắp xếp 2025, OSM / Overture Places.",
-				en: "OCHA COD-AB boundaries, 2025 reorganization ward population, OSM / Overture Places.",
+				vi: "Ranh giới OCHA COD-AB, dân số hồ sơ sắp xếp, OSM / Overture Places.",
+				en: "OCHA COD-AB boundaries, reorganization ward population, OSM / Overture Places.",
 			},
 		},
 		{

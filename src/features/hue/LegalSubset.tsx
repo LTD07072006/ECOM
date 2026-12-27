@@ -147,7 +147,7 @@ const copy: Record<Locale, Copy> = {
 			"Lớp 191 của GIS Huế có mã doanh nghiệp và loại hình, nhưng trang lớp không nêu bản quyền, không nằm trong danh mục dữ liệu mở, và Nghị định 194/2025/NĐ-CP Điều 26 chỉ cho khai thác dữ liệu mở khi có Công bố mở.",
 			"Chưa đối chiếu thực địa: ngay cả khi có quyền, một dòng đã xác minh vẫn chỉ là bản ghi nguồn tại ngày ghi, không phải chứng nhận đang hoạt động.",
 			"Mã số thuế và mã doanh nghiệp có thể nhận dạng hộ kinh doanh cá thể; chỉ công bố khi văn bản nêu rõ và cấm tái nhận dạng.",
-			"Số doanh nghiệp đăng ký mới 2025 của Cục Thống kê (1.042) đếm lượt đăng ký trong năm, không phải tồn kho doanh nghiệp đang hoạt động.",
+			"Số doanh nghiệp thành lập mới 9 tháng 2026 (800) đếm lượt đăng ký trong kỳ, không phải tồn kho doanh nghiệp đang hoạt động.",
 		],
 		exportCsv: "Xuất CSV tập đã xác minh",
 		exportHint:
@@ -229,7 +229,7 @@ const copy: Record<Locale, Copy> = {
 			"GIS Huế layer 191 carries an enterprise code and a legal form, but its page declares no copyright, it is in no open-data listing, and Nghị định 194/2025/NĐ-CP art. 26 allows reuse only under an open publication.",
 			"No fieldwork comparison: even with a grant, a verified row is a source record as of its date, never a certificate that the business still operates.",
 			"Tax and enterprise codes can re-identify a sole proprietorship; they are published only when the grant says so and forbids re-identification.",
-			"The statistics office's 1,042 new enterprise registrations for 2025 count registrations in the year, not the stock of operating businesses.",
+			"The 800 enterprises newly registered in the first nine months of 2026 count registrations in the period, not the stock of operating businesses.",
 		],
 		exportCsv: "Export the verified subset as CSV",
 		exportHint:
@@ -415,8 +415,8 @@ export function LegalSubset({
 								</td>
 								<td>
 									{vi
-										? `Mẫu số quy mô doanh nghiệp cấp thành phố năm ${HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesYear} (cuối 2025: ~${HUE_ENTERPRISE_DENOMINATORS.activeEnterprises2025Range})`
-										: `Citywide active enterprise denominator in ${HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesYear} (late 2025: ~${HUE_ENTERPRISE_DENOMINATORS.activeEnterprises2025Range})`}
+										? `Mẫu số quy mô doanh nghiệp cấp thành phố năm ${HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesYear}`
+										: `Citywide active enterprise denominator in ${HUE_ENTERPRISE_DENOMINATORS.activeEnterprisesYear}`}
 								</td>
 							</tr>
 							<tr key="individual-establishments-2021">
