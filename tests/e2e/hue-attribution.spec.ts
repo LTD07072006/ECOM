@@ -255,6 +255,9 @@ test.describe("P0.3 on-map compact basemap attribution E2E", () => {
 				.getByRole("button", { name: /Vệ tinh|Satellite/i })
 				.first()
 				.click();
+			await expect(fieldworkAttr).toHaveAttribute("data-basemap", "satellite", {
+				timeout: 15_000,
+			});
 			await assertAttributionVisible(
 				page,
 				fieldworkAttr,
@@ -268,6 +271,9 @@ test.describe("P0.3 on-map compact basemap attribution E2E", () => {
 				.getByRole("button", { name: /Nền cục bộ|Local vector/i })
 				.first()
 				.click();
+			await expect(fieldworkAttr).toHaveAttribute("data-basemap", "local", {
+				timeout: 15_000,
+			});
 			await assertAttributionVisible(
 				page,
 				fieldworkAttr,
