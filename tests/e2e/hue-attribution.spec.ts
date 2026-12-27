@@ -22,7 +22,9 @@ async function assertAttributionVisible(
 ) {
 	await expect(page.locator(".hue-map-credits"), contextLabel).toHaveCount(0);
 	await expect(attribution, contextLabel).toBeVisible({ timeout: 25_000 });
-	await attribution.scrollIntoViewIfNeeded();
+	await attribution.evaluate((el) =>
+		el.scrollIntoView({ block: "center", inline: "nearest" }),
+	);
 
 	const insideDetails = await attribution.evaluate((el) =>
 		Boolean(el.closest("details")),
