@@ -7,6 +7,7 @@ import type { WemapMap } from "./wemap-map";
 type Projection = Parameters<HeritageLandmarkLayer["render"]>[1];
 
 export function attachCityLandmarks(map: WemapMap): () => void {
+	const coarsePointer = globalThis.matchMedia?.("(pointer: coarse)");
 	let renderer: HeritageLandmarkLayer | undefined;
 	let context: WebGL2RenderingContext | undefined;
 	let removed = false;
@@ -41,7 +42,10 @@ export function attachCityLandmarks(map: WemapMap): () => void {
 				renderer = new HeritageLandmarkLayer();
 				renderer.onAdd(map, gl);
 			}
-			renderer.render(gl, { defaultProjectionData: { mainMatrix } });
+			renderer.render(gl, {
+				defaultProjectionData: { mainMatrix },
+				mobile: coarsePointer?.matches || undefined,
+			});
 		},
 	};
 	function detach() {

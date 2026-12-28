@@ -1,9 +1,12 @@
 import { expect, mock, test } from "bun:test";
 import { attachCityLandmarks } from "../../src/features/hue/city-landmarks";
+import { landmarkMesh } from "../../src/features/hue/studies/heritage-meshes";
 import type { WemapMap } from "../../src/features/hue/wemap-map";
 
-function fixture(webgl2 = true) {
-	const drawArrays = mock(() => {});
+function fixture(webgl2 = true, width = 1024) {
+	const drawArrays = mock(
+		(_mode: number, _first: number, _count: number) => {},
+	);
 	const deleteBuffer = mock(() => {});
 	const createBuffer = mock(() => ({}));
 	const gl = new Proxy(
@@ -11,7 +14,7 @@ function fixture(webgl2 = true) {
 			drawArrays,
 			deleteBuffer,
 			createBuffer,
-			canvas: new EventTarget(),
+			canvas: Object.assign(new EventTarget(), { clientWidth: width }),
 			createVertexArray: webgl2 ? () => ({}) : undefined,
 		},
 		{
@@ -73,6 +76,25 @@ test("draws five real meshes for WeMap and MapLibre, sharing GPU resources", () 
 	f.dispose();
 	expect(f.removeLayer).toHaveBeenCalledTimes(1);
 	expect(f.deleteBuffer).toHaveBeenCalledTimes(5);
+});
+
+test("mobile skips offscreen uploads and upgrades only Ngọ Môn at 17.8", () => {
+	const f = fixture(true, 390);
+	const away = matrix.slice();
+	away[12] = 3;
+	f.render(away, 18);
+	expect(f.createBuffer).not.toHaveBeenCalled();
+	expect(f.drawArrays).not.toHaveBeenCalled();
+	f.render(matrix, 15);
+	f.render(matrix, 17.79);
+	expect(f.createBuffer).toHaveBeenCalledTimes(5);
+	f.render(matrix, 17.8);
+	expect(f.createBuffer).toHaveBeenCalledTimes(6);
+	expect(f.deleteBuffer).toHaveBeenCalledTimes(1);
+	expect(f.drawArrays.mock.calls.map((call) => call[2])).toContain(
+		landmarkMesh("ngo-mon", true).length / 6,
+	);
+	f.dispose();
 });
 
 test("skips unsupported GL contexts", () => {
