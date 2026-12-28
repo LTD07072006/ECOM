@@ -223,7 +223,18 @@ function groupsByWard(
 export function atlasRows(data: Data): AtlasRow[] {
 	const counts = groupsByWard(data.pois);
 	const alleys = alleyByWard(data.roads);
-	return wardRecords(data).map((record) => {
+	const sampleData: Data = data.companies
+		? {
+				...data,
+				companies: {
+					...data.companies,
+					features: data.companies.features.filter(
+						(f) => f.properties?.sample !== false,
+					),
+				},
+			}
+		: data;
+	return wardRecords(sampleData).map((record) => {
 		const own = counts?.get(record.code);
 		const groups: GroupCount[] | null = counts
 			? poiGroups.map((group) => ({

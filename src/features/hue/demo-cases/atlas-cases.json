@@ -65,8 +65,8 @@
 				"en": "Filtering by density ≥ 1,000 people/km² and POI coverage ≥ 60%, how many candidate wards remain?"
 			},
 			"expectedTakeaway": {
-				"vi": "Giữ lại đúng 6 phường nội đô và loại 34 đơn vị kèm lý do rõ ràng; Thuận Hóa dẫn đầu cơ sở kinh doanh (231 điểm), theo sau là Vỹ Dạ (122 điểm).",
-				"en": "Keeps exactly 6 inner-city wards and excludes 34 units with explicit reasons; Thuận Hóa leads business sites (231), followed by Vỹ Dạ (122)."
+				"vi": "Giữ lại đúng 6 phường nội đô và loại 34 đơn vị kèm lý do rõ ràng; Thuận Hóa dẫn đầu cơ sở kinh doanh mẫu (189 điểm), theo sau là Phú Xuân (121), An Cựu (110) và Vỹ Dạ (99).",
+				"en": "Keeps exactly 6 inner-city wards and excludes 34 units with explicit reasons; Thuận Hóa leads sample business sites (189), followed by Phú Xuân (121), An Cựu (110), and Vỹ Dạ (99)."
 			},
 			"featuresCovered": ["Lọc ngưỡng", "Cơ sở kinh doanh", "Bảng đơn vị"],
 			"state": {
@@ -88,11 +88,11 @@
 				"shortlist": [
 					{
 						"code": "19789",
-						"reason": "231 cơ sở kinh doanh ghi nhận, nhóm Ăn uống chiếm 42,2% — dẫn đầu toàn TP sau sàng lọc."
+						"reason": "189 cơ sở kinh doanh mẫu, nhóm Ăn uống chiếm 42,2% — dẫn đầu toàn TP sau sàng lọc."
 					},
 					{
 						"code": "19777",
-						"reason": "122 cơ sở kinh doanh ghi nhận, nhóm Ăn uống chiếm 42,5% — mật độ F&B nội đô rõ rệt."
+						"reason": "99 cơ sở kinh doanh mẫu, nhóm Ăn uống chiếm 42,5% — mật độ F&B nội đô rõ rệt."
 					}
 				],
 				"loadRoads": false

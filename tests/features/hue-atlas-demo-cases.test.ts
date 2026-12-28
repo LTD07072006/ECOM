@@ -234,4 +234,15 @@ describe("Atlas JSON demo cases", () => {
 			expect(html).not.toContain('role="dialog"');
 		}
 	});
+
+	test("atlasRows excludes review rows so Atlas matches /hue sample company counts (772)", () => {
+		const rows = atlasRows(loadRealHueData());
+		const byCode = new Map(rows.map((row) => [row.code, row.companies]));
+		expect(byCode.get("19789")).toBe(189);
+		expect(byCode.get("19753")).toBe(121);
+		expect(byCode.get("19815")).toBe(110);
+		expect(byCode.get("19777")).toBe(99);
+		const total = rows.reduce((sum, row) => sum + (row.companies ?? 0), 0);
+		expect(total).toBe(772);
+	});
 });

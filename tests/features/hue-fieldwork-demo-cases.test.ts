@@ -169,4 +169,31 @@ describe("Fieldwork (/hue/fieldwork) JSON demo cases", () => {
 			).ok,
 		).toBe(false);
 	});
+
+	test("Stop #2 exact coordinates in Case 1 match F05 64 walking vs 107 fallback note", () => {
+		const data = loadRealHueData();
+		const parsed = parseDemoCaseJson(
+			JSON.stringify(fieldworkCasesRaw),
+			"fieldwork",
+			validateFieldworkDemoState,
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		const stop2 = parsed.cases[0]?.state.stops?.find(
+			(stop) => stop.id === "node/13410370101",
+		);
+		const coords = stop2?.mapAttributes?.coordinates;
+		expect(coords).toBeDefined();
+		if (!coords) return;
+		const walk = computeFieldworkCatchment(data, coords, "cafe");
+		expect(walk.mode).toBe("walking-network");
+		expect(walk.total15.competitors).toBe(64);
+		const fallback = computeFieldworkCatchment(
+			{ ...data, roads: undefined },
+			coords,
+			"cafe",
+		);
+		expect(fallback.mode).toBe("radius-fallback");
+		expect(fallback.total15.competitors).toBe(107);
+	});
 });
