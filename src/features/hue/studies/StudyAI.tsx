@@ -71,7 +71,7 @@ const copy: Record<Locale, Copy> = {
 		consent:
 			"Tôi đồng ý gửi bảng tổng hợp, câu hỏi và số liệu tài chính cho nhà cung cấp AI.",
 		questionLabel: "Câu hỏi về phạm vi đang chọn",
-		placeholder: "Có bao nhiêu quán cà phê trong bán kính 500 m quanh B?",
+		placeholder: "Hỏi về Huế…",
 		ask: "Hỏi Trợ lý AI",
 		askRules: "Xem tóm tắt dữ liệu",
 		consentHint: "Không nhập thông tin cá nhân.",
@@ -115,7 +115,7 @@ const copy: Record<Locale, Copy> = {
 		consent:
 			"I agree to send my question, scope summary and financial figures to the AI provider.",
 		questionLabel: "Question about the selected scope",
-		placeholder: "How many cafés are within 500 m of B?",
+		placeholder: "Ask about Huế…",
 		ask: "Ask the AI assistant",
 		askRules: "Summarize data only",
 		consentHint: "Do not enter personal details.",
