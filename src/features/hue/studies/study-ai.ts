@@ -617,6 +617,51 @@ export type StudyAiReply =
 	| { ok: true; answer: StudyAiAnswer }
 	| { ok: false; message: string; timedOut?: boolean };
 
+async function readStudyAiBody(
+	response: Response,
+	aborted: Promise<never>,
+	onFacts?: (text: string) => void,
+): Promise<unknown> {
+	if (!response.body) return null;
+	const reader = response.body.getReader();
+	const decoder = new TextDecoder();
+	const streamed = response.headers
+		.get("content-type")
+		?.includes("application/x-ndjson");
+	let buffer = "";
+	let data: unknown = null;
+	let finished = false;
+	const consume = (line: string) => {
+		if (!line.trim()) return;
+		const event = JSON.parse(line);
+		if (typeof event?.facts === "string") onFacts?.(event.facts);
+		if (event?.error) throw new Error("study stream error");
+		if (event?.data !== undefined) data = event.data;
+	};
+	try {
+		for (;;) {
+			const { done, value } = await Promise.race([reader.read(), aborted]);
+			if (done) break;
+			buffer += decoder.decode(value, { stream: true });
+			if (!streamed) continue;
+			const lines = buffer.split("\n");
+			buffer = lines.pop() ?? "";
+			for (const line of lines) consume(line);
+			if (buffer.length > 512_000) throw new Error("oversized stream");
+		}
+		finished = true;
+		buffer += decoder.decode();
+		if (streamed) {
+			if (buffer) consume(buffer);
+			return data === null || data === undefined ? null : { data };
+		}
+		return buffer ? JSON.parse(buffer) : null;
+	} finally {
+		if (!finished) void reader.cancel().catch(() => {});
+		reader.releaseLock();
+	}
+}
+
 /** Post one question. Every failure returns a message the widget can show. */
 export async function askStudyAi(
 	request: StudyAiRequest,
@@ -624,11 +669,21 @@ export async function askStudyAi(
 	data?: Data,
 	signal?: AbortSignal,
 	timeoutMs = studyAiClientTimeoutMs,
+	onFacts?: (text: string) => void,
 ): Promise<StudyAiReply> {
 	const safe = sanitizeStudyQuestion(request.question);
 	const sentCenters = publicIds(request.scope.centers, data);
-	const timeoutController = new AbortController();
-	const requestSignal = signal ?? timeoutController.signal;
+	const controller = new AbortController();
+	const relay = () => controller.abort();
+	if (signal?.aborted) controller.abort();
+	else signal?.addEventListener("abort", relay, { once: true });
+	let rejectAbort = (_error: Error) => {};
+	const aborted = new Promise<never>((_, reject) => {
+		rejectAbort = reject;
+	});
+	const onAbort = () => rejectAbort(new Error("aborted"));
+	controller.signal.addEventListener("abort", onAbort, { once: true });
+	if (controller.signal.aborted) onAbort();
 	let timedOut = false;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	try {
@@ -646,22 +701,26 @@ export async function askStudyAi(
 					centers: sentCenters,
 				},
 			}),
-			signal: requestSignal,
+			signal: controller.signal,
 		});
 		const timeoutPromise = new Promise<never>((_, reject) => {
 			if (timeoutMs <= 0) {
 				timedOut = true;
-				timeoutController.abort();
+				controller.abort();
 				reject(new Error("timeout"));
 				return;
 			}
 			timer = setTimeout(() => {
 				timedOut = true;
-				timeoutController.abort();
+				controller.abort();
 				reject(new Error("timeout"));
 			}, timeoutMs);
 		});
-		const response = await Promise.race([fetchPromise, timeoutPromise]);
+		const response = await Promise.race([
+			fetchPromise,
+			aborted,
+			timeoutPromise,
+		]);
 		if (!response.ok)
 			return {
 				ok: false,
@@ -674,7 +733,7 @@ export async function askStudyAi(
 							? "Không nhận được câu trả lời."
 							: "No answer received.",
 			};
-		const body: unknown = await response.json();
+		const body = await readStudyAiBody(response, aborted, onFacts);
 		const answer = readStudyAiAnswer(isRecord(body) ? body.data : null);
 		if (!answer)
 			return {
@@ -742,5 +801,7 @@ export async function askStudyAi(
 		};
 	} finally {
 		if (timer !== undefined) clearTimeout(timer);
+		signal?.removeEventListener("abort", relay);
+		controller.signal.removeEventListener("abort", onAbort);
 	}
 }

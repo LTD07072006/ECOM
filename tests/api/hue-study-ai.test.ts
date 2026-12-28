@@ -45,6 +45,35 @@ const keylessEnv = {
 };
 
 describe("POST /api/hue/study-ai", () => {
+	test("negotiates private unbuffered evidence and a final answer", async () => {
+		const res = await POST(
+			studyRequest(
+				{
+					page: "map",
+					locale: "vi",
+					question: "Có bao nhiêu POI?",
+					consent: false,
+					scope: {
+						wards: ["19789"],
+						centers: [],
+						industry: "cafe",
+						radiusKm: 0.5,
+					},
+				},
+				{ Accept: "application/x-ndjson" },
+			),
+		);
+		expect(res.headers.get("Content-Type")).toContain("application/x-ndjson");
+		expect(res.headers.get("X-Accel-Buffering")).toBe("no");
+		expect(res.headers.get("Cache-Control")).toContain("no-transform");
+		expect(res.headers.get("Vary")).toContain("Accept");
+		const frames = (await res.text())
+			.trim()
+			.split("\n")
+			.map((line) => JSON.parse(line));
+		expect(frames[0].facts).toContain("Thuận Hóa");
+		expect(frames.at(-1).data.reason).toBe("no-consent");
+	});
 	test("answers grounded map queries without consent (200 OK, aiUsed: false)", async () => {
 		await withEnv(keylessEnv, async () => {
 			const response = await POST(

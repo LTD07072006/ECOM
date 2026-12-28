@@ -200,3 +200,35 @@ vẫn hạ cấp số liệu bịa khi provider là `cliproxy`.
 Bộ kiểm thử PostGIS có `tests/db/ai-chat.integration.test.ts` để kiểm tra danh sách đã lưu,
 quyền gọi AI và thứ tự dự phòng. `tests/e2e/ai-admin.spec.ts` dùng API giả lập để kiểm tra
 đăng nhập, đổi mô hình, khôi phục lựa chọn không còn hợp lệ, gỡ tài khoản và đăng xuất.
+
+## Streaming NDJSON cho Hue StudyAI
+
+`POST /api/hue/study-ai` trả JSON như trước đây; trình duyệt gửi thêm
+`Accept: application/x-ndjson` để nhận dòng đầu `{ "facts": ... }` (tóm tắt đã
+kiểm chứng từ dữ liệu công bố) trước khi có dòng cuối `{ "data": ... }` hoặc
+`{ "error": ... }`. Mô hình vẫn được gọi ở chế độ stream và chỉ văn bản đã qua
+toàn bộ kiểm tra grounding cùng bước sửa lỗi mới thay thế phần tóm tắt; không
+hiển thị delta thô hay văn bản chưa kiểm chứng.
+
+Cấu hình đã scope trong `next.config.ts` gửi `X-Accel-Buffering: no`,
+`CDN-Cache-Control: no-store`, `Cloudflare-CDN-Cache-Control: no-store`; route
+gửi `Cache-Control: private, no-store, no-transform`, `Vary: Accept`. Nếu đặt
+thêm reverse proxy/Cloudflare ngoài Next, giữ cùng quy tắc:
+
+```nginx
+location = /api/hue/study-ai {
+  proxy_pass <upstream>;
+  proxy_http_version 1.1;
+  proxy_buffering off;
+  proxy_request_buffering off;
+  proxy_cache off;
+  gzip off;
+  proxy_read_timeout 60s;
+  add_header X-Accel-Buffering no always;
+}
+```
+
+Cloudflare: tạo Cache Rule bypass cache cho đường dẫn này (hoặc tôn trọng
+`Cache-Control: no-store, no-transform`) và không bật biến đổi nội dung cho
+phản hồi; giới hạn thời gian chờ origin dưới 50 giây của route. Không thử nghiệm
+với khóa thật hoặc nhà cung cấp trả phí trong CI.

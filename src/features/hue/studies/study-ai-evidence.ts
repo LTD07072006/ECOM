@@ -52,6 +52,7 @@ const nf = (locale: Locale) =>
 
 import { matchesIndustry } from "../competition";
 import { sharedDefinitions } from "../market-metrics";
+
 const labels = ["A", "B", "C"];
 
 /* ------------------------------------------------------------------ centres */
@@ -617,12 +618,17 @@ export function checkStudyAnswer(input: {
 /* ---------------------------------------------------------------- fallback */
 
 export type StudyReplyReason =
+	| "pending"
 	| "no-consent"
 	| "unavailable"
 	| "outage"
 	| "invalid";
 
 const replyNotice: Record<StudyReplyReason, Record<Locale, string>> = {
+	pending: {
+		vi: "Đang kiểm chứng câu trả lời AI; tóm tắt dưới đây lấy trực tiếp từ dữ liệu công bố.",
+		en: "Verifying the AI answer; the summary below comes directly from published data.",
+	},
 	"no-consent": {
 		vi: "Chưa đồng ý gửi bảng tổng hợp cho nhà cung cấp AI, nên câu trả lời dưới đây được tổng hợp trực tiếp từ dữ liệu công bố.",
 		en: "You have not agreed to send the summary to an AI provider, so the answer below summarizes the published data directly.",

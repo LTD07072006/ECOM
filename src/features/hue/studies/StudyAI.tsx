@@ -218,6 +218,7 @@ export function StudyAI({
 	const [question, setQuestion] = useState("");
 	const [consent, setConsent] = useState(false);
 	const [pending, setPending] = useState(false);
+	const [streamFacts, setStreamFacts] = useState<string | null>(null);
 	const [answer, setAnswer] = useState<StudyAiAnswer | null>(null);
 	const [answeredScope, setAnsweredScope] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
@@ -337,6 +338,7 @@ export function StudyAI({
 			controller.abort();
 		}, studyAiClientTimeoutMs);
 		setPending(true);
+		setStreamFacts(null);
 		setError(null);
 		try {
 			const reply = await askStudyAi(
@@ -345,12 +347,17 @@ export function StudyAI({
 				data,
 				controller.signal,
 				studyAiClientTimeoutMs,
+				(facts) => {
+					if (!unmountedRef.current && !controller.signal.aborted)
+						setStreamFacts(facts);
+				},
 			);
 			// Ignore responses settled after unmount (while still surfacing timeouts).
 			if (unmountedRef.current || (controller.signal.aborted && !timedOut)) {
 				return;
 			}
 			setPending(false);
+			setStreamFacts(null);
 			if (reply.ok) {
 				setAnswer(reply.answer);
 				setAnsweredScope(submittedScopeKey);
@@ -537,9 +544,14 @@ export function StudyAI({
 				aria-busy={pending}
 			>
 				{pending ? (
-					<p className="study-ai-note" role="status">
-						{text.asking}
-					</p>
+					<>
+						<p className="study-ai-note" role="status">
+							{text.asking}
+						</p>
+						{streamFacts ? (
+							<p className="study-ai-text">{streamFacts}</p>
+						) : null}
+					</>
 				) : null}
 
 				{answer ? (

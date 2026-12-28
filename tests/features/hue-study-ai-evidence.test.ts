@@ -6,12 +6,12 @@ import type {
 	StudyAiScope,
 } from "../../src/features/hue/studies/study-ai";
 import {
-	type PublishedStudyData,
 	buildStudyEvidence,
 	checkStudyAnswer,
 	composeStudyReply,
 	numbersIn,
 	outOfScopeWardNames,
+	type PublishedStudyData,
 	publicPointToleranceKm,
 	studyAiFinanceLines,
 	studyAiTotals,
@@ -584,6 +584,58 @@ const baseRequest = {
 };
 
 describe("study ai answer pipeline", () => {
+	test("streams delayed provider SSE, hides rejected draft text, then repairs", async () => {
+		const facts: string[] = [];
+		const order: string[] = [];
+		let calls = 0;
+		const flags: boolean[] = [];
+		const result = await answerStudyQuestion(
+			{
+				request: baseRequest,
+				anonymous: false,
+				allowAi: true,
+				onFacts: (text) => {
+					facts.push(text);
+					order.push("facts");
+				},
+			},
+			{
+				readPublished: async () => fixture,
+				settings: async () => ["custom-a/glm-5.3"],
+				envMap: MANAGED_ENV,
+				fetchImpl: asFetch(async (_url, init) => {
+					flags.push(JSON.parse(String(init?.body)).stream);
+					if (++calls === 2) return modelReply(validReply);
+					const content = JSON.stringify({
+						...validReply,
+						answer: "SECRET 987654321 POI",
+					});
+					return new Response(
+						new ReadableStream({
+							async start(controller) {
+								order.push("provider");
+								const encoder = new TextEncoder();
+								const frame = JSON.stringify({
+									choices: [{ delta: { content } }],
+								});
+								controller.enqueue(encoder.encode(`data: ${frame}\n`));
+								await Bun.sleep(15);
+								controller.enqueue(encoder.encode("data: [DONE]\n"));
+								controller.close();
+							},
+						}),
+						{ headers: { "Content-Type": "text/event-stream" } },
+					);
+				}),
+			},
+		);
+		expect(flags).toEqual([true, true]);
+		expect(order[0]).toBe("facts");
+		expect(facts).toHaveLength(1);
+		expect(facts.join("")).not.toContain("SECRET");
+		expect(facts[0]).toContain("Tâm B");
+		expect(result.answer).toBe(validReply.answer);
+	});
 	test("sends nothing without consent and still answers from the rule table", async () => {
 		let called = 0;
 		const answer = await answerStudyQuestion(

@@ -64,6 +64,16 @@ const nextConfig = {
         headers: [{ key: "X-Content-Type-Options", value: "nosniff" }],
       },
       {
+        // Study AI NDJSON must reach the browser chunk by chunk; Nginx must not
+        // buffer it and Cloudflare must bypass cache to avoid edge buffering.
+        source: "/api/hue/study-ai",
+        headers: [
+          { key: "X-Accel-Buffering", value: "no" },
+          { key: "CDN-Cache-Control", value: "no-store" },
+          { key: "Cloudflare-CDN-Cache-Control", value: "no-store" },
+        ],
+      },
+      {
         source: "/:area(internal|admin)/:path*",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },

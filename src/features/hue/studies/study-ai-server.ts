@@ -9,10 +9,12 @@
  * No key, alias or gateway URL is ever returned: only a model name reaches the
  * response, and an error never echoes a coordinate or a question.
  */
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { chatRouteSignal, chatSettings } from "../../ai/admin-settings";
 import {
 	anthropic,
 	clipProxyConfigured,
@@ -21,7 +23,6 @@ import {
 	resolveChatProvider,
 	resolveClipProxyChatModels,
 } from "../../ai/client";
-import { chatRouteSignal, chatSettings } from "../../ai/admin-settings";
 import { runClipProxyChatCompletion } from "../../ai/cliproxy-chat";
 import {
 	type AiChatOutput,
@@ -31,19 +32,12 @@ import {
 import { runZaiChat } from "../../ai/zai-chat";
 import { layerVersion } from "../dataset-version";
 import {
-	type PublishedStudyData,
-	buildStudyEvidence,
-	checkStudyAnswer,
-	composeStudyReply,
-	outOfScopeWardNames,
-} from "./study-ai-evidence";
-import {
+	buildStudyAiActions,
 	type StudyAiAnswer,
 	type StudyAiFallbackReason,
 	type StudyAiPage,
 	type StudyAiRedactedKind,
 	type StudyAiRequest,
-	buildStudyAiActions,
 	sanitizeStudyQuestion,
 	studyAiAllPages,
 	studyAiIndustries,
@@ -54,6 +48,13 @@ import {
 	studyAiMinRadiusKm,
 	studyAiRedactionWarning,
 } from "./study-ai";
+import {
+	buildStudyEvidence,
+	checkStudyAnswer,
+	composeStudyReply,
+	outOfScopeWardNames,
+	type PublishedStudyData,
+} from "./study-ai-evidence";
 
 /* ------------------------------------------------------------------- input */
 
@@ -265,12 +266,16 @@ function systemPrompt(page: StudyAiPage, locale: "vi" | "en") {
 async function askProvider(input: {
 	plan: StudyAiProviderPlan;
 	prompt: string;
+	stream: boolean;
 	messages: ChatMessage[];
 	anonymous: boolean;
 	signal: AbortSignal;
 	fetchImpl?: typeof fetch;
 }): Promise<{ output: AiChatOutput; model: string } | null> {
 	const { plan, prompt, messages, anonymous, signal, fetchImpl } = input;
+	// Consume provider deltas so the upstream connection streams, but never expose
+	// draft text before the full grounding check accepts it.
+	const onText = input.stream ? () => {} : undefined;
 	if (plan.kind === "zai") {
 		const completion = await runZaiChat({
 			systemPrompt: prompt,
@@ -278,6 +283,7 @@ async function askProvider(input: {
 			model: plan.models[0],
 			routeSignal: signal,
 			fetchImpl,
+			onText,
 		});
 		return completion
 			? { output: completion.parsed, model: completion.model }
@@ -291,26 +297,29 @@ async function askProvider(input: {
 			anonymous,
 			routeSignal: signal,
 			fetchImpl,
+			onText,
 		});
 		return completion
 			? { output: completion.parsed, model: completion.model }
 			: null;
 	}
 	if (plan.kind === "anthropic") {
-		const response = await anthropic().beta.messages.parse(
-			{
-				model: plan.models[0] ?? resolveAiModel("chat", plan.chatEnv),
-				max_tokens: 2048,
-				...REFUSAL_FALLBACK,
-				system: prompt,
-				output_config: {
-					effort: "low",
-					format: betaZodOutputFormat(chatReplySchema),
-				},
-				messages,
+		const request = {
+			model: plan.models[0] ?? resolveAiModel("chat", plan.chatEnv),
+			max_tokens: 2048,
+			...REFUSAL_FALLBACK,
+			system: prompt,
+			output_config: {
+				effort: "low" as const,
+				format: betaZodOutputFormat(chatReplySchema),
 			},
-			{ signal },
-		);
+			messages,
+		};
+		const response = input.stream
+			? await anthropic()
+					.beta.messages.stream(request, { signal })
+					.finalMessage()
+			: await anthropic().beta.messages.parse(request, { signal });
 		if (response.stop_reason === "refusal" || !response.parsed_output)
 			return null;
 		return { output: response.parsed_output, model: response.model };
@@ -336,6 +345,8 @@ export type StudyAiInput = {
 	allowAi: boolean;
 	anonymous: boolean;
 	signal?: AbortSignal;
+	/** Called with verified deterministic facts while the provider is checked. */
+	onFacts?: (text: string) => void;
 };
 
 /**
@@ -377,6 +388,7 @@ export async function answerStudyQuestion(
 		finance,
 	});
 	const actions = buildStudyAiActions(request.page, locale, scope);
+	input.onFacts?.(composeStudyReply(evidence, locale, "pending"));
 
 	const fallback = (
 		reason: StudyAiFallbackReason,
@@ -440,6 +452,7 @@ export async function answerStudyQuestion(
 		const reply = await askProvider({
 			plan,
 			prompt,
+			stream: Boolean(input.onFacts),
 			messages: [{ role: "user", content: userMessage }],
 			anonymous: input.anonymous,
 			signal,
@@ -458,6 +471,7 @@ export async function answerStudyQuestion(
 			const repaired = await askProvider({
 				plan,
 				prompt,
+				stream: Boolean(input.onFacts),
 				messages: [
 					{ role: "user", content: userMessage },
 					{ role: "assistant", content: JSON.stringify(reply.output) },
