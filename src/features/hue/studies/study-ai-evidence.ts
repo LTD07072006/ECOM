@@ -409,7 +409,7 @@ export function buildStudyEvidence(input: {
 }): StudyAiEvidence {
 	const { page, locale, data, scope } = input;
 	const totals = studyAiTotals(data);
-	const points = publicPoints(data);
+	const points = scope.centers.length ? publicPoints(data) : [];
 	const wards = wardEvidence(data, scope.wards);
 	const centers = centerEvidence(data, scope, points);
 	const industryLabel = studyAiIndustryLabel(scope.industry, locale);
@@ -496,6 +496,24 @@ const fold = (value: string) =>
 		.replace(/[\u0300-\u036f]/g, "")
 		.replace(/[đĐ]/g, "d")
 		.toLowerCase();
+
+/** Keep ambiguous follow-ups in scope; reject clear topic switches locally. */
+export function offTopicStudyQuestion(question: string) {
+	const text = fold(question)
+		.replace(/[^a-z0-9]+/g, " ")
+		.trim();
+	if (/\b(binary (search )?trees?|cay (tim kiem )?nhi phan)\b/.test(text))
+		return true;
+	if (
+		/\b(hue|poi[s]?|ward[s]?|market|map|survey|rent|site|shop|customer[s]?|cafe|coffee|revenue|population|phuong|xa|thi truong|ban do|khao sat|mat bang|doanh thu|dan so|quan|ca phe|khach|hoa von)\b/.test(
+			text,
+		)
+	)
+		return false;
+	return /\b(python|javascript|typescript|html|sql|algorithm[s]?|thuat toan|lap trinh|write (a )?(poem|code|song)|viet (tho|code)|recipe[s]?|cong thuc nau|bong da|football|bitcoin|horoscope|tu vi|solar system|he mat troi)\b/.test(
+		text,
+	);
+}
 
 /** Ward names the answer may not mention because the reader left them out. */
 export function outOfScopeWardNames(
@@ -618,32 +636,24 @@ export function checkStudyAnswer(input: {
 /* ---------------------------------------------------------------- fallback */
 
 export type StudyReplyReason =
-	| "pending"
 	| "no-consent"
 	| "unavailable"
 	| "outage"
 	| "invalid";
 
 const replyNotice: Record<StudyReplyReason, Record<Locale, string>> = {
-	pending: {
-		vi: "Tóm tắt từ dữ liệu công bố:",
-		en: "Summary from published data:",
-	},
 	"no-consent": {
-		vi: "Chưa đồng ý gửi bảng tổng hợp cho nhà cung cấp AI, nên câu trả lời dưới đây được tổng hợp trực tiếp từ dữ liệu công bố.",
-		en: "You have not agreed to send the summary to an AI provider, so the answer below summarizes the published data directly.",
+		vi: "Chưa đồng ý gửi dữ liệu cho AI.",
+		en: "Nothing was sent to AI without your consent.",
 	},
-	unavailable: {
-		vi: "Trợ lý AI chưa được cấu hình, nên câu trả lời dưới đây được tổng hợp trực tiếp từ dữ liệu công bố.",
-		en: "No AI provider is configured, so the answer below summarizes the published data directly.",
-	},
+	unavailable: { vi: "AI chưa được cấu hình.", en: "AI is not configured." },
 	outage: {
-		vi: "Không kết nối được dịch vụ AI, nên câu trả lời dưới đây được tổng hợp trực tiếp từ dữ liệu công bố.",
-		en: "The AI service did not answer, so the answer below summarizes the published data directly.",
+		vi: "Không kết nối được dịch vụ AI.",
+		en: "The AI service did not respond.",
 	},
 	invalid: {
-		vi: "Câu trả lời của mô hình không khớp bằng chứng (số, phạm vi hoặc nguồn) nên đã bị loại; phần dưới đây tổng hợp trực tiếp từ dữ liệu công bố.",
-		en: "The model answer did not match the evidence (numbers, scope or sources), so it was rejected; the summary below comes directly from the published data.",
+		vi: "Câu trả lời AI đã bị loại vì không khớp dữ liệu.",
+		en: "The AI reply was rejected because it did not match the evidence.",
 	},
 };
 
@@ -656,8 +666,9 @@ export function composeStudyReply(
 	evidence: StudyAiEvidence,
 	locale: Locale,
 	reason: StudyReplyReason,
+	facts = studyFacts(evidence, locale),
 ): string {
-	return `${replyNotice[reason][locale]} ${studyFacts(evidence, locale).join(" ")}`;
+	return `${facts.join(" ")} ${replyNotice[reason][locale]}`;
 }
 
 export function studyFacts(evidence: StudyAiEvidence, locale: Locale) {
@@ -676,7 +687,14 @@ export function studyFacts(evidence: StudyAiEvidence, locale: Locale) {
 				? `Địa bàn đang chọn: ${wards.join("; ")}.`
 				: `Selected wards: ${wards.join("; ")}.`,
 		);
-	} else parts.push(vi ? "Chưa chọn phường/xã." : "No ward selected.");
+	} else if (!evidence.centers.length) {
+		const { pois, namedPois, companySample } = evidence.totals;
+		parts.push(
+			vi
+				? `Toàn TP. Huế: ${n.format(pois)} POI (${n.format(namedPois)} có tên), ${n.format(companySample)} cơ sở thuộc mẫu (chưa xác minh).`
+				: `Huế city: ${n.format(pois)} POIs (${n.format(namedPois)} named), ${n.format(companySample)} sample establishments (unverified).`,
+		);
+	}
 
 	if (evidence.centers.length > 0) {
 		const centers = evidence.centers.map((center) => {
@@ -690,7 +708,7 @@ export function studyFacts(evidence: StudyAiEvidence, locale: Locale) {
 				: `Centre ${center.label} (${where}), ${n.format(center.radiusKm)} km radius: ${n.format(center.pois)} POIs including the anchor, ${n.format(center.industry)} ${evidence.industryLabel}, ${n.format(center.companies)} sample establishments (unverified)`;
 		});
 		parts.push(`${centers.join(" · ")}.`);
-	} else parts.push(vi ? "Chưa có tâm bán kính." : "No radius centre yet.");
+	}
 
 	for (const line of evidence.finance) {
 		if (line.problem === "contribution") {
