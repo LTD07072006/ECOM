@@ -120,7 +120,12 @@ test("D19: empty customer map offers one explicit place-or-demo action", async (
 	await expect(
 		map.getByRole("region", { name: "Hai tâm khảo sát" }),
 	).toBeVisible();
-	await expect(map.getByText(/không có tâm nào được tự chọn/i)).toBeVisible();
+	await expect(
+		map.getByText("Chọn vị trí trên bản đồ hoặc dùng hai điểm mẫu A/B."),
+	).toBeVisible();
+	await expect(
+		page.locator(".hue-customers-summary-card[data-center]"),
+	).toHaveCount(0);
 	await expect(
 		map.getByRole("button", { name: "Đặt tâm A trên bản đồ" }),
 	).toBeVisible();
