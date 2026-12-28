@@ -366,6 +366,19 @@ export function hueBuildingSourceId(
 /** Basemap choices rendered on the Huế map: local, proxied WeMap, or optional proxied VIETMAP. */
 export type HueBasemapKind = Basemap | "vietmap";
 
+/** The local and vector footprints both cover the modelled gate. */
+export function hueLandmarkBuildingFilter(field: "levels" | "render_height") {
+	return [
+		"all",
+		[">", ["to-number", ["get", field], 0], 0],
+		[
+			">",
+			["distance", { type: "Point", coordinates: [107.5791654, 16.4677071] }],
+			12,
+		],
+	];
+}
+
 export type HueBasemapPlan = {
 	/** Basemap layers, drawn in order under every data layer. */
 	layers: HueBasemapStyle["layers"];
@@ -3956,6 +3969,16 @@ export async function createWemapRenderer(
 		detachTerrain?.();
 		detachLandmarks = detachTerrain = undefined;
 	}
+	function uncoverGate() {
+		if (!map.getLayer("hue-heritage-landmarks-3d")) return;
+		for (const [id, field] of [
+			[hueLocalContextLayerIds.buildingExtrusion, "levels"],
+			["hue-buildings-extrusion", "render_height"],
+		] as const) {
+			if (map.getLayer(id))
+				map.setFilter(id, hueLandmarkBuildingFilter(field) as never);
+		}
+	}
 	function syncScene() {
 		if (options.heritageTheme) return;
 		if (basemapMode !== "3d") return clearScene();
@@ -3964,22 +3987,7 @@ export async function createWemapRenderer(
 				if (!disposed && basemapMode === "3d") {
 					detachLandmarks ??= attachCityLandmarks(map);
 					if (!map.getLayer("hue-heritage-landmarks-3d")) return;
-					const blocks = hueLocalContextLayerIds.buildingExtrusion;
-					if (engine === "maplibre" && map.getLayer(blocks)) {
-						// Two OSM footprints would otherwise bury Ngọ Môn's facade.
-						map.setFilter(blocks, [
-							"all",
-							[">", ["to-number", ["get", "levels"], 0], 0],
-							[
-								">",
-								[
-									"distance",
-									{ type: "Point", coordinates: [107.5791654, 16.4677071] },
-								],
-								12,
-							],
-						] as never);
-					}
+					uncoverGate();
 					if (map.getLayer("hue-pois-pin-featured"))
 						map.setLayoutProperty("hue-pois-pin-featured", "icon-offset", [
 							"step",
@@ -4459,6 +4467,8 @@ export async function createWemapRenderer(
 			map.addLayer(layer as unknown as WemapLayerSpec, anchor);
 			extrusionLayers.push(layer.id);
 		}
+		// The vector style can arrive after the lazy landmark module.
+		if (detachLandmarks) uncoverGate();
 		if (extrusionLayers.includes("hue-wards-extrusion")) {
 			// The blocks carry the choropleth's own colours, so 3D keeps the reading
 			// instead of covering the map with one flat tone.
