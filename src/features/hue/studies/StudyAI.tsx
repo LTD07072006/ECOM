@@ -67,14 +67,14 @@ const copy: Record<Locale, Copy> = {
 		assistant: "Trợ lý AI",
 		show: "Mở trợ lý",
 		hide: "Ẩn trợ lý",
-		note: "Trợ lý chỉ nhận bảng tổng hợp của phạm vi đang chọn: phường, tâm A/B/C, số điểm và bán kính. Không gửi tọa độ riêng, ghi chú, câu trả lời khảo sát, số điện thoại hay email. Chỉ đối chiếu tâm trùng mốc công khai. Khi đồng ý, câu hỏi và số liệu tài chính đã nhập cũng được xử lý. Đừng nhập thông tin cá nhân.",
-		consent: "Tôi đồng ý gửi bảng tổng hợp này tới nhà cung cấp AI của trang.",
+		note: "Không gửi tọa độ riêng, ghi chú hay câu trả lời khảo sát. Bảng tổng hợp gồm phường, tâm công khai, số điểm và bán kính.",
+		consent:
+			"Tôi đồng ý gửi bảng tổng hợp, câu hỏi và số liệu tài chính cho nhà cung cấp AI.",
 		questionLabel: "Câu hỏi về phạm vi đang chọn",
 		placeholder: "Có bao nhiêu quán cà phê trong bán kính 500 m quanh B?",
 		ask: "Hỏi Trợ lý AI",
 		askRules: "Xem tóm tắt dữ liệu",
-		consentHint:
-			"Nếu chưa đồng ý, hệ thống chỉ dùng dữ liệu công bố, không gửi câu hỏi tới nhà cung cấp AI.",
+		consentHint: "Không nhập thông tin cá nhân.",
 		asking: "Đang hỏi…",
 		suggestions: "Gợi ý câu hỏi",
 		error: "Chưa hỏi được",
@@ -99,10 +99,10 @@ const copy: Record<Locale, Copy> = {
 			"Có tâm riêng nên không gửi danh sách tâm để giữ đúng thứ tự A/B. Trợ lý chỉ nhận địa bàn và số liệu tài chính nếu đồng ý.",
 		catalogueOnlyScope:
 			"Có mốc công khai chưa gắn dữ liệu địa điểm nên không gửi danh sách tâm để giữ đúng thứ tự A/B. Trợ lý chỉ nhận địa bàn đã chọn (và số liệu tài chính nếu đồng ý).",
-		scopeHeading: "Phạm vi phường gửi cho trợ lý",
+		scopeHeading: "Phạm vi",
 		scopeSelected: "Phường đang xem",
 		scopeCompare: "Nhóm so sánh",
-		scopeEmpty: "Toàn thành phố (chưa chọn phường cụ thể)",
+		scopeEmpty: "Toàn thành phố",
 		scopeSwitchLabel: "Chọn phạm vi phường",
 		scopeCapNotice:
 			"Nhóm so sánh có hơn 3 phường: trợ lý chỉ nhận tối đa 3 phường đầu tiên (không cắt danh sách so sánh).",
@@ -111,14 +111,14 @@ const copy: Record<Locale, Copy> = {
 		assistant: "AI assistant",
 		show: "Open assistant",
 		hide: "Hide assistant",
-		note: "The assistant receives only the summary of the selected scope: wards, centres A/B/C, point counts and radius. No private coordinates, notes, survey answers, phone numbers or emails are sent. Only exact public points are matched. Consent includes your question and entered financial figures. Do not type personal details.",
-		consent: "I agree to send this summary to the site’s AI provider.",
+		note: "No private coordinates, notes or survey answers are sent. The summary covers wards, public centres, counts and radius.",
+		consent:
+			"I agree to send my question, scope summary and financial figures to the AI provider.",
 		questionLabel: "Question about the selected scope",
 		placeholder: "How many cafés are within 500 m of B?",
 		ask: "Ask the AI assistant",
 		askRules: "Summarize data only",
-		consentHint:
-			"We use only published data without sending your question to the AI provider.",
+		consentHint: "Do not enter personal details.",
 		asking: "Asking…",
 		suggestions: "Suggested questions",
 		error: "Could not ask",
@@ -143,10 +143,10 @@ const copy: Record<Locale, Copy> = {
 			"A center is private. All centers stay local to preserve A/B ordering. AI can use wards and consented finance only.",
 		catalogueOnlyScope:
 			"A public landmark is not linked to a place entry, so centres stay local to preserve A/B ordering. The assistant uses selected wards (and consented finance) only.",
-		scopeHeading: "Ward scope sent to the assistant",
+		scopeHeading: "Scope",
 		scopeSelected: "Selected ward",
 		scopeCompare: "Compare group",
-		scopeEmpty: "Whole city (no specific ward selected)",
+		scopeEmpty: "Whole city",
 		scopeSwitchLabel: "Choose ward scope",
 		scopeCapNotice:
 			"The compare group has more than 3 wards: the assistant receives at most the first 3 wards (your compare list is unchanged).",
@@ -166,6 +166,24 @@ const nf = (locale: Locale) =>
 export function studyAiAskLabel(locale: Locale, consent: boolean): string {
 	const text = copy[locale === "en" ? "en" : "vi"];
 	return consent ? text.ask : text.askRules;
+}
+
+export function trackAiViewport(
+	panel: HTMLElement | null,
+	viewport = window.visualViewport,
+) {
+	if (!panel || !viewport) return;
+	const sync = () => {
+		panel.style.setProperty("--ai-height", `${viewport.height}px`);
+		panel.style.setProperty("--ai-top", `${viewport.offsetTop}px`);
+	};
+	sync();
+	viewport.addEventListener("resize", sync);
+	viewport.addEventListener("scroll", sync);
+	return () => {
+		viewport.removeEventListener("resize", sync);
+		viewport.removeEventListener("scroll", sync);
+	};
 }
 
 function scopeSignature(scope: StudyScope): string {
@@ -225,7 +243,9 @@ export function StudyAI({
 	const [panel, setPanel] = useState<"explain" | "sources" | null>(null);
 	const inFlight = useRef<AbortController | null>(null);
 	const unmountedRef = useRef(false);
-	const rootRef = useRef<HTMLDivElement | null>(null);
+	const [submitted, setSubmitted] = useState("");
+	const messagesRef = useRef<HTMLDivElement | null>(null);
+	const exchangeRef = useRef<HTMLDivElement | null>(null);
 	const asideRef = useRef<HTMLElement | null>(null);
 	const inputRef = useRef<HTMLInputElement | null>(null);
 	/** Whatever had focus when the panel opened; Escape gives it back. */
@@ -235,6 +255,18 @@ export function StudyAI({
 	const currentScopeKey = scopeSignature(scope);
 	const prevScopeKeyRef = useRef(currentScopeKey);
 	const isOpen = embedded || open;
+
+	useEffect(() => {
+		if (!isOpen || embedded) return;
+		return trackAiViewport(asideRef.current);
+	}, [isOpen, embedded]);
+
+	useEffect(() => {
+		if (!pending && !answer && !error) return;
+		const messages = messagesRef.current;
+		if (messages && exchangeRef.current)
+			messages.scrollTop = exchangeRef.current.offsetTop;
+	}, [pending, answer, error]);
 
 	useEffect(() => {
 		if (prevScopeKeyRef.current !== currentScopeKey) {
@@ -340,6 +372,7 @@ export function StudyAI({
 			timedOut = true;
 			controller.abort();
 		}, studyAiClientTimeoutMs);
+		setSubmitted(payload.question);
 		setPending(true);
 		setAnswer(null);
 		setStreamFacts(null);
@@ -363,6 +396,7 @@ export function StudyAI({
 			setPending(false);
 			if (reply.ok) {
 				setStreamFacts(null);
+				setQuestion((draft) => (draft === question ? "" : draft));
 				setAnswer(reply.answer);
 				setAnsweredScope(submittedScopeKey);
 				setPanel(null);
@@ -411,91 +445,320 @@ export function StudyAI({
 
 	const body = (
 		<div id="study-ai-body" hidden={!isOpen}>
-			<section
-				className="study-ai-scope"
-				aria-label={text.scopeHeading}
-				data-scope-mode={activeScopeMode}
-			>
-				<p className="study-ai-note">
-					<strong>{text.scopeHeading}:</strong>{" "}
-					{activeWardOptions.length > 0 ? (
-						<>
-							{activeScopeMode === "selected"
-								? text.scopeSelected
-								: text.scopeCompare}
-							{" · "}
-							{activeWardOptions
-								.map((option) =>
-									option.name && option.name !== option.code
-										? `${option.name} (${option.code})`
-										: option.code,
-								)
-								.join(", ")}
-						</>
-					) : (
-						text.scopeEmpty
-					)}
-				</p>
-				{wardScopeMeta?.canSwitch && onWardScopeModeChange ? (
-					<fieldset className="study-ai-scope-switch">
-						<legend>{text.scopeSwitchLabel}</legend>
-						<label>
-							<input
-								type="radio"
-								name="study-ai-ward-scope"
-								value="selected"
-								checked={activeScopeMode === "selected"}
-								onChange={() => onWardScopeModeChange("selected")}
-							/>
-							<span>
-								{text.scopeSelected}
-								{wardScopeMeta.selectedWardCode
-									? ` (${wardScopeMeta.selectedWardCode})`
-									: ""}
-							</span>
-						</label>
-						<label>
-							<input
-								type="radio"
-								name="study-ai-ward-scope"
-								value="compare"
-								checked={activeScopeMode === "compare"}
-								onChange={() => onWardScopeModeChange("compare")}
-							/>
-							<span>
-								{text.scopeCompare} ({wardScopeMeta.compareCodes.length})
-							</span>
-						</label>
-					</fieldset>
-				) : null}
-				{wardScopeMeta?.mode === "compare" && wardScopeMeta.compareTruncated ? (
-					<p className="study-ai-status" role="status">
-						{text.scopeCapNotice}
+			<div className="study-ai-messages" ref={messagesRef}>
+				<section
+					className="study-ai-scope"
+					aria-label={text.scopeHeading}
+					data-scope-mode={activeScopeMode}
+				>
+					<p className="study-ai-note">
+						<strong>{text.scopeHeading}:</strong>{" "}
+						{activeWardOptions.length > 0 ? (
+							<>
+								{activeScopeMode === "selected"
+									? text.scopeSelected
+									: text.scopeCompare}
+								{" · "}
+								{activeWardOptions
+									.map((option) =>
+										option.name && option.name !== option.code
+											? `${option.name} (${option.code})`
+											: option.code,
+									)
+									.join(", ")}
+							</>
+						) : (
+							text.scopeEmpty
+						)}
 					</p>
-				) : null}
-			</section>
-			<p className="study-ai-note">{text.note}</p>
-			{privateScope && (
-				<p className="study-ai-status" role="status">
-					{text.privateScope}
-				</p>
-			)}
-			{catalogueOnlyScope && (
-				<p className="study-ai-status" role="status">
-					{text.catalogueOnlyScope}
-				</p>
-			)}
+					{wardScopeMeta?.canSwitch && onWardScopeModeChange ? (
+						<fieldset className="study-ai-scope-switch">
+							<legend>{text.scopeSwitchLabel}</legend>
+							<label>
+								<input
+									type="radio"
+									name="study-ai-ward-scope"
+									value="selected"
+									checked={activeScopeMode === "selected"}
+									onChange={() => onWardScopeModeChange("selected")}
+								/>
+								<span>
+									{text.scopeSelected}
+									{wardScopeMeta.selectedWardCode
+										? ` (${wardScopeMeta.selectedWardCode})`
+										: ""}
+								</span>
+							</label>
+							<label>
+								<input
+									type="radio"
+									name="study-ai-ward-scope"
+									value="compare"
+									checked={activeScopeMode === "compare"}
+									onChange={() => onWardScopeModeChange("compare")}
+								/>
+								<span>
+									{text.scopeCompare} ({wardScopeMeta.compareCodes.length})
+								</span>
+							</label>
+						</fieldset>
+					) : null}
+					{wardScopeMeta?.mode === "compare" &&
+					wardScopeMeta.compareTruncated ? (
+						<p className="study-ai-status" role="status">
+							{text.scopeCapNotice}
+						</p>
+					) : null}
+				</section>
+				<details className="study-ai-privacy">
+					<summary>
+						{resolvedLocale === "vi" ? "Dữ liệu được gửi" : "What gets sent"}
+					</summary>
+					<p className="study-ai-note">{text.note}</p>
+				</details>
+				{privateScope && (
+					<p className="study-ai-status" role="status">
+						{text.privateScope}
+					</p>
+				)}
+				{catalogueOnlyScope && (
+					<p className="study-ai-status" role="status">
+						{text.catalogueOnlyScope}
+					</p>
+				)}
 
-			<label className="study-ai-consent">
-				<input
-					type="checkbox"
-					checked={consent}
-					onChange={(event) => setConsent(event.target.checked)}
-				/>
-				<span>{text.consent}</span>
-			</label>
+				<div className="study-ai-suggest" hidden={!!answer || pending}>
+					<p>{text.suggestions}</p>
+					<ul>
+						{studyAiSuggestedQuestions(page, resolvedLocale).map(
+							(suggestion) => (
+								<li key={suggestion}>
+									<button type="button" onClick={() => setQuestion(suggestion)}>
+										{suggestion}
+									</button>
+								</li>
+							),
+						)}
+					</ul>
+				</div>
 
+				<div ref={exchangeRef} className="study-ai-exchange">
+					{submitted && (pending || answer || error) ? (
+						<p className="study-ai-sent">{submitted}</p>
+					) : null}
+					{error ? (
+						<p className="study-ai-error" role="alert">
+							{text.error}: {error}
+						</p>
+					) : null}
+
+					<div
+						className="study-ai-live"
+						aria-live="polite"
+						aria-atomic="false"
+						aria-busy={pending}
+					>
+						{pending ? (
+							<p className="study-ai-note" role="status">
+								{text.asking}
+							</p>
+						) : null}
+						{streamFacts ? (
+							<p className="study-ai-text">{streamFacts}</p>
+						) : null}
+
+						{answer ? (
+							<div className="study-ai-answer">
+								{staleAnswer ? (
+									<p className="study-ai-stale" role="status">
+										{text.staleScope}
+									</p>
+								) : null}
+								{answer.model === "off-topic" ? (
+									<p className="study-ai-text">{answer.answer}</p>
+								) : (
+									<>
+										<p className="study-ai-model">
+											{answer.aiUsed ? text.fromModel : text.fromRules}
+											{answer.aiUsed ? ` · ${answer.model}` : ""}
+										</p>
+										<p className="study-ai-text">{answer.answer}</p>
+
+										{answer.warnings.length > 0 ? (
+											<>
+												<h3>{text.warnings}</h3>
+												<ul className="study-ai-list">
+													{answer.warnings.map((warning) => (
+														<li key={warning}>{warning}</li>
+													))}
+												</ul>
+											</>
+										) : null}
+
+										{answer.dataGaps.length > 0 ? (
+											<details>
+												<summary>
+													{text.gaps} ({answer.dataGaps.length})
+												</summary>
+												<ul className="study-ai-list">
+													{answer.dataGaps.map((gap) => (
+														<li key={gap}>{gap}</li>
+													))}
+												</ul>
+											</details>
+										) : null}
+
+										<div className="study-actions">
+											{answer.actions.map((action) =>
+												action.href ? (
+													<a key={action.id} href={action.href}>
+														{action.label}
+													</a>
+												) : (
+													<button
+														key={action.id}
+														type="button"
+														aria-expanded={panel === action.id}
+														onClick={() => run(action)}
+													>
+														{action.label}
+													</button>
+												),
+											)}
+										</div>
+
+										{panel === "sources" ? (
+											<section className="study-ai-panel">
+												<h3>{text.limits}</h3>
+												<ul className="study-ai-list">
+													{(evidence?.limits ?? []).map((limit) => (
+														<li key={limit}>{limit}</li>
+													))}
+												</ul>
+												<h3>{text.sources}</h3>
+												<ul className="study-ai-sources">
+													{answer.citations.map((citation) => (
+														<li key={citation.id}>
+															{citation.url ? (
+																<a
+																	href={citation.url}
+																	rel="noreferrer noopener"
+																	target="_blank"
+																>
+																	{citation.label}
+																</a>
+															) : (
+																<span>{citation.label}</span>
+															)}
+															<span className="study-ai-source-meta">
+																{citation.source}
+																{citation.period ? ` · ${citation.period}` : ""}
+															</span>
+														</li>
+													))}
+												</ul>
+											</section>
+										) : null}
+
+										{panel === "explain" ? (
+											<section className="study-ai-panel">
+												<h3>{text.wards}</h3>
+												{evidence?.wards?.length ? (
+													<dl className="study-ai-rows">
+														{evidence.wards.map((ward) => (
+															<Row
+																key={ward.code}
+																label={ward.name}
+																value={`${ward.population === null ? "" : `${format.format(ward.population)} ${resolvedLocale === "vi" ? "người" : "people"} · `}${format.format(ward.pois)} POI${resolvedLocale === "vi" ? `, trong đó ${format.format(ward.namedPois)} có tên` : `, ${format.format(ward.namedPois)} named`} · ${format.format(ward.companies)} ${resolvedLocale === "vi" ? "cơ sở thuộc mẫu (chưa xác minh)" : "sample establishments (unverified)"}`}
+															/>
+														))}
+													</dl>
+												) : (
+													<p>{text.missing}</p>
+												)}
+
+												<h3>{text.centers}</h3>
+												{evidence?.centers?.length ? (
+													<dl className="study-ai-rows">
+														{evidence.centers.map((center) => (
+															<Row
+																key={center.label}
+																label={`${center.label} · ${center.name ?? (resolvedLocale === "vi" ? "điểm tự chọn" : "custom point")} · ${format.format(center.radiusKm)} km`}
+																value={`${format.format(center.pois)} POI · ${format.format(center.industry)} ${evidence.industryLabel} · ${format.format(center.companies)} ${resolvedLocale === "vi" ? "cơ sở thuộc mẫu (chưa xác minh)" : "sample establishments (unverified)"}`}
+															/>
+														))}
+													</dl>
+												) : (
+													<p>{text.missing}</p>
+												)}
+
+												{evidence?.finance?.length ? (
+													<>
+														<h3>{text.finance}</h3>
+														<dl className="study-ai-rows">
+															{evidence.finance.map((line) => (
+																<Row
+																	key={line.label}
+																	label={line.label}
+																	value={
+																		line.breakEvenOrdersPerDay === null
+																			? resolvedLocale === "vi"
+																				? "chưa đủ dữ liệu hợp lệ (cần giá bán > biến phí và số ngày mở 1–31)"
+																				: "incomplete inputs (need price > variable cost and 1–31 opening days)"
+																			: `${format.format(line.breakEvenOrdersPerDay)} ${resolvedLocale === "vi" ? "đơn/ngày" : "orders/day"} · ${resolvedLocale === "vi" ? "thuê tối đa" : "rent ceiling"} ${format.format(line.rentCeiling ?? 0)}`
+																	}
+																/>
+															))}
+														</dl>
+													</>
+												) : null}
+
+												<h3>{text.limits}</h3>
+												<ul className="study-ai-list">
+													{(evidence?.limits ?? []).map((limit) => (
+														<li key={limit}>{limit}</li>
+													))}
+												</ul>
+												<p className="study-ai-version">
+													{text.version}: {evidence?.version ?? "—"}
+												</p>
+												<p className="study-ai-version">{text.disclaimer}</p>
+											</section>
+										) : null}
+
+										{answer.followUps.length > 0 ? (
+											<div className="study-ai-suggest">
+												<ul className="study-ai-suggest-list">
+													{answer.followUps.map((followUp) => (
+														<li key={followUp}>
+															<button
+																type="button"
+																onClick={() => setQuestion(followUp)}
+															>
+																{followUp}
+															</button>
+														</li>
+													))}
+												</ul>
+											</div>
+										) : null}
+									</>
+								)}
+							</div>
+						) : null}
+					</div>
+				</div>
+			</div>
 			<form className="study-ai-form" onSubmit={submit}>
+				<label className="study-ai-consent">
+					<input
+						type="checkbox"
+						checked={consent}
+						onChange={(event) => setConsent(event.target.checked)}
+					/>
+					<span>{text.consent}</span>
+				</label>
+
 				<label className="study-ai-label" htmlFor="study-ai-question">
 					{text.questionLabel}
 				</label>
@@ -503,6 +766,7 @@ export function StudyAI({
 					<input
 						ref={inputRef}
 						id="study-ai-question"
+						aria-describedby="study-ai-hint"
 						value={question}
 						maxLength={studyAiMaxQuestion}
 						placeholder={text.placeholder}
@@ -517,230 +781,29 @@ export function StudyAI({
 						{pending ? text.asking : studyAiAskLabel(resolvedLocale, consent)}
 					</button>
 				</div>
-				{!consent && question.trim() !== "" ? (
-					<p className="study-ai-note">{text.consentHint}</p>
-				) : null}
-			</form>
 
-			<div className="study-ai-suggest">
-				<p>{text.suggestions}</p>
-				<ul>
-					{studyAiSuggestedQuestions(page, resolvedLocale).map((suggestion) => (
-						<li key={suggestion}>
-							<button type="button" onClick={() => setQuestion(suggestion)}>
-								{suggestion}
-							</button>
-						</li>
-					))}
-				</ul>
-			</div>
-
-			{error ? (
-				<p className="study-ai-error" role="alert">
-					{text.error}: {error}
+				<p id="study-ai-hint" className="study-ai-note">
+					{!consent &&
+						(resolvedLocale === "vi"
+							? "Không gửi cho AI. "
+							: "Not sent to AI. ")}
+					{text.consentHint}
 				</p>
-			) : null}
-
-			<div
-				className="study-ai-live"
-				aria-live="polite"
-				aria-atomic="false"
-				aria-busy={pending}
-			>
-				{pending ? (
-					<>
-						<p className="study-ai-note" role="status">
-							{text.asking}
-						</p>
-					</>
-				) : null}
-				{streamFacts ? <p className="study-ai-text">{streamFacts}</p> : null}
-
-				{answer ? (
-					<div className="study-ai-answer">
-						{staleAnswer ? (
-							<p className="study-ai-stale" role="status">
-								{text.staleScope}
-							</p>
-						) : null}
-						<p className="study-ai-model">
-							{answer.aiUsed ? text.fromModel : text.fromRules}
-							{answer.aiUsed ? ` · ${answer.model}` : ""}
-						</p>
-						<p className="study-ai-text">{answer.answer}</p>
-
-						{answer.warnings.length > 0 ? (
-							<>
-								<h3>{text.warnings}</h3>
-								<ul className="study-ai-list">
-									{answer.warnings.map((warning) => (
-										<li key={warning}>{warning}</li>
-									))}
-								</ul>
-							</>
-						) : null}
-
-						{answer.dataGaps.length > 0 ? (
-							<>
-								<h3>{text.gaps}</h3>
-								<ul className="study-ai-list">
-									{answer.dataGaps.map((gap) => (
-										<li key={gap}>{gap}</li>
-									))}
-								</ul>
-							</>
-						) : null}
-
-						<div className="study-actions">
-							{answer.actions.map((action) =>
-								action.href ? (
-									<a key={action.id} href={action.href}>
-										{action.label}
-									</a>
-								) : (
-									<button
-										key={action.id}
-										type="button"
-										aria-expanded={panel === action.id}
-										onClick={() => run(action)}
-									>
-										{action.label}
-									</button>
-								),
-							)}
-						</div>
-
-						{panel === "sources" ? (
-							<section className="study-ai-panel">
-								<h3>{text.limits}</h3>
-								<ul className="study-ai-list">
-									{(evidence?.limits ?? []).map((limit) => (
-										<li key={limit}>{limit}</li>
-									))}
-								</ul>
-								<h3>{text.sources}</h3>
-								<ul className="study-ai-sources">
-									{answer.citations.map((citation) => (
-										<li key={citation.id}>
-											{citation.url ? (
-												<a
-													href={citation.url}
-													rel="noreferrer noopener"
-													target="_blank"
-												>
-													{citation.label}
-												</a>
-											) : (
-												<span>{citation.label}</span>
-											)}
-											<span className="study-ai-source-meta">
-												{citation.source}
-												{citation.period ? ` · ${citation.period}` : ""}
-											</span>
-										</li>
-									))}
-								</ul>
-							</section>
-						) : null}
-
-						{panel === "explain" ? (
-							<section className="study-ai-panel">
-								<h3>{text.wards}</h3>
-								{evidence?.wards?.length ? (
-									<dl className="study-ai-rows">
-										{evidence.wards.map((ward) => (
-											<Row
-												key={ward.code}
-												label={ward.name}
-												value={`${ward.population === null ? "" : `${format.format(ward.population)} ${resolvedLocale === "vi" ? "người" : "people"} · `}${format.format(ward.pois)} POI${resolvedLocale === "vi" ? `, trong đó ${format.format(ward.namedPois)} có tên` : `, ${format.format(ward.namedPois)} named`} · ${format.format(ward.companies)} ${resolvedLocale === "vi" ? "cơ sở thuộc mẫu (chưa xác minh)" : "sample establishments (unverified)"}`}
-											/>
-										))}
-									</dl>
-								) : (
-									<p>{text.missing}</p>
-								)}
-
-								<h3>{text.centers}</h3>
-								{evidence?.centers?.length ? (
-									<dl className="study-ai-rows">
-										{evidence.centers.map((center) => (
-											<Row
-												key={center.label}
-												label={`${center.label} · ${center.name ?? (resolvedLocale === "vi" ? "điểm tự chọn" : "custom point")} · ${format.format(center.radiusKm)} km`}
-												value={`${format.format(center.pois)} POI · ${format.format(center.industry)} ${evidence.industryLabel} · ${format.format(center.companies)} ${resolvedLocale === "vi" ? "cơ sở thuộc mẫu (chưa xác minh)" : "sample establishments (unverified)"}`}
-											/>
-										))}
-									</dl>
-								) : (
-									<p>{text.missing}</p>
-								)}
-
-								{evidence?.finance?.length ? (
-									<>
-										<h3>{text.finance}</h3>
-										<dl className="study-ai-rows">
-											{evidence.finance.map((line) => (
-												<Row
-													key={line.label}
-													label={line.label}
-													value={
-														line.breakEvenOrdersPerDay === null
-															? resolvedLocale === "vi"
-																? "chưa đủ dữ liệu hợp lệ (cần giá bán > biến phí và số ngày mở 1–31)"
-																: "incomplete inputs (need price > variable cost and 1–31 opening days)"
-															: `${format.format(line.breakEvenOrdersPerDay)} ${resolvedLocale === "vi" ? "đơn/ngày" : "orders/day"} · ${resolvedLocale === "vi" ? "thuê tối đa" : "rent ceiling"} ${format.format(line.rentCeiling ?? 0)}`
-													}
-												/>
-											))}
-										</dl>
-									</>
-								) : null}
-
-								<h3>{text.limits}</h3>
-								<ul className="study-ai-list">
-									{(evidence?.limits ?? []).map((limit) => (
-										<li key={limit}>{limit}</li>
-									))}
-								</ul>
-								<p className="study-ai-version">
-									{text.version}: {evidence?.version ?? "—"}
-								</p>
-								<p className="study-ai-version">{text.disclaimer}</p>
-							</section>
-						) : null}
-
-						{answer.followUps.length > 0 ? (
-							<div className="study-ai-suggest">
-								<ul className="study-ai-suggest-list">
-									{answer.followUps.map((followUp) => (
-										<li key={followUp}>
-											<button
-												type="button"
-												onClick={() => setQuestion(followUp)}
-											>
-												{followUp}
-											</button>
-										</li>
-									))}
-								</ul>
-							</div>
-						) : null}
-					</div>
-				) : null}
-			</div>
+			</form>
 		</div>
 	);
 
 	if (embedded) {
-		return (
-			<div ref={rootRef} className="study-ai study-ai--embedded">
-				{body}
-			</div>
-		);
+		return <div className="study-ai study-ai--embedded">{body}</div>;
 	}
 
 	return (
-		<aside ref={asideRef} className="study-ai" aria-label={text.assistant}>
+		<aside
+			ref={asideRef}
+			data-open={open}
+			className="study-ai"
+			aria-label={text.assistant}
+		>
 			<div className="study-ai-head">
 				<h2>
 					{text.assistant}
