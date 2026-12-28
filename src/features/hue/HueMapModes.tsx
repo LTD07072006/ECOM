@@ -129,8 +129,8 @@ export function HueMapModes({
 			? null
 			: localBuildings
 				? locale === "vi"
-					? "Khối phường theo mật độ dân số. Từ z15: nhà có số tầng OSM ở trung tâm Huế, ước tính 3,2 m/tầng."
-					: "Ward blocks show population density. From z15: central Huế buildings with OSM levels, estimated at 3.2 m per floor."
+					? "Khối phường theo mật độ. Nhà màu vàng: ước tính 3,2 m/tầng."
+					: "Ward blocks show density. Gold buildings: estimated at 3.2 m per floor."
 				: degraded
 					? isVietmap
 						? copy.vietmap.threeDOffline
@@ -182,6 +182,13 @@ export function HueMapModes({
 			) : null}
 			{status ? <p className="hue-map-modes-status">{status}</p> : null}
 			{note ? <p className="hue-map-modes-note">{note}</p> : null}
+			{mode === "3d" ? (
+				<small className="hue-city-caption">
+					{locale === "vi"
+						? "Di tích và cây xanh là mô hình minh họa."
+						: "Landmarks and trees are illustrative."}
+				</small>
+			) : null}
 		</div>
 	);
 }

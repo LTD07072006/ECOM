@@ -46,6 +46,7 @@ import {
 	siteTypeLabel,
 } from "./points";
 import { wardNames } from "./roads";
+import { sightById } from "./sights-data";
 import {
 	basemapSwitchPending,
 	computeFocusPadding,
@@ -864,12 +865,16 @@ export function HueMap({
 	const effectiveMode: HueMapMode = displayPolicy?.effectiveStyle ?? mapMode;
 	const onMapModeChangeRef = useRef(onMapModeChange);
 	onMapModeChangeRef.current = onMapModeChange;
+	const focusCity = useRef(false);
 	const changeMapMode = useCallback(
 		(next: HueMapMode) => {
+			// Only an explicit switch from the overview may move the user to Ngọ Môn.
+			focusCity.current =
+				next === "3d" && !study && !touring && !selection && !selectedPoint;
 			if (controlledMode === undefined) setOwnMode(next);
 			onMapModeChangeRef.current?.(next);
 		},
-		[controlledMode],
+		[controlledMode, study, touring, selection, selectedPoint],
 	);
 	const [hover, setHover] = useState<WemapHit | null>(null);
 	/**
@@ -1310,6 +1315,19 @@ export function HueMap({
 		if (status !== "ready") return;
 		void basemapRetryCount;
 		void applyBasemap(basemap, effectiveMode);
+		if (!focusCity.current) return;
+		focusCity.current = false;
+		const map = renderer.current?.map;
+		const gate = sightById("ngo-mon");
+		if (effectiveMode === "3d" && map && gate && map.getZoom() < 13) {
+			map.easeTo({
+				center: [gate.lon, gate.lat],
+				zoom: 18.3,
+				duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+					? 0
+					: 850,
+			} as never);
+		}
 	}, [applyBasemap, basemap, basemapRetryCount, effectiveMode, status]);
 
 	const format = useMemo(() => {
@@ -1721,7 +1739,17 @@ export function HueMap({
 					provider={fallbackReason ? "local" : activeBasemap}
 					locale={locale}
 					googleActive={googleActive}
-					extraCredits={extraCredits}
+					extraCredits={
+						effectiveMode === "3d" && engine === "maplibre" && !heritageTheme
+							? [
+									...(extraCredits ?? []),
+									{
+										label: "Mapzen · USGS · NOAA",
+										href: "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+									},
+								]
+							: extraCredits
+					}
 				/>
 			</div>
 			{facts && status === "ready" ? (

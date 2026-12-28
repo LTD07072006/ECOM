@@ -391,6 +391,21 @@ describe("study ai answer checks", () => {
 		if (result.ok) expect(result.citations.map((c) => c.id)).toEqual(["osm"]);
 	});
 
+	test("binds counts to the metric and location, not just the evidence number pool", () => {
+		for (const answer of [
+			"Tâm B có 98923 POI.",
+			"Centre B has 3 POIs.",
+			"Tâm A có 3 quán cà phê.",
+			"Tâm B có 1 cơ sở thuộc mẫu.",
+			"Phường Thuận Hóa có 3 người.",
+			"Tâm A hòa vốn 40 đơn/ngày.",
+		]) {
+			expect(check(answer)).toMatchObject({ ok: false, problem: "numbers" });
+		}
+		expect(check("Centre A has 3 POIs and Centre B has 1 POI.").ok).toBe(true);
+		expect(check("Phường Thuận Hóa có 98.923 người, 3 POI.").ok).toBe(true);
+	});
+
 	test("rejects a number the evidence does not carry", () => {
 		const result = check("Tâm B có 42 quán cà phê trong 0,5 km.");
 		expect(result).toMatchObject({ ok: false, problem: "numbers" });
@@ -617,46 +632,137 @@ describe("study ai answer pipeline", () => {
 			expect(result.citations).toEqual([]);
 		});
 	}
-	test("streams delayed provider SSE, hides rejected draft text, then repairs", async () => {
+	test("a natural city answer reveals POIs and the sample before completion", async () => {
+		const frames: string[] = [];
+		const result = await answerStudyQuestion(
+			{
+				request: {
+					...baseRequest,
+					scope: { ...scope, wards: [], centers: [] },
+					question: "Huế có bao nhiêu POI và cơ sở?",
+				},
+				anonymous: false,
+				allowAi: true,
+				onFacts: (text) => frames.push(text),
+			},
+			{
+				readPublished: async () => fixture,
+				settings: async () => ["custom-a/glm-5.3"],
+				envMap: MANAGED_ENV,
+				fetchImpl: asFetch(async () => {
+					const reply = JSON.stringify({
+						...validReply,
+						answer: "Huế có các POI. Các cơ sở thuộc mẫu chưa xác minh.",
+					});
+					const body = [
+						reply.slice(0, reply.indexOf("Các cơ")),
+						reply.slice(reply.indexOf("Các cơ")),
+					]
+						.map(
+							(content) =>
+								"data: " +
+								JSON.stringify({ choices: [{ delta: { content } }] }) +
+								"\n\n",
+						)
+						.join("");
+					return new Response(body + "data: [DONE]\n", {
+						headers: { "Content-Type": "text/event-stream" },
+					});
+				}),
+			},
+		);
+		expect(result.aiUsed).toBe(true);
+		expect(frames).toHaveLength(3);
+		expect(frames[0]).not.toContain("POI");
+		expect(frames[1]).toContain("POI");
+		expect(frames[1]).not.toContain("cơ sở");
+		expect(frames[2]).toContain("cơ sở thuộc mẫu");
+	});
+	test("rejects a real population misused as a POI count even after retry", async () => {
 		const facts: string[] = [];
-		const order: string[] = [];
-		let calls = 0;
-		const flags: boolean[] = [];
+		const content = JSON.stringify({
+			...validReply,
+			answer: "Tâm B có 98923 POI.",
+		});
+		const frame = JSON.stringify({ choices: [{ delta: { content } }] });
 		const result = await answerStudyQuestion(
 			{
 				request: baseRequest,
 				anonymous: false,
 				allowAi: true,
+				onFacts: (text) => facts.push(text),
+			},
+			{
+				readPublished: async () => fixture,
+				settings: async () => ["custom-a/glm-5.3"],
+				envMap: MANAGED_ENV,
+				fetchImpl: asFetch(
+					async () =>
+						new Response(`data: ${frame}\n\ndata: [DONE]\n`, {
+							headers: { "Content-Type": "text/event-stream" },
+						}),
+				),
+			},
+		);
+		expect(result.reason).toBe("invalid");
+		expect(facts[0]).toContain("1 POI tính cả mốc");
+		expect(facts.join("")).not.toMatch(/98[.,]?923 POI/);
+	});
+	test("streams scope before provider, then finance and new facts without repeating or resetting on repair", async () => {
+		const facts: string[] = [];
+		let calls = 0;
+		let advance = () => {};
+		const result = await answerStudyQuestion(
+			{
+				request: { ...baseRequest, finance: [finance] },
+				anonymous: false,
+				allowAi: true,
 				onFacts: (text) => {
 					facts.push(text);
-					order.push("facts");
+					advance();
 				},
 			},
 			{
 				readPublished: async () => fixture,
 				settings: async () => ["custom-a/glm-5.3"],
 				envMap: MANAGED_ENV,
-				fetchImpl: asFetch(async (_url, init) => {
-					expect(String(init?.body)).not.toContain("copied verbatim");
-					flags.push(JSON.parse(String(init?.body)).stream);
-					if (++calls === 2) return modelReply(validReply);
-					const content = JSON.stringify({
-						...validReply,
-						answer:
-							"Chưa có: số khách, doanh thu, giá thuê thị trường, lưu lượng, thời gian đi đường. SECRET. 987654321 POI.",
-					});
+				fetchImpl: asFetch(async (_, init) => {
+					expect(JSON.parse(String(init?.body)).stream).toBe(true);
+					const repair = ++calls === 2;
+					if (!repair) expect(facts[0]).toContain("Tâm B");
+					const first = repair
+						? "Quanh tâm B có 1 POI. Hãy khảo sát. "
+						: "Tâm A hòa vốn 50 đơn/ngày. ";
+					const second = repair
+						? "Không có số liệu về lượng khách."
+						: "SECRET. 987654321 POI.";
+					const raw = JSON.stringify({ ...validReply, answer: first + second });
+					const cut = raw.indexOf(second);
 					return new Response(
 						new ReadableStream({
-							async start(controller) {
-								order.push("provider");
-								const encoder = new TextEncoder();
-								const frame = JSON.stringify({
-									choices: [{ delta: { content } }],
-								});
-								controller.enqueue(encoder.encode(`data: ${frame}\n`));
-								await Bun.sleep(15);
-								controller.enqueue(encoder.encode("data: [DONE]\n"));
-								controller.close();
+							start(controller) {
+								function send(content: string) {
+									const frame = JSON.stringify({
+										choices: [{ delta: { content } }],
+									});
+									for (const byte of new TextEncoder().encode(
+										`data: ${frame}\n\n`,
+									))
+										controller.enqueue(Uint8Array.of(byte));
+								}
+								function finish() {
+									advance = () => {};
+									controller.enqueue(
+										new TextEncoder().encode("data: [DONE]\n"),
+									);
+									controller.close();
+								}
+								advance = () => {
+									advance = finish;
+									send(raw.slice(cut));
+									if (!repair) finish();
+								};
+								send(raw.slice(0, cut));
 							},
 						}),
 						{ headers: { "Content-Type": "text/event-stream" } },
@@ -664,14 +770,19 @@ describe("study ai answer pipeline", () => {
 				}),
 			},
 		);
-		expect(flags).toEqual([true, true]);
-		expect(order[0]).toBe("facts");
-		expect(facts[1]).toBe(
-			"Chưa có: số khách, doanh thu, giá thuê thị trường, lưu lượng, thời gian đi đường.",
+		expect(calls).toBe(2);
+		expect(facts).toHaveLength(4);
+		expect(facts[0]).not.toContain("hòa vốn");
+		expect(facts[1]).toContain("hòa vốn 50");
+		expect(facts[2]).toContain("Bước tiếp");
+		expect(facts[3]).toContain("doanh thu");
+		for (let i = 1; i < facts.length; i++)
+			expect(facts[i]).toStartWith(facts[i - 1]);
+		expect(facts[3].match(/Tâm B/g)).toHaveLength(1);
+		expect(facts.join("")).not.toMatch(/SECRET|987654321/);
+		expect(result.answer).toBe(
+			"Quanh tâm B có 1 POI. Hãy khảo sát. Không có số liệu về lượng khách.",
 		);
-		expect(facts.join("")).not.toContain("SECRET");
-		expect(facts[0]).toContain("Tâm B");
-		expect(result.answer).toBe(validReply.answer);
 	});
 	test("sends nothing without consent and still answers from the rule table", async () => {
 		let called = 0;

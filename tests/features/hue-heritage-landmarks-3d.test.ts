@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import {
 	clearHeritageLandmarkCache,
 	composeLandmarkMatrix,
@@ -18,8 +16,6 @@ import {
 	landmarkModelMatrix,
 	multiplyMat4,
 } from "../../src/features/hue/studies/heritage-landmark-layer";
-import { HeritageMap } from "../../src/features/hue/studies/HeritageMap";
-import { openingSights } from "../../src/features/hue/studies/heritage-catalog";
 import { sightById } from "../../src/features/hue/sights-data";
 
 const STUDY_DIR = join(import.meta.dir, "../../src/features/hue/studies");
@@ -28,20 +24,6 @@ const layerSource = readFileSync(
 	join(STUDY_DIR, "heritage-landmark-layer.ts"),
 	"utf8",
 );
-
-function renderMap(locale: "vi" | "en") {
-	return renderToStaticMarkup(
-		createElement(HeritageMap, {
-			locale,
-			selected: null,
-			onSelect: () => {},
-			frame: { sights: openingSights, all: false },
-			onlineBasemap: false,
-			sourceMenuOpen: false,
-			onSourceMenuOpenChange: () => {},
-		}),
-	);
-}
 
 function fakeGl() {
 	const counts: Record<string, number> = {};
@@ -96,6 +78,10 @@ function fakeGl() {
 		bufferData: () => {},
 		enableVertexAttribArray: () => {},
 		vertexAttribPointer: () => {},
+		getParameter: () => null,
+		isEnabled: () => true,
+		enable: () => bump("enable"),
+		uniform1i: (_: unknown, value: number) => bump(value ? "shadow" : "solid"),
 		useProgram: () => {},
 		uniformMatrix4fv: () => bump("uniformMatrix4fv"),
 		drawArrays: () => bump("drawArrays"),
@@ -111,7 +97,8 @@ const IDENTITY = new Float64Array([
 describe("heritage landmark geometry helpers", () => {
 	beforeEach(() => clearHeritageLandmarkCache());
 
-	test("only the three local landmarks are recognised and LOD switches at close zoom", () => {
+	test("local landmarks include Thiên Mụ and LOD switches at close zoom", () => {
+		expect(isHeritageLandmarkId("thien-mu")).toBe(true);
 		for (const id of HERITAGE_LANDMARK_IDS) {
 			expect(isHeritageLandmarkId(id)).toBe(true);
 		}
@@ -229,7 +216,7 @@ describe("heritage landmark WebGL2 custom layer", () => {
 		expect(layer.type).toBe("custom");
 		expect(layer.renderingMode).toBe("3d");
 		expect(layer.isUsable()).toBe(true);
-		expect(counts.createBuffer ?? 0).toBeGreaterThan(0);
+		expect(counts.createBuffer ?? 0).toBe(0);
 		expect(listeners.get("webglcontextlost")?.size ?? 0).toBe(1);
 
 		layer.render(gl, { defaultProjectionData: { mainMatrix: IDENTITY } });
@@ -245,6 +232,9 @@ describe("heritage landmark WebGL2 custom layer", () => {
 		layer.render(gl, { defaultProjectionData: { mainMatrix: IDENTITY } });
 		expect(counts.createBuffer ?? 0).toBeGreaterThan(buffersAtOverview);
 		expect(counts.deleteBuffer ?? 0).toBeGreaterThan(0);
+		expect(counts.shadow).toBe(5);
+		expect(counts.solid).toBe(5);
+		expect(counts.enable).toBe(counts.disable);
 
 		const drawsBeforeRemove = counts.drawArrays ?? 0;
 		layer.onRemove(map, gl);
@@ -258,6 +248,24 @@ describe("heritage landmark WebGL2 custom layer", () => {
 		layer.render(gl, { defaultProjectionData: { mainMatrix: IDENTITY } });
 		expect(counts.drawArrays ?? 0).toBe(drawsBeforeRemove);
 		// Removing twice is safe.
+		layer.onRemove(map, gl);
+	});
+
+	test("keeps the end of the bridge when its anchor is outside the viewport", () => {
+		const { gl, counts } = fakeGl();
+		const layer = new HeritageLandmarkLayer();
+		const map = { getZoom: () => 17 };
+		layer.onAdd(map, gl);
+		const bridge = sightById("truong-tien");
+		if (!bridge) throw new Error("Missing bridge");
+		const model = landmarkModelMatrix(bridge.lon, bridge.lat);
+		const projection = IDENTITY.slice();
+		projection[0] = projection[5] = 1 / (100 * model[0]);
+		projection[12] = -model[12] * projection[0] + 2;
+		projection[13] = -model[13] * projection[5];
+		layer.render(gl, { defaultProjectionData: { mainMatrix: projection } });
+		expect(counts.createBuffer).toBe(1);
+		expect(counts.drawArrays).toBe(2);
 		layer.onRemove(map, gl);
 	});
 

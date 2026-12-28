@@ -674,6 +674,28 @@ test("The basemap switcher offers four modes and switching them keeps the six la
 		await expect(radio, `${mode}: the mode is offered`).toHaveCount(1);
 		await radio.check();
 		await expect(switcher).toHaveAttribute("data-mode", mode);
+		if (mode === "3d") {
+			await expect(page.locator(".hue-city-caption")).toBeVisible();
+			await expect(page.getByTestId("hue-map-attribution")).toContainText(
+				"Mapzen",
+			);
+			await expect
+				.poll(() =>
+					page.evaluate(() =>
+						performance
+							.getEntriesByType("resource")
+							.some(({ name }) =>
+								name.endsWith("/hue/local/buildings.geojson"),
+							),
+					),
+				)
+				.toBe(true);
+		} else {
+			await expect(page.locator(".hue-city-caption")).toHaveCount(0);
+			await expect(page.getByTestId("hue-map-attribution")).not.toContainText(
+				"Mapzen",
+			);
+		}
 		await expect(page.locator(".hue-stage")).toHaveAttribute(
 			"data-map-mode",
 			mode,

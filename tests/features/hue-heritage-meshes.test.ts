@@ -98,8 +98,30 @@ describe("heritage landmark meshes", () => {
 		expect(landmarkMesh("__proto__", true).length).toBe(0);
 	});
 
+	test("Thiên Mụ: compact tower and planted grounds at both detail levels", () => {
+		const { coarse, detailed } = expectDetailPair("thien-mu");
+		expect(coarse.triangles).toBeLessThan(1000);
+		expect(detailed.triangles).toBeLessThan(3000);
+		for (const s of [coarse, detailed]) {
+			expect(s.zMax).toBeGreaterThan(19);
+			expect(s.zMax).toBeLessThan(23);
+			expect(s.xMax - s.xMin).toBeGreaterThan(20);
+			expect(s.xMax - s.xMin).toBeLessThan(40);
+		}
+	});
+
+	test("Quốc Học: school walls and trees start above ground", () => {
+		expectDetailPair("quoc-hoc-hue");
+	});
+
 	test("outputs are deterministic", () => {
-		for (const id of ["ngo-mon", "ky-dai", "truong-tien", "quoc-hoc-hue"]) {
+		for (const id of [
+			"ngo-mon",
+			"ky-dai",
+			"truong-tien",
+			"quoc-hoc-hue",
+			"thien-mu",
+		]) {
 			expect(Array.from(landmarkMesh(id, true))).toEqual(
 				Array.from(landmarkMesh(id, true)),
 			);
@@ -159,6 +181,18 @@ describe("heritage landmark meshes", () => {
 		const sideNorth = axisEast;
 		for (const s of [coarse, detailed]) {
 			const mesh = landmarkMesh("truong-tien", s === detailed);
+			// No transverse beam should cut through the traffic lane.
+			for (let i = 0; i < mesh.length; i += 18) {
+				const sides = [i, i + 6, i + 12].map(
+					(j) =>
+						(mesh[j] - centerEast) * sideEast +
+						(mesh[j + 1] - centerNorth) * sideNorth,
+				);
+				if (Math.min(...sides) < -3 && Math.max(...sides) > 3) {
+					const z = [mesh[i + 2], mesh[i + 8], mesh[i + 14]];
+					expect(Math.max(...z) < 5.8 || Math.min(...z) > 9.4).toBe(true);
+				}
+			}
 			let alongMin = Infinity;
 			let alongMax = -Infinity;
 			let sideMin = Infinity;

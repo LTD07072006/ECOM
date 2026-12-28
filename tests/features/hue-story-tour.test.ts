@@ -133,7 +133,7 @@ describe("the four-frame stop plan", () => {
 			padding: 24,
 			maxZoom: 15.5,
 			// A bounds fit alone lands flat, so the tilt travels with the frame.
-			pitch: 52,
+			pitch: 60,
 			bearing: -18,
 		});
 		expect(city.state.mapMode).toBe("3d");
@@ -154,7 +154,7 @@ describe("the four-frame stop plan", () => {
 			],
 			padding: 24,
 			maxZoom: 15.5,
-			pitch: 52,
+			pitch: 60,
 			bearing: -18,
 		});
 	});
@@ -177,7 +177,7 @@ describe("the four-frame stop plan", () => {
 			kind: "center",
 			center: [107.5790797, 16.4676837],
 			zoom: 15.5,
-			pitch: 52,
+			pitch: 60,
 			bearing: -18,
 		});
 		expect(heritage.state.mapMode).toBe("3d");
