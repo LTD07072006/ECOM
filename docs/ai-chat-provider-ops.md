@@ -206,9 +206,10 @@ quyền gọi AI và thứ tự dự phòng. `tests/e2e/ai-admin.spec.ts` dùng 
 `POST /api/hue/study-ai` trả JSON như trước đây; trình duyệt gửi thêm
 `Accept: application/x-ndjson` để nhận dòng đầu `{ "facts": ... }` (tóm tắt đã
 kiểm chứng từ dữ liệu công bố) trước khi có dòng cuối `{ "data": ... }` hoặc
-`{ "error": ... }`. Mô hình vẫn được gọi ở chế độ stream và chỉ văn bản đã qua
-toàn bộ kiểm tra grounding cùng bước sửa lỗi mới thay thế phần tóm tắt; không
-hiển thị delta thô hay văn bản chưa kiểm chứng.
+`{ "error": ... }`. Máy chủ chỉ gửi thêm `facts` khi mô hình chọn nguyên văn một dòng
+đã tính từ dữ liệu. Mỗi dòng thay thế bản xem trước. Nếu mô hình diễn đạt khác,
+bản tóm tắt vẫn hiện cho đến khi toàn bộ câu trả lời được kiểm tra. Câu trả lời
+không đạt được sửa một lần trước khi chuyển về bảng quy tắc.
 
 Cấu hình đã scope trong `next.config.ts` gửi `X-Accel-Buffering: no`,
 `CDN-Cache-Control: no-store`, `Cloudflare-CDN-Cache-Control: no-store`; route
@@ -230,5 +231,5 @@ location = /api/hue/study-ai {
 
 Cloudflare: tạo Cache Rule bypass cache cho đường dẫn này (hoặc tôn trọng
 `Cache-Control: no-store, no-transform`) và không bật biến đổi nội dung cho
-phản hồi; giới hạn thời gian chờ origin dưới 50 giây của route. Không thử nghiệm
+phản hồi; đặt thời gian chờ origin trên 50 giây. Không thử nghiệm
 với khóa thật hoặc nhà cung cấp trả phí trong CI.

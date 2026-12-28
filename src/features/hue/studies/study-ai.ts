@@ -153,7 +153,7 @@ export const studyAiPages = [
 export const studyAiAllPages = [...studyAiPages, "map"] as const;
 export type StudyAiPage = (typeof studyAiAllPages)[number];
 
-export const studyAiClientTimeoutMs = 45_000;
+export const studyAiClientTimeoutMs = 55_000;
 
 export const studyAiFallbackReasons = [
 	"no-consent",
@@ -400,11 +400,11 @@ const pageCopy: Record<
 		en: "Huế map",
 		ask: {
 			vi: [
-				"Khu này có bao nhiêu địa điểm và cơ sở mẫu (chưa xác minh)?",
+				"Khu này có bao nhiêu địa điểm và cơ sở thuộc mẫu (chưa xác minh)?",
 				"Cần kiểm tra gì tại chỗ?",
 			],
 			en: [
-				"How many places and sample businesses (unverified) are here?",
+				"How many places and sample establishments (unverified) are here?",
 				"What should I check on site?",
 			],
 		},
@@ -689,7 +689,10 @@ export async function askStudyAi(
 	try {
 		const fetchPromise = fetchImpl("/api/hue/study-ai", {
 			method: "POST",
-			headers: { "Content-Type": "application/json" },
+			headers: {
+				"Content-Type": "application/json",
+				Accept: "application/x-ndjson",
+			},
 			body: JSON.stringify({
 				...request,
 				question: safe.sanitized,
@@ -791,8 +794,8 @@ export async function askStudyAi(
 				timedOut: true,
 				message:
 					request.locale === "vi"
-						? "Quá thời gian chờ (45 giây). Vui lòng thử lại."
-						: "Request timed out after 45 seconds. Please try again.",
+						? "Quá thời gian chờ (55 giây). Vui lòng thử lại."
+						: "Request timed out after 55 seconds. Please try again.",
 			};
 		}
 		return {

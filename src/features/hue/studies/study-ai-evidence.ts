@@ -626,8 +626,8 @@ export type StudyReplyReason =
 
 const replyNotice: Record<StudyReplyReason, Record<Locale, string>> = {
 	pending: {
-		vi: "Đang kiểm chứng câu trả lời AI; tóm tắt dưới đây lấy trực tiếp từ dữ liệu công bố.",
-		en: "Verifying the AI answer; the summary below comes directly from published data.",
+		vi: "Tóm tắt từ dữ liệu công bố:",
+		en: "Summary from published data:",
 	},
 	"no-consent": {
 		vi: "Chưa đồng ý gửi bảng tổng hợp cho nhà cung cấp AI, nên câu trả lời dưới đây được tổng hợp trực tiếp từ dữ liệu công bố.",
@@ -657,6 +657,10 @@ export function composeStudyReply(
 	locale: Locale,
 	reason: StudyReplyReason,
 ): string {
+	return `${replyNotice[reason][locale]} ${studyFacts(evidence, locale).join(" ")}`;
+}
+
+export function studyFacts(evidence: StudyAiEvidence, locale: Locale) {
 	const vi = locale === "vi";
 	const n = nf(locale);
 	const parts: string[] = [];
@@ -746,5 +750,5 @@ export function composeStudyReply(
 	};
 
 	parts.push(next[evidence.page][locale]);
-	return `${replyNotice[reason][locale]} ${parts.join(" ")}`;
+	return parts;
 }

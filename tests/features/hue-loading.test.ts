@@ -139,17 +139,13 @@ describe("Huế dataset delivery", () => {
 		});
 	});
 
-	test("hint boundaries before roads, leaving parsing behind the gate", () => {
+	test("keep heavy road data off the initial map render", () => {
 		const version = datasetVersion(digests("a"));
 		const hinted = datasetPreloadUrls(version);
-		expect(datasetPreloadOrder).toEqual([
-			...(datasetGates.roads ?? []),
-			"roads",
-		]);
+		expect(datasetPreloadOrder).toEqual([...(datasetGates.roads ?? [])]);
 		expect(hinted).toEqual([
 			datasetUrl(datasetPaths.wards, version),
 			datasetUrl(datasetPaths.city, version),
-			datasetUrl(datasetPaths.roads, version),
 		]);
 		// A hint never carries a retry, which is a different URL by design.
 		expect(hinted.some((href) => href.includes("retry="))).toBe(false);

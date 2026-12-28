@@ -272,10 +272,8 @@ export function Study({
 				</p>
 			)}
 			{props && scope ? (
-				<>
-					<Suspense fallback={loading}>
-						<Screen {...props} />
-					</Suspense>
+				<Suspense fallback={loading}>
+					<Screen {...props} />
 					<section className="study-section" id="study-ai">
 						<StudyAI page={page} {...props} />
 					</section>
@@ -320,7 +318,7 @@ export function Study({
 							{vi ? "Đặt lại phạm vi trong thẻ này" : "Reset scope in this tab"}
 						</button>
 					</div>
-				</>
+				</Suspense>
 			) : (
 				loading
 			)}

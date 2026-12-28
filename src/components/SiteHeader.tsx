@@ -143,7 +143,10 @@ export function SiteHeader() {
 		label: locale === "vi" ? vi : en,
 		current: pathname === hueNavHref(pathname, href),
 	}));
-	const isHueRoute = isShortHuePath(pathname) || pathname === "/hue" || pathname.startsWith("/hue/");
+	const isHueRoute =
+		isShortHuePath(pathname) ||
+		pathname === "/hue" ||
+		pathname.startsWith("/hue/");
 	const isHeritage = pathname === hueNavHref(pathname, "/hue/heritage");
 	const handleNavigateStart = (href: string) => {
 		setPendingNav({ from: pathname, to: href });

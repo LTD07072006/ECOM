@@ -23,6 +23,7 @@ import {
 	resolveChatProvider,
 	resolveClipProxyChatModels,
 } from "../../ai/client";
+import { answerPrefix } from "../../ai/chat-stream";
 import { runClipProxyChatCompletion } from "../../ai/cliproxy-chat";
 import {
 	type AiChatOutput,
@@ -52,6 +53,7 @@ import {
 	buildStudyEvidence,
 	checkStudyAnswer,
 	composeStudyReply,
+	studyFacts,
 	outOfScopeWardNames,
 	type PublishedStudyData,
 } from "./study-ai-evidence";
@@ -266,16 +268,14 @@ function systemPrompt(page: StudyAiPage, locale: "vi" | "en") {
 async function askProvider(input: {
 	plan: StudyAiProviderPlan;
 	prompt: string;
-	stream: boolean;
+	onText?: (text: string) => void;
 	messages: ChatMessage[];
 	anonymous: boolean;
 	signal: AbortSignal;
 	fetchImpl?: typeof fetch;
 }): Promise<{ output: AiChatOutput; model: string } | null> {
 	const { plan, prompt, messages, anonymous, signal, fetchImpl } = input;
-	// Consume provider deltas so the upstream connection streams, but never expose
-	// draft text before the full grounding check accepts it.
-	const onText = input.stream ? () => {} : undefined;
+	const { onText } = input;
 	if (plan.kind === "zai") {
 		const completion = await runZaiChat({
 			systemPrompt: prompt,
@@ -315,9 +315,10 @@ async function askProvider(input: {
 			},
 			messages,
 		};
-		const response = input.stream
+		const response = onText
 			? await anthropic()
 					.beta.messages.stream(request, { signal })
+					.on("text", (_delta, snapshot) => onText(answerPrefix(snapshot)))
 					.finalMessage()
 			: await anthropic().beta.messages.parse(request, { signal });
 		if (response.stop_reason === "refusal" || !response.parsed_output)
@@ -388,7 +389,10 @@ export async function answerStudyQuestion(
 		finance,
 	});
 	const actions = buildStudyAiActions(request.page, locale, scope);
-	input.onFacts?.(composeStudyReply(evidence, locale, "pending"));
+	const facts = input.onFacts
+		? composeStudyReply(evidence, locale, "pending")
+		: "";
+	input.onFacts?.(facts);
 
 	const fallback = (
 		reason: StudyAiFallbackReason,
@@ -420,8 +424,36 @@ export async function answerStudyQuestion(
 
 	const outOfScopeWards = outOfScopeWardNames(data, scope.wards);
 	const userMessage = `LOCALE: ${locale}\nPAGE: ${request.page}\nQUESTION: ${redacted.sanitized}\n\nEVIDENCE JSON:\n${JSON.stringify(evidence)}`;
-	const prompt = systemPrompt(request.page, locale);
+	const allowed = input.onFacts ? studyFacts(evidence, locale) : [];
+	const prompt =
+		systemPrompt(request.page, locale) +
+		(allowed.length
+			? `\nStart the answer with the most relevant complete lines below, copied verbatim, separated by spaces. Then answer the question naturally.\n${allowed.join("\n")}`
+			: "");
 	const signal = AbortSignal.any(signals);
+
+	// A draft can pair real figures with the wrong metric. Stream only exact
+	// server-rendered claims selected by the model, never arbitrary draft prose.
+	let shown = "";
+	const onText = input.onFacts
+		? (prefix: string) => {
+				if (signal.aborted || prefix.length > 4000) return;
+				if (!prefix.startsWith(shown)) {
+					shown = "";
+					input.onFacts?.(facts);
+				}
+				for (const line of allowed) {
+					const next = shown ? `${shown} ${line}` : line;
+					if (
+						prefix.startsWith(next) &&
+						/\s/u.test(prefix.charAt(next.length))
+					) {
+						shown = next;
+						input.onFacts?.(shown);
+					}
+				}
+			}
+		: undefined;
 
 	const accept = (candidate: { output: AiChatOutput; model: string }) => {
 		const check = checkStudyAnswer({
@@ -452,7 +484,7 @@ export async function answerStudyQuestion(
 		const reply = await askProvider({
 			plan,
 			prompt,
-			stream: Boolean(input.onFacts),
+			onText,
 			messages: [{ role: "user", content: userMessage }],
 			anonymous: input.anonymous,
 			signal,
@@ -462,6 +494,7 @@ export async function answerStudyQuestion(
 		const first = accept(reply);
 		if (first.ok) return first.value;
 
+		if (shown) onText?.("");
 		const repairHint =
 			locale === "vi"
 				? `Bản nháp trước không đạt kiểm chứng (${first.check.problem}: ${first.check.detail}). Hãy viết lại tự nhiên bằng tiếng Việt: chỉ dùng chữ số có trong EVIDENCE JSON (số đếm thông thường hãy viết bằng chữ), không nhắc phường ngoài EVIDENCE.wards khi danh sách đó có phần tử, và chỉ dùng nguồn trong EVIDENCE.citations.`
@@ -471,7 +504,7 @@ export async function answerStudyQuestion(
 			const repaired = await askProvider({
 				plan,
 				prompt,
-				stream: Boolean(input.onFacts),
+				onText,
 				messages: [
 					{ role: "user", content: userMessage },
 					{ role: "assistant", content: JSON.stringify(reply.output) },

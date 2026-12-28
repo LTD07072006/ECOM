@@ -239,6 +239,9 @@ export function StudyAI({
 	useEffect(() => {
 		if (prevScopeKeyRef.current !== currentScopeKey) {
 			prevScopeKeyRef.current = currentScopeKey;
+			inFlight.current?.abort();
+			setPending(false);
+			setStreamFacts(null);
 			setPanel(null);
 		}
 	}, [currentScopeKey]);
@@ -338,6 +341,7 @@ export function StudyAI({
 			controller.abort();
 		}, studyAiClientTimeoutMs);
 		setPending(true);
+		setAnswer(null);
 		setStreamFacts(null);
 		setError(null);
 		try {
@@ -357,16 +361,16 @@ export function StudyAI({
 				return;
 			}
 			setPending(false);
-			setStreamFacts(null);
 			if (reply.ok) {
+				setStreamFacts(null);
 				setAnswer(reply.answer);
 				setAnsweredScope(submittedScopeKey);
 				setPanel(null);
 			} else if (timedOut) {
 				setError(
 					resolvedLocale === "vi"
-						? "Quá thời gian chờ (45 giây). Vui lòng thử lại."
-						: "Request timed out after 45 seconds. Please try again.",
+						? "Quá thời gian chờ (55 giây). Vui lòng thử lại."
+						: "Request timed out after 55 seconds. Please try again.",
 				);
 			} else {
 				setError(reply.message);
@@ -548,11 +552,9 @@ export function StudyAI({
 						<p className="study-ai-note" role="status">
 							{text.asking}
 						</p>
-						{streamFacts ? (
-							<p className="study-ai-text">{streamFacts}</p>
-						) : null}
 					</>
 				) : null}
+				{streamFacts ? <p className="study-ai-text">{streamFacts}</p> : null}
 
 				{answer ? (
 					<div className="study-ai-answer">

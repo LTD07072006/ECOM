@@ -20,7 +20,10 @@ export function SiteFooter() {
 	const { t, locale } = useI18n();
 	const vi = locale === "vi";
 
-	if (pathname === hueNavHref(pathname, "/hue/heritage") || pathname === "/hue/heritage/") {
+	if (
+		pathname === hueNavHref(pathname, "/hue/heritage") ||
+		pathname === "/hue/heritage/"
+	) {
 		return (
 			<footer className="site-footer site-footer--compact">
 				<nav
@@ -46,7 +49,11 @@ export function SiteFooter() {
 			<div className="site-footer-inner">
 				<div className="site-footer-grid">
 					<div className="site-footer-brand-col">
-						<Link href={hueNavHref(pathname, "/hue")} prefetch={false} className="site-footer-brand">
+						<Link
+							href={hueNavHref(pathname, "/hue")}
+							prefetch={false}
+							className="site-footer-brand"
+						>
 							{t("home.title")}
 						</Link>
 						<p className="site-footer-tagline">

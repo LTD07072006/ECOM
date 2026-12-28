@@ -608,7 +608,8 @@ describe("study ai answer pipeline", () => {
 					if (++calls === 2) return modelReply(validReply);
 					const content = JSON.stringify({
 						...validReply,
-						answer: "SECRET 987654321 POI",
+						answer:
+							"Chưa có: số khách, doanh thu, giá thuê thị trường, lưu lượng, thời gian đi đường. SECRET. 987654321 POI.",
 					});
 					return new Response(
 						new ReadableStream({
@@ -631,7 +632,9 @@ describe("study ai answer pipeline", () => {
 		);
 		expect(flags).toEqual([true, true]);
 		expect(order[0]).toBe("facts");
-		expect(facts).toHaveLength(1);
+		expect(facts[1]).toBe(
+			"Chưa có: số khách, doanh thu, giá thuê thị trường, lưu lượng, thời gian đi đường.",
+		);
 		expect(facts.join("")).not.toContain("SECRET");
 		expect(facts[0]).toContain("Tâm B");
 		expect(result.answer).toBe(validReply.answer);

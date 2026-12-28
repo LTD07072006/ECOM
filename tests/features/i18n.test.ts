@@ -38,7 +38,14 @@ test("locale resolution falls back to the route default and ignores unknown valu
 	expect(parseLocale("vi")).toBe("vi");
 	expect(parseLocale("fr")).toBe("en");
 	expect(parseLocale(undefined, "vi")).toBe("vi");
-	for (const path of ["/", "/atlas", "/compare", "/customers", "/fieldwork", "/heritage"])
+	for (const path of [
+		"/",
+		"/atlas",
+		"/compare",
+		"/customers",
+		"/fieldwork",
+		"/heritage",
+	])
 		expect(defaultLocaleForPath(path)).toBe("vi");
 	expect(defaultLocaleForPath("/credits")).toBe("en");
 	expect(defaultLocaleForPath("/hue")).toBe("vi");

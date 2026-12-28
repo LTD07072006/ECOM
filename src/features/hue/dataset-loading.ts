@@ -35,10 +35,9 @@ export const datasetGates: Partial<Record<DatasetKey, readonly DatasetKey[]>> =
 		roads: ["wards", "city"],
 	};
 
-/** Overlap the road transfer with hydration, but gate its expensive JSON parse. */
+/** Preloading roads contends with the first map frame, even at low priority. */
 export const datasetPreloadOrder: readonly DatasetKey[] = [
 	...(datasetGates.roads ?? []),
-	"roads",
 ];
 
 /**

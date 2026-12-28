@@ -48,7 +48,6 @@ export default async function HuePage() {
 			{preload.map((href) => (
 				<link
 					key={href}
-					fetchPriority={href.includes("roads.geojson") ? "low" : "auto"}
 					rel="preload"
 					as="fetch"
 					crossOrigin="anonymous"
