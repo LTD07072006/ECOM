@@ -8,7 +8,7 @@ import type {
 	ResolvedHueAiWardScope,
 } from "./hue-ai-scope";
 import type { Data } from "./model";
-import { StudyAI } from "./studies/StudyAI";
+import { StudyAI, trackAiViewport } from "./studies/StudyAI";
 import type { StudyScope } from "./studies/study";
 import "./studies/study-ai.css";
 
@@ -37,14 +37,14 @@ const drawerCopy: Record<
 		launcher: "Trợ lý AI",
 		openAria: "Mở Trợ lý AI",
 		drawerAria: "Trợ lý AI bản đồ Huế",
-		subtitle: "Bản đồ Huế · chỉ dùng số liệu công bố",
+		subtitle: "Bản đồ Huế",
 		closeAria: "Đóng Trợ lý AI",
 	},
 	en: {
 		launcher: "AI Assistant",
 		openAria: "Open AI Assistant",
 		drawerAria: "Huế map AI assistant",
-		subtitle: "Huế map · published figures only",
+		subtitle: "Huế map",
 		closeAria: "Close AI Assistant",
 	},
 };
@@ -71,6 +71,12 @@ export function HueAiDrawer({
 		document.addEventListener("fullscreenchange", refresh);
 		return () => document.removeEventListener("fullscreenchange", refresh);
 	}, []);
+	useEffect(() => {
+		if (open)
+			return trackAiViewport(
+				(full ?? document.body).querySelector<HTMLElement>("#hue-ai-drawer"),
+			);
+	}, [open, full]);
 	const restoreFocus = useCallback(() => {
 		requestAnimationFrame(() => {
 			const trigger = launcherRef.current?.getClientRects().length
@@ -215,5 +221,7 @@ export function HueAiDrawer({
 			) : null}
 		</>
 	);
-	return full ? createPortal(controls, full) : controls;
+	return full || hasOpened
+		? createPortal(controls, full ?? document.body)
+		: controls;
 }

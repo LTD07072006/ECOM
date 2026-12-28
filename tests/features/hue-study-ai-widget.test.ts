@@ -6,6 +6,7 @@ import { sights } from "../../src/features/hue/sights-data";
 import {
 	StudyAI,
 	studyAiAskLabel,
+	trackAiViewport,
 } from "../../src/features/hue/studies/StudyAI";
 import {
 	askStudyAi,
@@ -96,6 +97,51 @@ describe("study ai widget", () => {
 		// Server markup is the untouched, unchecked state.
 		expect(vi).toContain("Xem tóm tắt dữ liệu");
 		expect(vi).not.toContain("Hỏi Trợ lý AI");
+	});
+
+	test("keeps the conversation before the composer and provider consent off", () => {
+		for (const locale of ["vi", "en"] as const) {
+			const html = renderToStaticMarkup(
+				createElement(StudyAI, {
+					...props,
+					locale,
+					page: "map",
+					embedded: true,
+				}),
+			);
+			const [messages, composer] = html.split('<form class="study-ai-form"');
+			expect(messages).toContain('class="study-ai-live"');
+			expect(messages).toContain("<details");
+			expect(composer).toContain('type="checkbox"');
+			expect(composer).not.toContain("checked=");
+			expect(composer).toContain(
+				locale === "vi" ? "nhà cung cấp AI" : "AI provider",
+			);
+			expect(composer).toContain('type="submit"');
+		}
+	});
+
+	test("tracks keyboard resize and viewport pan only while open", () => {
+		const viewport = Object.assign(new EventTarget(), {
+			height: 720,
+			offsetTop: 0,
+		});
+		const style = new Map<string, string>();
+		const panel = {
+			style: { setProperty: style.set.bind(style) },
+		} as unknown as HTMLElement;
+		const stop = trackAiViewport(panel, viewport as VisualViewport);
+		expect(style.get("--ai-height")).toBe("720px");
+		viewport.height = 320;
+		viewport.dispatchEvent(new Event("resize"));
+		expect(style.get("--ai-height")).toBe("320px");
+		viewport.offsetTop = 50;
+		viewport.dispatchEvent(new Event("scroll"));
+		expect(style.get("--ai-top")).toBe("50px");
+		stop?.();
+		viewport.height = 720;
+		viewport.dispatchEvent(new Event("resize"));
+		expect(style.get("--ai-height")).toBe("320px");
 	});
 
 	test("labels every page including map in both locales", () => {
