@@ -570,6 +570,95 @@ function evidenceNumbers(evidence: StudyAiEvidence): number[] {
 	return found;
 }
 
+// A value can be present in the evidence but belong to another place or metric.
+function mismatchedCount(answer: string, evidence: StudyAiEvidence) {
+	const { centers, wards, totals, finance } = evidence;
+	const industry = (["vi", "en"] as const).map((locale) => {
+		const name = fold(studyAiIndustryLabel(evidence.industry, locale)).replace(
+			/s$/,
+			"",
+		);
+		return new RegExp(`^${name}s?\\b`);
+	});
+	for (const sentence of fold(
+		answer.replace(listMarker, " ").replace(/\*/g, ""),
+	).split(/[.!?;](?=\s)|\n/)) {
+		for (const match of sentence.matchAll(numberToken)) {
+			const [value] = numbersIn(match[0]);
+			const before = sentence.slice(0, match.index);
+			const after = sentence.slice(match.index + match[0].length).trimStart();
+			const site = [
+				...before.matchAll(/\b(?:tam|centre|center|site)\s+([abc])\b/g),
+			].at(-1);
+			let position = site?.index ?? -1;
+			let label = site?.[1];
+			let ward: (typeof wards)[number] | undefined;
+			for (const row of wards) {
+				const index = before.lastIndexOf(
+					fold(row.name).replace(/^(phuong|xa) /, ""),
+				);
+				if (index > position) {
+					position = index;
+					ward = row;
+					label = undefined;
+				}
+			}
+			label ??= after.match(
+				/^[^,;\d]*?\b(?:at|around|tai|o) (?:tam|centre|center|site) ([abc])\b/,
+			)?.[1];
+			const sites = label
+				? centers.filter((c) => fold(c.label) === label)
+				: centers;
+			const locations = label
+				? sites
+				: ward
+					? [ward]
+					: [
+							...centers,
+							...wards,
+							{ ...totals, companies: totals.companySample },
+						];
+			let valid = true;
+			if (/^(?:named pois?|pois? co ten)\b/.test(after))
+				valid = locations.some((row) => row.namedPois === value);
+			else if (
+				/^(?:pois?|diem quan tam|points? of interest)\b(?!\s*\/)/.test(after) ||
+				/\bpois?\s*:\s*$/.test(before)
+			)
+				valid = locations.some((row) => row.pois === value);
+			else if (
+				/^(?:nguoi|residents?|people)\b(?!\s*\/)/.test(after) ||
+				/\b(?:dan so|population)\s*(?:la|of|is|:)?\s*$/.test(before)
+			)
+				valid =
+					!label &&
+					(ward ? [ward] : wards).some((row) => row.population === value);
+			else if (
+				/^(?:co so|doanh nghiep|cong ty|(?:sample )?(?:companies|company|establishments?|businesses))\b/.test(
+					after,
+				)
+			)
+				valid = locations.some((row) => row.companies === value);
+			else if (
+				industry.some((pattern) => pattern.test(after)) ||
+				(evidence.industry === "cafe" &&
+					/^(?:ca phe|coffee shops?)\b/.test(after))
+			)
+				valid = sites.some((row) => row.industry === value);
+			else if (
+				/\b(?:hoa von|break[ -]even)\s*(?:la|at|is|:)?\s*$/.test(before) &&
+				/^(?:don|orders?)\b/.test(after)
+			)
+				valid = finance.some(
+					(row) =>
+						(!label || fold(row.label) === label) &&
+						row.breakEvenOrdersPerDay === value,
+				);
+			if (!valid) return match[0];
+		}
+	}
+}
+
 export type StudyAnswerCheck =
 	| { ok: true; citations: StudyAiCitation[] }
 	| {
@@ -624,6 +713,9 @@ export function checkStudyAnswer(input: {
 		if (!near(value))
 			return { ok: false, problem: "numbers", detail: String(value) };
 
+	const mismatch = mismatchedCount(withoutUrls, evidence);
+	if (mismatch) return { ok: false, problem: "numbers", detail: mismatch };
+
 	const wanted = new Set(input.citationIds);
 	const citations = evidence.citations.filter(
 		(citation) => wanted.has(citation.id) || wanted.size === 0,
@@ -674,80 +766,22 @@ export function composeStudyReply(
 export function studyPreviewClaims(
 	statement: string,
 	evidence: StudyAiEvidence,
-	locale: Locale,
 	facts: readonly string[],
 ) {
 	const text = fold(statement);
-	const vi = locale === "vi";
-	const n = nf(locale);
 	const claims: string[] = [];
-	const poi = /\b(?:pois?|diem quan tam|dia diem|points? of interest)\b/.test(
-		text,
-	);
-	const industry =
-		text.includes(fold(evidence.industryLabel)) ||
-		(/\b(?:ca phe|cafes?|coffee)\b/.test(text) && evidence.industry === "cafe");
-	const sample =
-		/\b(?:co so|doanh nghiep|cong ty|companies|establishments|businesses)\b/.test(
+	// Scope is already visible. Only append facts not covered by that summary.
+	if (
+		/\b(?:hoa von|chi phi|gia ban|bien phi|don\/ngay|tien thue|break[ -]even|costs?|orders? per day|payback|rent ceiling)\b/.test(
 			text,
-		);
-	const population = /\b(?:dan so|nguoi|population|residents|people)\b/.test(
-		text,
-	);
-	for (const center of evidence.centers) {
-		if (
-			evidence.centers.length > 1 &&
-			!statement.match(/\b[A-Z]\b/g)?.includes(center.label) &&
-			!(center.name && text.includes(fold(center.name)))
 		)
-			continue;
-		const scope = vi
-			? `Tâm ${center.label}, bán kính ${n.format(center.radiusKm)} km`
-			: `Centre ${center.label}, ${n.format(center.radiusKm)} km radius`;
-		if (poi)
-			claims.push(
-				`${scope}: ${n.format(center.pois)} ${vi ? "POI tính cả mốc" : "POIs including the anchor"}.`,
-			);
-		if (industry)
-			claims.push(
-				`${scope}: ${n.format(center.industry)} ${evidence.industryLabel}.`,
-			);
-		if (sample)
-			claims.push(
-				`${scope}: ${n.format(center.companies)} ${vi ? "cơ sở thuộc mẫu (chưa xác minh)" : "sample establishments (unverified)"}.`,
-			);
-	}
-	if (population || poi || sample) {
-		for (const ward of evidence.wards) {
-			if (
-				!text.includes(fold(ward.name).replace(/^(phuong|xa) /, "")) &&
-				(evidence.centers.length || evidence.wards.length > 1)
-			)
-				continue;
-			if (population && ward.population !== null)
-				claims.push(
-					`${ward.name}: ${n.format(ward.population)} ${vi ? "người" : "people"}.`,
-				);
-			if (poi)
-				claims.push(
-					`${ward.name}: ${n.format(ward.pois)} ${vi ? "POI" : "POIs"}.`,
-				);
-			if (sample)
-				claims.push(
-					`${ward.name}: ${n.format(ward.companies)} ${vi ? "cơ sở thuộc mẫu (chưa xác minh)" : "sample establishments (unverified)"}.`,
-				);
-		}
-		if (!evidence.wards.length && !evidence.centers.length) {
-			const city = vi ? "Toàn TP. Huế" : "Huế city";
-			const { pois, namedPois, companySample } = evidence.totals;
-			if (poi)
-				claims.push(
-					`${city}: ${n.format(pois)} ${vi ? "POI" : "POIs"} (${n.format(namedPois)} ${vi ? "có tên" : "named"}).`,
-				);
-			if (sample)
-				claims.push(
-					`${city}: ${n.format(companySample)} ${vi ? "cơ sở thuộc mẫu (chưa xác minh)" : "sample establishments (unverified)"}.`,
-				);
+	) {
+		const labels = [
+			...text.matchAll(/\b(?:tam|site|centre|center) ([abc])\b/g),
+		].map((m) => m[1]);
+		for (const [index, line] of evidence.finance.entries()) {
+			if (!labels.length || labels.includes(fold(line.label)))
+				claims.push(facts[facts.length - 2 - evidence.finance.length + index]);
 		}
 	}
 	if (

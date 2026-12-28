@@ -415,7 +415,7 @@ export async function answerStudyQuestion(
 		0,
 		evidence.wards.length && evidence.centers.length ? 2 : 1,
 	);
-	if (!request.consent) input.onFacts?.(scoped.join(" "));
+	input.onFacts?.(scoped.join(" "));
 
 	const fallback = (
 		reason: StudyAiFallbackReason,
@@ -456,15 +456,13 @@ export async function answerStudyQuestion(
 	const signal = AbortSignal.any(signals);
 
 	// Draft words select evidence only. Even a valid number can describe the wrong metric.
-	const shown = new Set<string>();
+	const shown = new Set(scoped);
 	let offset = 0;
 	const onText = input.onFacts
 		? (prefix: string) => {
 				if (signal.aborted || prefix.length > 4000) return;
 				if (!prefix) {
 					offset = 0;
-					if (shown.size) input.onFacts?.("");
-					shown.clear();
 					return;
 				}
 				const pending = prefix.slice(offset);
@@ -484,12 +482,7 @@ export async function answerStudyQuestion(
 					)
 						continue;
 					const count = shown.size;
-					for (const claim of studyPreviewClaims(
-						statement,
-						evidence,
-						locale,
-						allowed,
-					))
+					for (const claim of studyPreviewClaims(statement, evidence, allowed))
 						shown.add(claim);
 					if (shown.size > count) input.onFacts?.([...shown].join(" "));
 				}
