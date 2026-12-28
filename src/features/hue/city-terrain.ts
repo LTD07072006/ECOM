@@ -1,4 +1,4 @@
-import { AttributionControl, type Map as LibreMap } from "maplibre-gl";
+import type { Map as LibreMap } from "maplibre-gl";
 import type { WemapMap } from "./wemap-map";
 
 const source = "hue-regional-dem";
@@ -7,16 +7,11 @@ const source = "hue-regional-dem";
 export function attachCityTerrain(map: WemapMap): () => void {
 	// SAFETY: the caller checks the engine; loadSdk erases MapLibre to WemapMap.
 	const libre = map as unknown as LibreMap;
-	const credit = new AttributionControl({
-		compact: true,
-		customAttribution: "Mapzen · SRTM/GMTED2010 courtesy of USGS · ETOPO1 NOAA",
-	});
 	let active = false;
 	function disable() {
 		if (!active) return;
 		active = false;
 		if (libre.getTerrain()?.source === source) libre.setTerrain(null);
-		libre.removeControl(credit);
 	}
 	function sync() {
 		const zoom = libre.getZoom();
@@ -35,7 +30,6 @@ export function attachCityTerrain(map: WemapMap): () => void {
 			});
 		}
 		active = true;
-		libre.addControl(credit, "bottom-right");
 		libre.setTerrain({ source, exaggeration: 1 });
 	}
 	libre.on("zoom", sync);

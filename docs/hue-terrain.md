@@ -7,4 +7,4 @@ The [AWS dataset license](https://registry.opendata.aws/terrain-tiles/) points t
 - Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
 - Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration.
 
-Attach after MapLibre style load in 3D only; detach before removing the map or replacing its style. The adapter shows credits and uses true-scale relief at zoom 9 to below 12. The single zoom level samples roughly every 290 m near Huế and includes offshore bathymetry. It is for regional context, not building placement, surveying or flood analysis. Outside the packaged extent there is no DEM. No external tiles are requested at runtime.
+Attach after MapLibre style load in 3D only; detach before removing the map or replacing its style. HueBasemapAttribution credits the terrain sources in 3D. The adapter uses true-scale relief at zoom 9 to below 12. The single zoom level samples roughly every 290 m near Huế and includes offshore bathymetry. It is for regional context, not building placement, surveying or flood analysis. Outside the packaged extent there is no DEM. No external tiles are requested at runtime.

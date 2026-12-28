@@ -3941,7 +3941,18 @@ export async function createWemapRenderer(
 	let detachLandmarks: (() => void) | undefined;
 	let detachTerrain: (() => void) | undefined;
 	function clearScene() {
-		detachLandmarks?.();
+		if (detachLandmarks) {
+			if (map.getLayer("hue-pois-pin-featured"))
+				map.setPaintProperty("hue-pois-pin-featured", "icon-translate", [0, 0]);
+			const blocks = hueLocalContextLayerIds.buildingExtrusion;
+			if (engine === "maplibre" && map.getLayer(blocks))
+				map.setFilter(blocks, [
+					">",
+					["to-number", ["get", "levels"], 0],
+					0,
+				] as never);
+			detachLandmarks();
+		}
 		detachTerrain?.();
 		detachLandmarks = detachTerrain = undefined;
 	}
@@ -3950,8 +3961,38 @@ export async function createWemapRenderer(
 		if (basemapMode !== "3d") return clearScene();
 		void import("./city-landmarks")
 			.then(({ attachCityLandmarks }) => {
-				if (!disposed && basemapMode === "3d")
+				if (!disposed && basemapMode === "3d") {
 					detachLandmarks ??= attachCityLandmarks(map);
+					if (!map.getLayer("hue-heritage-landmarks-3d")) return;
+					const blocks = hueLocalContextLayerIds.buildingExtrusion;
+					if (engine === "maplibre" && map.getLayer(blocks)) {
+						// Two OSM footprints would otherwise bury Ngọ Môn's facade.
+						map.setFilter(blocks, [
+							"all",
+							[">", ["to-number", ["get", "levels"], 0], 0],
+							[
+								">",
+								[
+									"distance",
+									{ type: "Point", coordinates: [107.5791654, 16.4677071] },
+								],
+								12,
+							],
+						] as never);
+					}
+					if (map.getLayer("hue-pois-pin-featured"))
+						map.setPaintProperty("hue-pois-pin-featured", "icon-translate", [
+							"interpolate",
+							["linear"],
+							["zoom"],
+							15,
+							["literal", [0, 0]],
+							18,
+							["literal", [0, -68]],
+							19,
+							["literal", [0, -112]],
+						] as never);
+				}
 			})
 			.catch(() => {
 				/* Offline: retain building extrusions. */

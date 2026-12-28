@@ -1322,7 +1322,7 @@ export function HueMap({
 		if (effectiveMode === "3d" && map && gate && map.getZoom() < 13) {
 			map.easeTo({
 				center: [gate.lon, gate.lat],
-				zoom: 17.3,
+				zoom: 18.3,
 				duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches
 					? 0
 					: 850,
@@ -1739,7 +1739,17 @@ export function HueMap({
 					provider={fallbackReason ? "local" : activeBasemap}
 					locale={locale}
 					googleActive={googleActive}
-					extraCredits={extraCredits}
+					extraCredits={
+						effectiveMode === "3d" && engine === "maplibre" && !heritageTheme
+							? [
+									...(extraCredits ?? []),
+									{
+										label: "Mapzen · USGS · NOAA",
+										href: "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+									},
+								]
+							: extraCredits
+					}
 				/>
 			</div>
 			{facts && status === "ready" ? (
