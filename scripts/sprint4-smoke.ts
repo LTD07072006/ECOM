@@ -45,14 +45,13 @@ async function measure(path: string) {
 		duration: performance.now() - started,
 		bytes: Buffer.byteLength(body),
 		body,
-		url: response.url,
+		redirected: response.redirected,
 	};
 }
 
 const navigation = await measure("/");
-// `/` is a permanent redirect now: assert where it lands, not just its bytes.
-if (new URL(navigation.url).pathname !== "/hue")
-	throw new Error("The retired home route does not resolve to /hue.");
+if (navigation.redirected)
+	throw new Error("The Huế home page must render without a redirect.");
 if (!navigation.body.includes('class="hue-page hue-map-first"'))
 	throw new Error("Huế map workspace did not render.");
 const boundaries = await measure("/api/map/provinces");

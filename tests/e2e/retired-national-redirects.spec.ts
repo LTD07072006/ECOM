@@ -8,7 +8,6 @@ const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
  * wrong tab fails here.
  */
 const retired = [
-	{ from: "/", to: "/hue", heading: "Thị trường TP. Huế" },
 	{
 		from: "/customer-research",
 		to: "/hue/customers",
@@ -25,7 +24,6 @@ const retired = [
 
 /** Queries the retired screens used to read; none may survive the hop. */
 const retiredQueries = [
-	{ from: "/?year=2026&layer=NSO_POP_PROJECTION-2026", to: "/hue" },
 	{
 		from: "/customer-research?sector=logistics&q=cold-chain",
 		to: "/hue/customers",
@@ -58,6 +56,19 @@ async function englishLocale(page: Page) {
 		.context()
 		.addCookies([{ name: "ecom_locale", value: "en", url: base }]);
 }
+
+test("both Huế home URLs render directly and preserve shared queries", async ({
+	page,
+}) => {
+	for (const path of ["/", "/hue"]) {
+		const url = new URL(path + "?lang=vi&compare=19789,19753", base);
+		const response = await page.goto(url.href);
+		expect(response?.status()).toBe(200);
+		expect(response?.request().redirectedFrom()).toBeNull();
+		await expect(page.locator("main h1")).toHaveText("Thị trường TP. Huế");
+		await expect(page).toHaveURL(url.href);
+	}
+});
 
 test("each retired national route answers with a redirect to its Huế tab", async ({
 	request,
