@@ -501,6 +501,8 @@ export function outOfScopeWardNames(
 	data: PublishedStudyData,
 	selected: readonly string[],
 ): string[] {
+	// Empty ward selection means city-wide TP. Huế scope: naming Huế wards is allowed.
+	if (selected.length === 0) return [];
 	const names: string[] = [];
 	for (const feature of data.wards.features) {
 		const props = featureProperties(feature);
@@ -592,6 +594,8 @@ export function checkStudyAnswer(input: {
 
 	const withoutUrls = text.replace(urlPattern, " ");
 	const allowed = evidenceNumbers(evidence);
+	if (Number.isFinite(evidence.radiusKm))
+		allowed.push(evidence.radiusKm * 1000);
 	for (const c of evidence.centers) allowed.push(c.radiusKm * 1000);
 	const near = (value: number) =>
 		allowed.some((candidate) => {

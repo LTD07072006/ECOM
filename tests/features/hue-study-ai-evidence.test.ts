@@ -407,6 +407,35 @@ describe("study ai answer checks", () => {
 		expect(result).toMatchObject({ ok: false, problem: "scope" });
 	});
 
+	test("allows naming Huế wards when no ward is selected (city-wide scope)", () => {
+		expect(outOfScopeWardNames(fixture, [])).toEqual([]);
+		expect(outOfScopeWardNames(fixture, ["19789"])).toContain("Phường An Cựu");
+	});
+
+	test("allows the active radius in metres before any centre is placed", () => {
+		const cityWideEvidence = buildStudyEvidence({
+			page: "map",
+			locale: "vi",
+			data: fixture,
+			scope: { wards: [], centers: [], industry: "cafe", radiusKm: 0.5 },
+		});
+		const okResult = checkStudyAnswer({
+			answer:
+				"Bạn có thể bắt đầu khảo sát trong bán kính 500 m ở Phường Thuận Hóa.",
+			citationIds: ["osm"],
+			evidence: cityWideEvidence,
+			outOfScopeWards: outOfScopeWardNames(fixture, []),
+		});
+		expect(okResult.ok).toBe(true);
+		const badResult = checkStudyAnswer({
+			answer: "Khu này có 42 quán cà phê.",
+			citationIds: ["osm"],
+			evidence: cityWideEvidence,
+			outOfScopeWards: outOfScopeWardNames(fixture, []),
+		});
+		expect(badResult).toMatchObject({ ok: false, problem: "numbers" });
+	});
+
 	test("rejects a link that is not a citation", () => {
 		const bad = check("Xem https://example.com/khong-co trong 0,5 km.");
 		expect(bad).toMatchObject({ ok: false, problem: "links" });
@@ -668,6 +697,33 @@ describe("study ai answer pipeline", () => {
 		expect(answer.aiUsed).toBe(false);
 		expect(answer.answer).toContain("bị loại");
 		expect(answer.answer).not.toContain("42");
+	});
+
+	test("auto-repairs a minor grounding slip in one retry and returns the grounded answer", async () => {
+		let calls = 0;
+		const answer = await answerStudyQuestion(
+			{ request: baseRequest, allowAi: true, anonymous: false },
+			{
+				readPublished: async () => fixture,
+				settings: async () => ["custom-a/glm-5.3"],
+				envMap: MANAGED_ENV,
+				fetchImpl: asFetch(async () => {
+					calls += 1;
+					return calls === 1
+						? modelReply({
+								...validReply,
+								answer: "Gợi ý 7 bước xem xét tâm B trong 0,5 km.",
+							})
+						: modelReply({
+								...validReply,
+								answer: "Gợi ý bảy bước xem xét tâm B trong 0,5 km.",
+							});
+				}),
+			},
+		);
+		expect(calls).toBe(2);
+		expect(answer.aiUsed).toBe(true);
+		expect(answer.answer).toContain("bảy bước");
 	});
 
 	test("falls back when the provider errors, returns nothing or times out", async () => {

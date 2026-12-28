@@ -216,14 +216,20 @@ export function planStudyAiProvider(
 }
 
 const prompts: Record<"vi" | "en", string> = {
-	vi: `Bạn là trợ lý phân tích Huế, đứng cạnh bảng số trên một trang quyết định.
-Chỉ dùng số, tên, nguồn và giới hạn trong EVIDENCE JSON. Không bịa, không nội suy, không ước lượng, không tự tạo giá thuê hay doanh thu.
-Số nào không có trong EVIDENCE thì nói là chưa có. Không dùng thống kê cấp thành phố để lấp vào phường.
-Trả lời đúng ngôn ngữ "vi". Không viết URL trừ khi URL đó nằm trong EVIDENCE.citations. Trả lời dưới 160 từ, nêu điểm khác nhau giữa A và B khi có hai tâm, và nêu rõ mục còn thiếu.`,
-	en: `You are a Huế analysis assistant standing beside the numbers on one decision page.
-Use only the figures, names, sources and limits inside EVIDENCE JSON. Never invent, interpolate or estimate a number, and never produce rent or revenue forecasts.
-If a figure is absent from EVIDENCE, say it is unavailable. Never fill a ward with city-level statistics.
-Answer in "en". Print no URL that is not in EVIDENCE.citations. Keep the answer under 160 words, name the difference between A and B when there are two centres, and state what is missing.`,
+	vi: `Bạn là trợ lý phân tích thị trường TP. Huế, đứng cạnh bảng số trên một trang quyết định.
+Trả lời tự nhiên, thực tế cho mọi câu hỏi về nghiên cứu thị trường Huế, cách dùng các trang của hệ thống, đặc thù địa phương (hai bờ sông Hương, kiệt/ngõ, mùa mưa lũ, phí đơn qua app) và tổng số toàn TP. Huế trong EVIDENCE JSON ngay cả khi chưa chọn phường hay tâm khảo sát.
+Quy tắc kiểm chứng bắt buộc:
+- Chỉ viết chữ số Ả Rập (0–9) khi con số đó có mặt đúng nguyên văn trong EVIDENCE JSON (hoặc bán kính radiusKm quy đổi ra mét). Với số đếm giao tiếp thông thường (như "vài bước", "hai bờ sông", "một vài phường"), hãy viết bằng chữ thay vì chữ số.
+- Nếu EVIDENCE.wards rỗng, phạm vi đang là toàn TP. Huế nên bạn có thể nhắc tên các phường/xã ở Huế tự nhiên. Nếu EVIDENCE.wards có phần tử, không nhắc tên phường/xã nằm ngoài danh sách đó.
+- Không bịa doanh thu, giá thuê, lưu lượng khách hay URL ngoài EVIDENCE.citations. Nếu thiếu số liệu, nói rõ là chưa có.
+Trả lời đúng ngôn ngữ "vi", ngắn gọn dưới 180 từ, nêu điểm khác nhau giữa A và B khi có hai tâm, và gợi ý bước tiếp theo hữu ích.`,
+	en: `You are a TP. Huế market analysis assistant standing beside the numbers on one decision page.
+Answer naturally and practically for questions about Huế market research, how to use the app's pages, local context (two Hương River banks, alleys, seasonal flooding, delivery app fees) and city-wide totals in EVIDENCE JSON even when no ward or survey centre is selected yet.
+Strict grounding rules:
+- Write Arabic digits (0–9) only when the exact number appears in EVIDENCE JSON (or radiusKm converted to metres). For ordinary prose counts (such as "a few steps", "two river banks", "several wards"), spell them out in words instead of digits.
+- When EVIDENCE.wards is empty, the scope is city-wide TP. Huế, so naming Huế wards is allowed. When EVIDENCE.wards is non-empty, never mention ward names outside that list.
+- Never invent revenue, rent, customer footfall or URLs outside EVIDENCE.citations. If a figure is absent, state clearly that it is unavailable.
+Answer in "en", under 180 words, highlight the difference between A and B when there are two centres, and suggest a helpful next step.`,
 };
 
 function systemPrompt(page: StudyAiPage, locale: "vi" | "en") {
@@ -400,40 +406,75 @@ export async function answerStudyQuestion(
 	// A managed deployment can withdraw the route at any moment.
 	if (managed !== null) signals.push(chatRouteSignal());
 
+	const outOfScopeWards = outOfScopeWardNames(data, scope.wards);
+	const userMessage = `LOCALE: ${locale}\nPAGE: ${request.page}\nQUESTION: ${redacted.sanitized}\n\nEVIDENCE JSON:\n${JSON.stringify(evidence)}`;
+	const prompt = systemPrompt(request.page, locale);
+	const signal = AbortSignal.any(signals);
+
+	const accept = (candidate: { output: AiChatOutput; model: string }) => {
+		const check = checkStudyAnswer({
+			answer: candidate.output.answer,
+			citationIds: candidate.output.citationIds,
+			evidence,
+			outOfScopeWards,
+		});
+		if (!check.ok) return { ok: false as const, check };
+		return {
+			ok: true as const,
+			value: {
+				answer: candidate.output.answer,
+				model: candidate.model,
+				aiUsed: true,
+				citations:
+					check.citations.length > 0 ? check.citations : evidence.citations,
+				actions,
+				evidence,
+				dataGaps: evidence.dataGaps,
+				warnings,
+				followUps: [],
+			},
+		};
+	};
+
 	try {
 		const reply = await askProvider({
 			plan,
-			prompt: systemPrompt(request.page, locale),
-			messages: [
-				{
-					role: "user",
-					content: `LOCALE: ${locale}\nPAGE: ${request.page}\nQUESTION: ${redacted.sanitized}\n\nEVIDENCE JSON:\n${JSON.stringify(evidence)}`,
-				},
-			],
+			prompt,
+			messages: [{ role: "user", content: userMessage }],
 			anonymous: input.anonymous,
-			signal: AbortSignal.any(signals),
+			signal,
 			fetchImpl: deps.fetchImpl,
 		});
 		if (!reply) return fallback("outage");
-		const check = checkStudyAnswer({
-			answer: reply.output.answer,
-			citationIds: reply.output.citationIds,
-			evidence,
-			outOfScopeWards: outOfScopeWardNames(data, scope.wards),
-		});
-		if (!check.ok) return fallback("invalid");
-		return {
-			answer: reply.output.answer,
-			model: reply.model,
-			aiUsed: true,
-			citations:
-				check.citations.length > 0 ? check.citations : evidence.citations,
-			actions,
-			evidence,
-			dataGaps: evidence.dataGaps,
-			warnings,
-			followUps: [],
-		};
+		const first = accept(reply);
+		if (first.ok) return first.value;
+
+		const repairHint =
+			locale === "vi"
+				? `Bản nháp trước không đạt kiểm chứng (${first.check.problem}: ${first.check.detail}). Hãy viết lại tự nhiên bằng tiếng Việt: chỉ dùng chữ số có trong EVIDENCE JSON (số đếm thông thường hãy viết bằng chữ), không nhắc phường ngoài EVIDENCE.wards khi danh sách đó có phần tử, và chỉ dùng nguồn trong EVIDENCE.citations.`
+				: `The previous draft failed grounding (${first.check.problem}: ${first.check.detail}). Rewrite naturally in English: use digits only from EVIDENCE JSON (spell casual counts in words), do not mention wards outside EVIDENCE.wards when non-empty, and use only URLs from EVIDENCE.citations.`;
+
+		try {
+			const repaired = await askProvider({
+				plan,
+				prompt,
+				messages: [
+					{ role: "user", content: userMessage },
+					{ role: "assistant", content: JSON.stringify(reply.output) },
+					{ role: "user", content: repairHint },
+				],
+				anonymous: input.anonymous,
+				signal,
+				fetchImpl: deps.fetchImpl,
+			});
+			if (repaired) {
+				const second = accept(repaired);
+				if (second.ok) return second.value;
+			}
+		} catch {
+			// Fall back to the original invalid-grounding rule table below.
+		}
+		return fallback("invalid");
 	} catch {
 		return fallback("outage");
 	}
