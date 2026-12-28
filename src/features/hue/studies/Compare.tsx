@@ -193,6 +193,8 @@ import {
 	type ShortlistAction,
 	type SummaryEvidenceRef,
 	saveResearchConsent,
+	competitorMeasure,
+	competitorOverlap,
 	selectObservationMetrics,
 	selectResearchEvidenceSummary,
 	selectSiteEvaluationInput,
@@ -2365,7 +2367,8 @@ export function Compare({
 			{
 				customersFourGroupPoiCount: number | null;
 				mapPoiIds: string[] | undefined;
-				checkedCompetitorsCount: number | null;
+				fourGroupIds: string[];
+				allPoiIds: string[];
 				discoveredOutsideMapCount: number;
 				metrics: ReturnType<typeof selectObservationMetrics>;
 			}
@@ -2377,23 +2380,23 @@ export function Compare({
 				siteId,
 			});
 			const mapPoiIds: string[] = [];
+			const allPoiIds: string[] = [];
+			const seen = new Set<string>();
 			let fourGroupCount: number | null = null;
 			if (hasPoiLayer && data.pois) {
-				const seen = new Set<string>();
 				let unnamedCount = 0;
 				for (const feature of data.pois.features) {
 					const coords = coordinatesOf(feature);
 					if (!coords) continue;
 					if (!(distanceKm(site.coords, coords) <= effectiveRadiusKm)) continue;
-					if (matchesIndustry(feature, scope.industry)) {
-						const id = pointProperties(feature).id;
-						if (id) mapPoiIds.push(id);
+					const id = pointProperties(feature).id;
+					if (id) {
+						allPoiIds.push(id);
+						if (matchesIndustry(feature, scope.industry)) mapPoiIds.push(id);
 					}
 					if (sourceBucket(feature, scope.industry, allSources) === null)
 						continue;
-					const id = pointProperties(feature).id;
 					if (id) {
-						if (seen.has(id)) continue;
 						seen.add(id);
 					} else {
 						unnamedCount += 1;
@@ -2411,7 +2414,8 @@ export function Compare({
 				mapPoiIds: ids,
 				metrics,
 				customersFourGroupPoiCount: fourGroupCount,
-				checkedCompetitorsCount: metrics.checkedCompetitorsCount,
+				fourGroupIds: [...seen],
+				allPoiIds,
 				discoveredOutsideMapCount: metrics.discoveredOutsideMapCount,
 			});
 		}
@@ -4165,6 +4169,33 @@ export function Compare({
 	const applyCompareDemoCase = (demoCase: HueDemoCase<CompareDemoState>) => {
 		const { state } = demoCase;
 		const nextCenters = state.scope.centers.slice(0, maxSites);
+		const nextScopeKey = buildScopeKey({
+			industry: state.scope.industry,
+			radiusKm: state.scope.radiusKm,
+			wardCodes: state.scope.wards ?? [],
+			centerIds: nextCenters.map(siteIdentity),
+			datasetVersion: data.version ?? "unknown",
+		});
+		const demoSiteScenarios = state.finance
+			? Object.fromEntries(
+					state.finance.slice(0, nextCenters.length).map((finance, index) => {
+						const siteId = `${nextCenters[index].lon.toFixed(6)},${nextCenters[index].lat.toFixed(6)}`;
+						return [
+							siteId,
+							{
+								priceVnd: finance.price,
+								variableCostPerOrderVnd: finance.variableCost,
+								costMode: "split" as const,
+								rentVndMonth: finance.rent,
+								otherFixedCostVndMonth:
+									finance.payroll + finance.utilities + finance.operations,
+								openDaysPerMonth: finance.days,
+								maxOrdersPerDay: finance.orders,
+							},
+						];
+					}),
+				)
+			: undefined;
 		update({
 			centers: nextCenters,
 			industry: state.scope.industry,
@@ -4172,6 +4203,29 @@ export function Compare({
 			wards: state.scope.wards ? [...state.scope.wards] : [],
 			finance: state.finance ? state.finance.map((f) => ({ ...f })) : undefined,
 		});
+		if (demoSiteScenarios) {
+			setResearchBrief({
+				...researchBrief,
+				scopeKey: nextScopeKey,
+				productSpec: {
+					...researchBrief.productSpec,
+					expectedPriceVnd:
+						state.finance?.[0]?.price ??
+						researchBrief.productSpec.expectedPriceVnd,
+				},
+				constraints: {
+					...researchBrief.constraints,
+					variableCostPerOrderVnd: state.finance?.[0]?.variableCost ?? null,
+					openDaysPerMonth: state.finance?.[0]?.days ?? null,
+					maxOrdersPerDay: state.finance?.[0]?.orders ?? null,
+				},
+				siteScenarios: {
+					...researchBrief.siteScenarios,
+					...demoSiteScenarios,
+				},
+				updatedAt: new Date().toISOString(),
+			});
+		}
 		setLocalRadiusOverride(null);
 		setConfigBackup(null);
 		setWeightsDraft(
@@ -7139,14 +7193,29 @@ export function Compare({
 									const stats = siteCompetitorStats.get(siteId);
 									return {
 										areaId: site.letter,
-										customersFourGroupPoi:
+										customersFourGroupPoi: competitorMeasure(
 											stats?.customersFourGroupPoiCount ?? null,
-										compareAllGroupPoi: site.scoreResult.sampleSize,
-										sameIndustry: site.scoreResult.matchedPoiCount,
-										checkedCompetitors: stats?.checkedCompetitorsCount ?? null,
+											stats?.fourGroupIds,
+										),
+										compareAllGroupPoi: competitorMeasure(
+											analysis.poisLoaded ? site.scoreResult.sampleSize : null,
+											stats?.allPoiIds,
+										),
+										sameIndustry: competitorMeasure(
+											site.scoreResult.matchedPoiCount,
+											stats?.mapPoiIds,
+										),
+										checkedCompetitors:
+											stats?.metrics.checkedCompetitorsCount == null
+												? null
+												: stats.metrics.checkedCompetitors.checkedMapShopKeys,
 									};
 								}),
-								overlap: "unknown",
+								overlap: competitorOverlap(
+									analysis.sites.length,
+									pairs,
+									effectiveRadiusKm,
+								),
 							}}
 							matrix={{
 								cells: analysis.matrix.cells.map((cell) => ({

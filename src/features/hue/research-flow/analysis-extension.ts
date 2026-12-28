@@ -36,6 +36,36 @@ export type CompetitorArea = {
 	areaId: string;
 } & Record<CompetitorMetric, CompetitorMeasure>;
 
+export function competitorOverlap(
+	areaCount: number,
+	pairs: readonly { distanceKm: number }[],
+	radiusKm: number,
+): CompetitorBreakdownInput["overlap"] {
+	if (
+		!Number.isFinite(radiusKm) ||
+		radiusKm <= 0 ||
+		pairs.length !== (areaCount * (areaCount - 1)) / 2 ||
+		pairs.some(
+			({ distanceKm }) => !Number.isFinite(distanceKm) || distanceKm < 0,
+		)
+	)
+		return "unknown";
+	// A point on a shared boundary belongs to both closed circles.
+	return pairs.some(({ distanceKm }) => distanceKm <= 2 * radiusKm)
+		? "overlap"
+		: "disjoint";
+}
+
+/** Preserve the per-site measurement if IDs cannot account for every point. */
+export function competitorMeasure(
+	count: number | null,
+	ids?: readonly string[],
+): CompetitorMeasure {
+	if (count === null || !ids || ids.length !== count) return count;
+	const unique = new Set(ids.map((id) => id.trim()));
+	return !unique.has("") && unique.size === count ? ids : count;
+}
+
 type CompetitorTotals = Record<CompetitorMetric, number | null>;
 type CompetitorAreaSummary = { areaId: string } & CompetitorTotals;
 

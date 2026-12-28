@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatNumber } from "../../../lib/i18n";
 import {
 	industries,
@@ -19,14 +19,6 @@ import {
 	type HueIsochroneResult,
 	isHueCoordinate,
 } from "../engines/valhalla-hue";
-import {
-	dish,
-	type FoodSurveyStore,
-	foodSurveyStorageKey,
-	parseFoodSurvey,
-	portions,
-	priceUnits,
-} from "../food-survey";
 import type { BasemapSource } from "../hue-display-policy";
 import { formatArea, formatDistance } from "../map-tools";
 import type { PointMode, Selection } from "../model";
@@ -51,9 +43,7 @@ import {
 	gapRowLabel,
 	type NearestCompetitorItem,
 	nearestCompetitors,
-	type ScopedSamples,
 	type SourceToggles,
-	scopedSurveySamples,
 	serviceGaps,
 } from "./customers-analysis";
 import {
@@ -86,6 +76,7 @@ import {
 } from "../demo-cases/schema";
 import { useMasterDemoAutoApply } from "../demo-cases/storage";
 import { hueDefaultBasemap } from "../wemap-map";
+import { CustomerSurveySummaryBlock } from "./CustomerSurveySummaryBlock";
 import { CaseStudyEvidenceSection } from "./CaseStudyEvidenceSection";
 import { placeDetail } from "./point-readout";
 // `./study` (props, demo centres) and `./StudyMap` (the shared map wrapper) are
@@ -212,27 +203,8 @@ const copy = {
 			"Đây là câu hỏi để hỏi người, không phải số liệu. Bạn có thể ghi chép cục bộ ngay trong ngăn khảo sát thực địa ở đầu trang (cần bật đồng ý lưu cục bộ), hoặc dùng nút Yêu cầu hỗ trợ ở đầu trang nếu cần gửi yêu cầu.",
 		writeHeading: "Ghi khảo sát",
 		writeNote:
-			"Trang này có ngăn khảo sát thực địa lưu cục bộ (cần bật đồng ý lưu trên thiết bị, không tự gửi đi). Nút Yêu cầu hỗ trợ ở đầu trang là luồng riêng dùng để gửi yêu cầu hỗ trợ.",
+			"Mở phiếu cho tâm đang chọn. Bật “Đồng ý lưu trên thiết bị này” để giữ phiếu sau khi tải lại trang.",
 		samplesHeading: "Tổng hợp khảo sát trên thiết bị",
-		samplesLoading: "Đang đọc dữ liệu khảo sát lưu trên thiết bị…",
-		samplesConsent:
-			"Chưa có đồng ý lưu cục bộ nên không tổng hợp gì. Bật đồng ý trong ngăn Thu thập sơ cấp để dùng phần này.",
-		samplesScope:
-			"Chọn ít nhất một phường hoặc một tâm để giới hạn phạm vi mẫu. Không có phạm vi thì không hiển thị tổng hợp.",
-		samplesInsufficient: (eligible: number) =>
-			`Chỉ có ${eligible} quan sát hợp lệ, đúng phạm vi và đã xác minh; cần tối thiểu ${customerSampleMinimum} cho mỗi nhóm món. Không hiển thị số tổng hợp.`,
-		samplesCaption: "Giá đã xác minh trong phạm vi đang chọn",
-		thDish: "Món",
-		thUnit: "Đơn vị",
-		thN: "Mẫu n",
-		thMedian: "Trung vị",
-		samplesNote:
-			"Chỉ quan sát đã xác minh, đã đồng ý lưu cục bộ, đúng phường và đúng vòng bán kính. Không có tên người trả lời, không có tên quán, không định vị ai. Mẫu tự chọn không đại diện cho khách Huế.",
-		samplesEligible: (n: number) => `${n} quan sát hợp lệ trong phạm vi này.`,
-		samplesWindow: (from: string, to: string) =>
-			`Quan sát từ ${from} đến ${to}. Cỡ mẫu và thời điểm quan sát không phải nhu cầu thị trường, cũng không phải tần suất bán.`,
-		samplesWindowSingle: (day: string) =>
-			`Quan sát ngày ${day}. Cỡ mẫu và thời điểm quan sát không phải nhu cầu thị trường, cũng không phải tần suất bán.`,
 		engineBadge: {
 			loading: "Đang nối nền OpenFreeMap…",
 			openfreemap: "Nền vector OpenFreeMap",
@@ -386,27 +358,8 @@ const copy = {
 			"These are questions to ask people, not figures. You can record notes locally in the consent-gated survey drawer at the top of this page, or use the Support Request button in the header to send a separate support request.",
 		writeHeading: "Write a survey",
 		writeNote:
-			"This page includes a local, consent-gated primary survey drawer that saves only on this device and sends nothing automatically. It is separate from the Support Request button in the header.",
+			"Open a form for the selected centre. Enable local storage to keep records after reloading.",
 		samplesHeading: "On-device survey aggregate",
-		samplesLoading: "Reading the survey data stored on this device…",
-		samplesConsent:
-			"No local-storage consent, so nothing is aggregated. Give consent in the Primary Survey drawer to use this block.",
-		samplesScope:
-			"Pick at least one ward or one centre to scope the sample. Without a scope no aggregate is shown.",
-		samplesInsufficient: (eligible: number) =>
-			`Only ${eligible} verified observations inside this scope; at least ${customerSampleMinimum} are needed per dish group. No aggregate is shown.`,
-		samplesCaption: "Verified prices inside the selected scope",
-		thDish: "Dish",
-		thUnit: "Unit",
-		thN: "Sample n",
-		thMedian: "Median",
-		samplesNote:
-			"Only verified observations, kept with local consent, matching both the ward and the circle. No respondent name, no venue name, nobody located. A self-selected sample does not represent Huế's customers.",
-		samplesEligible: (n: number) => `${n} eligible observations in this scope.`,
-		samplesWindow: (from: string, to: string) =>
-			`Observed from ${from} to ${to}. Sample size and observation dates are not market demand, nor a sales frequency.`,
-		samplesWindowSingle: (day: string) =>
-			`Observed on ${day}. Sample size and observation date are not market demand, nor a sales frequency.`,
 		engineBadge: {
 			loading: "Connecting OpenFreeMap…",
 			openfreemap: "OpenFreeMap vector tiles",
@@ -444,23 +397,6 @@ const copy = {
 
 function formatKm(locale: "vi" | "en", value: number): string {
 	return formatNumber(locale, value, { maximumFractionDigits: 2 });
-}
-
-function dishLabel(locale: "vi" | "en", id: string): string {
-	const entry = dish(id);
-	return entry ? entry[locale] : id;
-}
-
-function portionLabel(locale: "vi" | "en", id: string): string {
-	return portions.find((entry) => entry.id === id)?.[locale] ?? id;
-}
-
-function unitLabel(locale: "vi" | "en", id: string): string {
-	return priceUnits.find((entry) => entry.id === id)?.[locale] ?? id;
-}
-
-function vnd(locale: "vi" | "en", value: number): string {
-	return `${formatNumber(locale, value)} ₫`;
 }
 
 function readWardField(value: unknown): string {
@@ -526,6 +462,7 @@ export function Customers({
 }: StudyProps) {
 	const c = copy[locale];
 	const ids = useId();
+	const surveyTools = useRef<HTMLDivElement>(null);
 	const [sources, setSources] = useState<SourceToggles>(defaultSources);
 	const [mode, setMode] = useState<PointMode>("heat");
 	const [active, setActive] = useState(0);
@@ -540,8 +477,6 @@ export function Customers({
 	const [showAllGapWards, setShowAllGapWards] = useState(false);
 	const [fitNonce, setFitNonce] = useState(0);
 	const [armed, setArmed] = useState(false);
-	const [store, setStore] = useState<FoodSurveyStore | null>(null);
-	const [storeLoaded, setStoreLoaded] = useState(false);
 	const [basemapStatus, setBasemapStatus] =
 		useState<StudyStyleStatus>("loading");
 	const [styleRetry, setStyleRetry] = useState(0);
@@ -564,18 +499,6 @@ export function Customers({
 			saveResearchConsent(window.localStorage, next);
 		}
 	};
-
-	useEffect(() => {
-		try {
-			setStore(
-				parseFoodSurvey(window.localStorage.getItem(foodSurveyStorageKey)),
-			);
-		} catch {
-			setStore(null);
-		} finally {
-			setStoreLoaded(true);
-		}
-	}, []);
 
 	const centers = useMemo(() => scope.centers.slice(0, 2), [scope.centers]);
 	const selectedWards = useMemo(
@@ -644,12 +567,17 @@ export function Customers({
 	);
 	const mapPoiIds = useMemo(() => {
 		const ids: string[] = [];
+		if (!activeCentre) return ids;
 		for (const feature of data.pois?.features ?? []) {
+			if (!matchesIndustry(feature, scope.industry)) continue;
+			const coords = coordinatesOf(feature);
+			if (!coords || distanceKm(activeCentre, coords) > scope.radiusKm)
+				continue;
 			const id = feature.properties?.id;
 			if (typeof id === "string" && id.trim()) ids.push(id.trim());
 		}
 		return ids;
-	}, [data.pois?.features]);
+	}, [activeCentre, data.pois?.features, scope.industry, scope.radiusKm]);
 	const nearbyPois = useMemo(() => {
 		if (!activeCentre || !data.pois?.features?.length) return [];
 		const rows: { id: string; name: string; distanceM: number }[] = [];
@@ -864,18 +792,6 @@ export function Customers({
 			}),
 		[censuses, locale, scope.industry, scope.radiusKm, sources],
 	);
-	const samples = useMemo(
-		() =>
-			scopedSurveySamples({
-				observations: store?.observations ?? [],
-				consent: store?.consent === true,
-				data,
-				wards: scope.wards,
-				centers,
-				radiusKm: scope.radiusKm,
-			}),
-		[centers, data, scope.radiusKm, scope.wards, store],
-	);
 	const nearest = useMemo(
 		() =>
 			centers[activeIndex]
@@ -1024,7 +940,7 @@ export function Customers({
 	return (
 		<>
 			{activeCentre ? (
-				<div className="research-flow-study-tools">
+				<div ref={surveyTools} className="research-flow-study-tools">
 					<EvidenceDrawer
 						siteEvidence={researchEvidence.sites[researchSiteId] ?? null}
 						locale={locale}
@@ -1045,7 +961,7 @@ export function Customers({
 						records={researchObservations}
 						allSiteRecords={researchObservations}
 						samplePlan={samplePlan}
-						mapPoiIds={mapPoiIds}
+						mapPoiIds={data.pois ? mapPoiIds : undefined}
 						nearbyPois={nearbyPois}
 						minSample={customerSampleMinimum}
 						consent={researchConsent}
@@ -1941,87 +1857,70 @@ export function Customers({
 
 			<section className="study-section">
 				<h2>{c.writeHeading}</h2>
-				<p className="hue-customers-note">{c.writeNote}</p>
+				{activeCentre ? (
+					<>
+						<p className="hue-customers-note">{c.writeNote}</p>
+						<div className="study-actions">
+							{(["customer", "price", "traffic"] as const).map(
+								(kind, index) => (
+									<button
+										type="button"
+										key={kind}
+										onClick={() =>
+											surveyTools.current
+												?.querySelector<HTMLButtonElement>(
+													`button[data-survey="${kind}"]`,
+												)
+												?.click()
+										}
+									>
+										{
+											(locale === "vi"
+												? ["Mở phiếu khách", "Ghi giá đối thủ", "Ghi lưu lượng"]
+												: [
+														"Open customer form",
+														"Record competitor price",
+														"Record traffic",
+													])[index]
+										}
+									</button>
+								),
+							)}
+						</div>
+					</>
+				) : (
+					<p>
+						{locale === "vi"
+							? "Chọn tâm trên bản đồ hoặc nạp kịch bản để mở phiếu."
+							: "Pick a centre on the map or load a case to open a form."}
+					</p>
+				)}
 			</section>
-
-			<section className="study-section">
+			<section className="study-section" data-testid="customer-survey-summary">
 				<h2>{c.samplesHeading}</h2>
-				<SampleBlock locale={locale} samples={samples} loading={!storeLoaded} />
+				{activeCentre ? (
+					<>
+						<strong>
+							{locale === "vi" ? "Tâm" : "Centre"} {centerName(activeIndex)} ·{" "}
+							{formatKm(locale, scope.radiusKm)} km
+						</strong>
+						<CustomerSurveySummaryBlock
+							locale={locale}
+							consent={researchConsent}
+							observations={activeSiteObservations}
+							mapPoiIds={data.pois ? mapPoiIds : undefined}
+						/>
+					</>
+				) : (
+					<p>
+						{locale === "vi"
+							? "Chưa chọn tâm khảo sát."
+							: "No survey centre selected."}
+					</p>
+				)}
 			</section>
 
 			<CaseStudyEvidenceSection variant="customers" locale={locale} />
-		</>
-	);
-}
-
-function SampleBlock({
-	locale,
-	samples,
-	loading,
-}: {
-	locale: "vi" | "en";
-	samples: ScopedSamples;
-	loading: boolean;
-}) {
-	const c = copy[locale];
-	if (loading) {
-		return (
-			<p className="hue-customers-note" role="status">
-				{c.samplesLoading}
-			</p>
-		);
-	}
-	if (samples.status === "consent") return <p>{c.samplesConsent}</p>;
-	if (samples.status === "scope") return <p>{c.samplesScope}</p>;
-	if (samples.status === "insufficient") {
-		return (
-			<>
-				<p role="status">{c.samplesInsufficient(samples.eligible)}</p>
-				<p className="hue-customers-note">{c.samplesNote}</p>
-			</>
-		);
-	}
-	return (
-		<>
-			<p className="hue-customers-note">
-				{c.samplesEligible(samples.eligible)}
-			</p>
-			{samples.observedFrom !== null && samples.observedTo !== null ? (
-				<p className="hue-customers-note">
-					{samples.observedFrom === samples.observedTo
-						? c.samplesWindowSingle(samples.observedFrom)
-						: c.samplesWindow(samples.observedFrom, samples.observedTo)}
-				</p>
-			) : null}
-			<div className="study-table">
-				<table className="hue-customers-table">
-					<caption className="hue-customers-caption">
-						{c.samplesCaption}
-					</caption>
-					<thead>
-						<tr>
-							<th scope="col">{c.thDish}</th>
-							<th scope="col">{c.thUnit}</th>
-							<th scope="col">{c.thN}</th>
-							<th scope="col">{c.thMedian}</th>
-						</tr>
-					</thead>
-					<tbody>
-						{samples.rows.map((row) => (
-							<tr key={`${row.dishId}|${row.portion}|${row.unit}`}>
-								<th scope="row">
-									{dishLabel(locale, row.dishId)} ·{" "}
-									{portionLabel(locale, row.portion)}
-								</th>
-								<td>{unitLabel(locale, row.unit)}</td>
-								<td>{formatNumber(locale, row.n)}</td>
-								<td>{vnd(locale, row.medianVnd)}</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</div>
-			<p className="hue-customers-note">{c.samplesNote}</p>
 		</>
 	);
 }

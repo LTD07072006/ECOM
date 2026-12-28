@@ -271,6 +271,11 @@ export function VerificationPanel({
 					);
 				})}
 			</section>
+			<p className="rf-verify-empty">
+				{isVi
+					? "Các nhãn xác minh là checklist do người dùng ghi nhận. Chúng không tự tạo ngày quan sát, cỡ mẫu, nguồn hoặc số quán đã khảo sát."
+					: "Verification labels are user-entered checks. They do not create an observation date, sample size, source, or checked competitors by themselves."}
+			</p>
 
 			<div className="rf-verify-columns">
 				<VerificationColumn

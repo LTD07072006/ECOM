@@ -1,3 +1,6 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { CustomerSurveySummaryBlock } from "../../src/features/hue/studies/CustomerSurveySummaryBlock";
 import { describe, expect, test } from "bun:test";
 import {
 	buildEvidenceSummary,
@@ -370,6 +373,7 @@ describe("D05: POI denominator separation, dedupe, outside-map exclusion, zero v
 
 		const checked = summarizeCheckedCompetitors(quotes, ["poi-1"]);
 		expect(checked.checkedMapShopCount).toBe(1);
+		expect(checked.checkedMapShopKeys).toEqual(["poi::poi-1"]);
 		expect(checked.discoveredOutsideMapCount).toBe(1);
 		expect(checked.totalUniqueCheckedShops).toBe(2);
 		// Outside-map shop never inflates map denominator beyond 100%.
@@ -594,4 +598,54 @@ describe("D10: scopeKey isolation across industry/filter changes, A/B swap, add 
 		const raw = storage.peek(researchFlowStateStorageKey);
 		expect(raw).not.toBeNull();
 	});
+});
+
+test("customer summary follows consent, separates samples and keeps zero traffic", () => {
+	const observations = [
+		makeCustomer({ validCount: 1, askedCount: 1 }),
+		makePrice({ matchedPoiId: "poi-1" }),
+		makeTraffic({ peopleCount: 0, durationMinutes: 15 }),
+	];
+	const render = (consent: boolean, locale: "vi" | "en") =>
+		renderToStaticMarkup(
+			createElement(CustomerSurveySummaryBlock, {
+				locale,
+				consent,
+				observations,
+				mapPoiIds: ["poi-1", "poi-2"],
+			}),
+		);
+	expect(render(false, "vi")).toContain("Đồng ý lưu");
+	expect(render(false, "vi")).not.toContain("<table");
+	const vi = render(true, "vi");
+	expect(vi).toContain("1/5 phiếu hợp lệ");
+	expect(vi).toContain("1 phiếu giá");
+	expect(vi).toContain("0 lượt/giờ");
+	expect(vi).not.toContain("Trung vị mức chi");
+	expect(render(true, "en")).toContain("Foot traffic");
+});
+test("customer summary distinguishes an empty case from enough individual responses", () => {
+	const render = (observations: CustomerSurveyRecord[]) =>
+		renderToStaticMarkup(
+			createElement(CustomerSurveySummaryBlock, {
+				locale: "vi",
+				consent: true,
+				observations,
+			}),
+		);
+	expect(render([])).toContain("Chưa có phiếu");
+	const vi = render(
+		Array.from({ length: 5 }, (_, i) =>
+			makeCustomer({
+				id: String(i),
+				validCount: 1,
+				askedCount: 1,
+				recentSpendVnd: 35000,
+				willingnessToPayVnd: 40000,
+			}),
+		),
+	);
+	expect(vi).toContain("Trung vị mức chi");
+	expect(vi).toContain("35.000");
+	expect(vi).toContain("40.000");
 });

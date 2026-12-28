@@ -3,6 +3,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
 	checkCapacityFeasibility,
+	competitorMeasure,
+	competitorOverlap,
 	computeLowBaseHighScenarios,
 	computeMarketAndBreakEven,
 	computeTamSamSom,
@@ -127,6 +129,48 @@ describe("competitor breakdown", () => {
 			totals: null,
 			areas: [{ compareAllGroupPoi: 2 }, { compareAllGroupPoi: 3 }],
 		});
+	});
+
+	test("checks every pair including shared boundaries before allowing count-only totals", () => {
+		const pairs = [1.2, 1.5, 0.9].map((distanceKm) => ({ distanceKm }));
+		expect(competitorOverlap(3, pairs, 0.4)).toBe("disjoint");
+		expect(competitorOverlap(3, pairs, 0.45)).toBe("overlap");
+		expect(competitorOverlap(3, pairs, 0.5)).toBe("overlap");
+		expect(competitorOverlap(3, pairs.slice(1), 0.4)).toBe("unknown");
+		expect(competitorOverlap(2, [{ distanceKm: NaN }], 0.4)).toBe("unknown");
+	});
+	test("shared POIs and field checks count once, incomplete IDs preserve site counts", () => {
+		const areas = ["A", "B"].map((areaId) => ({
+			areaId,
+			customersFourGroupPoi: competitorMeasure(1, ["shared"]),
+			compareAllGroupPoi: competitorMeasure(2, [areaId, "shared"]),
+			sameIndustry: competitorMeasure(1, ["shared"]),
+			checkedCompetitors: ["poi::shared"],
+		}));
+		const overlap = competitorOverlap(2, [{ distanceKm: 0.8 }], 0.5);
+		expect(summarizeCompetitorBreakdown({ areas, overlap })).toMatchObject({
+			status: "ok",
+			totals: {
+				customersFourGroupPoi: 1,
+				compareAllGroupPoi: 3,
+				sameIndustry: 1,
+				checkedCompetitors: 1,
+			},
+		});
+		for (const ids of [["shared"], ["shared", " "], ["shared", "shared"]]) {
+			const partial = [
+				areas[0],
+				{ ...areas[1], compareAllGroupPoi: competitorMeasure(2, ids) },
+			];
+			const result = summarizeCompetitorBreakdown({ areas: partial, overlap });
+			expect(result.status).toBe("deduplication_required");
+			expect(result.areas[1].compareAllGroupPoi).toBe(2);
+			expect(
+				summarizeCompetitorBreakdown({ areas: partial, overlap: "disjoint" })
+					.totals?.compareAllGroupPoi,
+			).toBe(4);
+		}
+		expect(competitorMeasure(null, [])).toBeNull();
 	});
 
 	test("deduplicates within each metric and keeps metric families separate", () => {

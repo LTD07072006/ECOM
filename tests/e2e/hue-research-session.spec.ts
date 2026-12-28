@@ -87,6 +87,16 @@ async function customerAtA(page: Page) {
 	await expect(drawer.locator(".rf-survey-item")).toContainText(observedDate);
 	await drawer.getByRole("button", { name: "Đóng", exact: true }).click();
 	await expect(page.locator(".rf-survey-progress")).toContainText("1/30");
+	const summary = page.getByTestId("customer-survey-summary");
+	await expect(summary).toContainText("1/5 phiếu hợp lệ");
+	await expect(summary).not.toContainText("Đồng ý lưu");
+	await page
+		.getByRole("button", { name: "Ghi giá đối thủ", exact: true })
+		.click();
+	await expect(drawer.getByRole("tab", { selected: true })).toContainText(
+		"Giá đối thủ",
+	);
+	await drawer.getByRole("button", { name: "Đóng", exact: true }).click();
 	await expect(drawer).toBeHidden();
 	await page
 		.getByRole("link", { name: "Mặt bằng →", exact: true })

@@ -40,6 +40,22 @@ test("customer responses and assumed costs do not verify premises or prices", ()
 	expect(result.reasonCodes).toContain("access_constraint");
 });
 
+test("verification quality reports all five independent checklist items", () => {
+	const result = evaluateCandidate({
+		...base,
+		verificationChecks: {
+			presence: "verified",
+			price: "verified",
+			rent: "verified",
+			access: "verified",
+			legal: "verified",
+		},
+	});
+	expect(result.evidenceQuality.criteria.at(-1)?.detail).toBe(
+		"5/5 hạng mục đã xác minh",
+	);
+});
+
 test("capacity and contribution appear outside the observations column", () => {
 	const html = renderToStaticMarkup(
 		createElement(VerificationPanel, {

@@ -365,7 +365,7 @@ function assessEvidenceQuality(params: {
 			labelVi: "Hạng mục đã kiểm chéo",
 			labelEn: "Cross-checks",
 			status: crossCheckStatus,
-			detail: `${crossChecksCount}/4 hạng mục đã xác minh`,
+			detail: `${crossChecksCount}/5 hạng mục đã xác minh`,
 		},
 	];
 

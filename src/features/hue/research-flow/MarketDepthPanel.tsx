@@ -49,7 +49,7 @@ const copy = {
 		checked: "Số quán đã kiểm tra",
 		combined: "Tổng theo phạm vi",
 		dedup:
-			"Chưa gộp số liệu. Cần mã điểm thống nhất để khử trùng vùng giao nhau hoặc chưa rõ có giao nhau.",
+			"Không đủ mã điểm để loại trùng giữa các vùng có thể giao nhau. Bảng chỉ hiển thị số liệu từng vùng.",
 		invalidCounts: "Số liệu hoặc mã định danh theo vùng không hợp lệ.",
 		expectedPrice: "Giá dự kiến",
 		observedPrice: "Giá đã quan sát",
@@ -120,7 +120,7 @@ const copy = {
 		checked: "Competitors checked",
 		combined: "Scope totals",
 		dedup:
-			"Totals are unavailable. Shared point IDs are needed to deduplicate overlapping areas or areas with unknown overlap.",
+			"There are not enough point IDs to rule out double counting. Only individual areas are shown.",
 		invalidCounts: "Area counts or identifiers are invalid.",
 		expectedPrice: "Expected price",
 		observedPrice: "Observed price",
@@ -264,7 +264,14 @@ function CompetitorCounts({
 	return (
 		<>
 			{warning && (
-				<p className="rf-depth-warning" role="status">
+				<p
+					className={
+						breakdown.status === "deduplication_required"
+							? "rf-depth-note"
+							: "rf-depth-warning"
+					}
+					role="status"
+				>
 					{warning}
 				</p>
 			)}

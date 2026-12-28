@@ -245,6 +245,7 @@ export type PriceGroupSummary = {
 
 export type CheckedCompetitorsSummary = {
 	checkedMapShopCount: number;
+	checkedMapShopKeys: string[];
 	discoveredOutsideMapCount: number;
 	totalUniqueCheckedShops: number;
 	unverifiedPublicMenuShopCount: number;
@@ -1458,12 +1459,12 @@ export function summarizeCheckedCompetitors(
 		}
 	}
 
-	let checkedMapShopCount = 0;
+	const checkedMapShopKeys: string[] = [];
 	let discoveredOutsideMapCount = 0;
 	const shopNames: string[] = [];
-	for (const entry of shops.values()) {
+	for (const [key, entry] of shops) {
 		if (entry.isOnMap) {
-			checkedMapShopCount += 1;
+			checkedMapShopKeys.push(key);
 		} else {
 			discoveredOutsideMapCount += 1;
 		}
@@ -1478,7 +1479,8 @@ export function summarizeCheckedCompetitors(
 	}
 
 	return {
-		checkedMapShopCount,
+		checkedMapShopCount: checkedMapShopKeys.length,
+		checkedMapShopKeys,
 		discoveredOutsideMapCount,
 		totalUniqueCheckedShops: shops.size,
 		unverifiedPublicMenuShopCount,

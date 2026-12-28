@@ -1,0 +1,61 @@
+﻿<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>ECOM Huế · Luồng nghiệp vụ chi tiết</title>
+<style>
+:root{--ink:#102a43;--blue:#0b5cab;--teal:#087f8c;--gold:#b7791f;--rose:#9b2c2c;--line:#b7c8d6;--bg:#f6fafc}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Arial,sans-serif}.wrap{max-width:1220px;margin:0 auto;padding:28px 22px 50px}.hero{background:#102a43;color:white;padding:26px 30px;border-radius:16px}.hero h1{margin:0 0 8px;font-size:30px}.hero p{margin:0;color:#d9edf3}.legend{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}.pill{padding:7px 11px;border-radius:999px;background:white;border:1px solid var(--line);font-weight:700;font-size:12px}.pill.user{border-left:5px solid var(--blue)}.pill.sys{border-left:5px solid var(--teal)}.pill.data{border-left:5px solid var(--gold)}.pill.decision{border-left:5px solid var(--rose)}.lane{margin:16px 0 26px;border:1px solid var(--line);border-radius:16px;background:white;overflow:hidden}.lane h2{font-size:18px;margin:0;padding:13px 18px;background:#e6f2f5;color:#075985}.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:16px}.node{border:1px solid var(--line);border-radius:12px;padding:13px;background:#fff;min-height:145px;position:relative}.node strong{display:block;color:var(--blue);font-size:14px;margin-bottom:7px}.node p{margin:0;font-size:13px}.node:after{content:'→';position:absolute;right:-13px;top:54px;color:var(--teal);font-size:24px;font-weight:bold}.node:last-child:after{display:none}.node.output{background:#ecfeff;border-color:#67c6cd}.node.warn{background:#fffaf0;border-color:#e9b949}.branch{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:0 16px 17px}.branch div{border:1px dashed var(--rose);border-radius:12px;padding:12px;background:#fff7f7}.branch b{color:var(--rose)}.wide{padding:17px 18px}.wide ol{margin:8px 0 0 20px}.wide li{margin:6px 0}.formula{font-family:Consolas,monospace;background:#102a43;color:#e6fffa;padding:13px 16px;border-radius:10px;white-space:pre-wrap}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.card{background:white;border:1px solid var(--line);border-radius:13px;padding:16px}.card h3{margin:0 0 8px;color:var(--teal);font-size:16px}.foot{font-size:12px;color:#486581;margin-top:20px}@media(max-width:800px){.steps,.grid2{grid-template-columns:1fr 1fr}.node:after{display:none}}@media(max-width:520px){.steps,.grid2{grid-template-columns:1fr}.wrap{padding:16px 10px}.hero h1{font-size:23px}}
+</style></head><body><main class="wrap">
+<section class="hero"><h1>ECOM Huế · Luồng nghiệp vụ chi tiết</h1><p>Từ câu hỏi kinh doanh đến quyết định khảo sát. Bản đối chiếu HEAD b2526af · 27/12/2026</p></section>
+<div class="legend"><span class="pill user">Người nghiên cứu</span><span class="pill sys">Hệ thống tính toán</span><span class="pill data">Kho dữ liệu / bằng chứng</span><span class="pill decision">Điểm kiểm soát quyết định</span></div>
+<section class="lane"><h2>0 · Khởi tạo nghiên cứu và kiểm soát phạm vi</h2><div class="steps">
+<div class="node"><strong>0.1 Câu hỏi kinh doanh</strong><p>Chọn câu hỏi cần trả lời. Ví dụ: khu vực nào đáng khảo sát trước khi mở quán cà phê đa kênh?</p></div>
+<div class="node"><strong>0.2 Tạo researchId</strong><p>Gắn ngành, bán kính, tâm A/B/C, phường/xã, phiên dữ liệu và trọng số.</p></div>
+<div class="node"><strong>0.3 Kiểm tra dữ liệu</strong><p>Xác nhận sáu lớp đã tải. Đường lỗi hoặc thiếu thì ghi trạng thái, không đổi thiếu thành 0.</p></div>
+<div class="node output"><strong>0.4 Phạm vi hợp lệ</strong><p>Chỉ tiếp tục khi scopeKey ổn định. Mọi phiếu, snapshot và tài chính phải thuộc cùng phạm vi.</p></div>
+</div></section>
+<section class="lane"><h2>1 · Lớp dữ liệu thị trường</h2><div class="steps">
+<div class="node"><strong>1.1 Ranh giới</strong><p>40 phường/xã. Xác định nghiên cứu toàn thành phố hay một địa bàn.</p></div>
+<div class="node"><strong>1.2 Hạ tầng</strong><p>Đường, POI, dân số, cơ sở kinh doanh và lớp chuyên đề. Ghi nguồn và kỳ dữ liệu.</p></div>
+<div class="node"><strong>1.3 Chuẩn hóa</strong><p>Loại trùng theo quy tắc. Tách POI khỏi cơ sở kinh doanh. Giữ bản ghi cần rà soát.</p></div>
+<div class="node output"><strong>1.4 Hồ sơ nguồn</strong><p>Đầu ra là số lượng, độ phủ, ngày cập nhật và giới hạn của từng lớp.</p></div>
+</div><div class="wide"><b>Điểm kiểm soát:</b> POI không đồng nghĩa pháp nhân. Cơ sở mẫu không đồng nghĩa đã xác minh đang hoạt động hoặc đang cho thuê.</div></section>
+<section class="lane"><h2>2 · Sàng lọc địa bàn và bản đồ</h2><div class="steps">
+<div class="node"><strong>2.1 Xem toàn Huế</strong><p>Quan sát phân bố dân số, đường, POI và cơ sở. Chọn địa bàn có lý do kinh doanh.</p></div>
+<div class="node"><strong>2.2 Chọn bán kính</strong><p>500 m cho vòng gần. 1 km để kiểm tra độ bền. Không trộn hai vòng.</p></div>
+<div class="node"><strong>2.3 Tạo các tâm</strong><p>Nạp A/B/C theo kinh độ, vĩ độ. Kiểm tra đúng điểm và đúng ngành.</p></div>
+<div class="node output"><strong>2.4 Bản đồ khám phá</strong><p>Hiển thị lớp, legend, số điểm và nguồn. Bản đồ là công cụ sàng lọc, chưa phải kết luận.</p></div>
+</div></section>
+<section class="lane"><h2>3 · Chấm điểm GIS và Top 5</h2><div class="steps">
+<div class="node"><strong>3.1 Tạo trục</strong><p>Nhu cầu proxy dân cư/cơ sở. Cạnh tranh theo đối thủ cùng ngành. Tiếp cận theo mạng đường.</p></div>
+<div class="node"><strong>3.2 Chuẩn hóa</strong><p>Đưa ba trục về percentile giữa tập tham chiếu. Giữ số chưa làm tròn trong phép tính.</p></div>
+<div class="node"><strong>3.3 Tính tổng</strong><p>GIS = 40% nhu cầu + 35% cạnh tranh + 25% tiếp cận.</p></div>
+<div class="node output"><strong>3.4 Shortlist</strong><p>Top 5 dùng score làm trơn, tier tin cậy và đa dạng không gian. Mẫu mỏng tách riêng.</p></div>
+</div><div class="branch"><div><b>Nếu dữ liệu đủ</b><br>Cho phép so điểm, hạng, số đối thủ và độ nhạy theo bán kính.</div><div><b>Nếu dữ liệu thiếu</b><br>Hiển thị thiếu trục hoặc bằng chứng mỏng. Không tự suy ra điểm chắc chắn.</div></div></section>
+<section class="lane"><h2>4 · Thu thập và kiểm chứng sơ cấp</h2><div class="steps">
+<div class="node"><strong>4.1 Lập kế hoạch mẫu</strong><p>Chia ngày thường/cuối tuần và sáng/trưa/tối. Ghi mẫu kế hoạch và mẫu số mục tiêu.</p></div>
+<div class="node"><strong>4.2 Khách hàng</strong><p>Hỏi mục đích, tần suất, mức chi, WTP, kênh mua. Tách phiếu cá nhân khỏi tổng hợp nhóm.</p></div>
+<div class="node"><strong>4.3 Đối thủ & giá</strong><p>Ghi quán duy nhất, quy cách, giá, ưu đãi, ngày, nguồn và trạng thái kiểm tra.</p></div>
+<div class="node"><strong>4.4 Thực địa</strong><p>Đo lưu lượng, thời gian, hướng, thời tiết, đường đi, ngập và điều kiện mặt bằng.</p></div>
+</div><div class="wide"><b>Nguyên tắc:</b> dữ liệu quan sát, tham khảo và giả định phải có nhãn riêng. Mẫu dưới ngưỡng chỉ là tín hiệu thăm dò, không đại diện toàn thị trường.</div></section>
+<section class="lane"><h2>5 · So sánh A/B/C và lưu lịch sử</h2><div class="steps">
+<div class="node"><strong>5.1 Lưu S1</strong><p>Chụp phạm vi, trọng số, điểm GIS, bằng chứng, tài chính, quyết định và lý do.</p></div>
+<div class="node"><strong>5.2 Thay đổi có kiểm soát</strong><p>Ví dụ đổi 500 → 750 → 500 m hoặc thêm một lượt đếm tại A.</p></div>
+<div class="node"><strong>5.3 Lưu S2/S3</strong><p>Giữ các phiên cũ. So theo siteId và nhóm thay đổi. Không gán dữ liệu mới về quá khứ.</p></div>
+<div class="node output"><strong>5.4 Giải thích thay đổi</strong><p>Phân loại phạm vi, dữ liệu, công thức, trọng số, GIS, bằng chứng, khả thi và khuyến nghị.</p></div>
+</div></section>
+<section class="lane"><h2>6 · Mô hình tài chính đa kênh</h2><div class="steps">
+<div class="node"><strong>6.1 Đầu vào</strong><p>Vốn, giá, biến phí, định phí đã gồm thuê, sản lượng, công suất, ngày mở, phí sàn và đóng gói.</p></div>
+<div class="node"><strong>6.2 Chọn kênh</strong><p>Tại chỗ khóa 0%. Giao hàng khóa 100%. Kết hợp cho chọn 0–100%.</p></div>
+<div class="node"><strong>6.3 Tính F04</strong><p>Doanh thu, phí sàn, đóng gói, biên, lợi nhuận, hòa vốn và hoàn vốn.</p></div>
+<div class="node"><strong>6.4 Tính F07</strong><p>Thuê −20%, cơ sở, +20%. Tính trần thuê theo mục tiêu và cảnh báo công suất.</p></div>
+</div><div class="formula">biên = giá − biến phí − onlineShare × (giá × phí sàn + đóng gói)
+lãi tháng = biên × đơn/ngày × ngày mở − định phí
+hòa vốn/ngày = ceil(định phí / (biên × ngày mở))</div></section>
+<section class="lane"><h2>7 · Stress test rủi ro và quyết định</h2><div class="steps">
+<div class="node"><strong>7.1 Kịch bản rủi ro</strong><p>Giảm ngày mở vì lũ. Có thể thay đổi số đơn theo giả định riêng. Không gọi đây là dự báo.</p></div>
+<div class="node"><strong>7.2 Kiểm điều kiện</strong><p>Nhu cầu đủ chưa? Công suất đủ chưa? Lãi dương chưa? Có dữ liệu thuê và khả năng tiếp cận chưa?</p></div>
+<div class="node"><strong>7.3 Xếp hành động</strong><p>Giữ, khảo sát tiếp, hoãn hoặc loại. Nêu bằng chứng và điều kiện xem xét lại.</p></div>
+<div class="node output"><strong>7.4 Kết luận</strong><p>Shortlist là nơi đi khảo sát trước. Chỉ đề xuất thuê sau khi các điều kiện còn thiếu được xác minh.</p></div>
+</div><div class="branch"><div><b>Đủ bằng chứng & khả thi</b><br>Đề xuất khảo sát thực địa hoặc bước thương lượng tiếp theo.</div><div><b>Thiếu bằng chứng hoặc không khả thi</b><br>Hoãn kết luận, ghi rõ dữ liệu cần thu và không tự chọn điểm chỉ vì GIS cao.</div></div></section>
+<section class="grid2"><div class="card"><h3>Kho dữ liệu đầu ra</h3><p>Scope key · phiếu khảo sát · quan sát giá · đếm lưu lượng · snapshot S1/S2/S3 · tài chính theo điểm · báo cáo PDF · nguồn và phiên dữ liệu.</p></div><div class="card"><h3>Ba điều không được làm</h3><p>Không biến proxy GIS thành doanh thu. Không biến mẫu nhỏ thành đại diện toàn Huế. Không để đổi bán kính hoặc kênh làm mất lịch sử hay đổi điểm GIS.</p></div></section>
+<p class="foot">Nguồn đối chiếu: src/features/hue/layer-overview.ts · site-score.ts · site-ranking.ts · site-confidence.ts · evidence-selector.ts · compare-finance.ts · studies/Compare.tsx · docs/demo-cases/compare/03-compare-multichannel-flood-cashflow.json</p>
+</main></body></html>
