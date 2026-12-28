@@ -45,6 +45,33 @@ const keylessEnv = {
 };
 
 describe("POST /api/hue/study-ai", () => {
+	test("off-topic streams contain one local reply and no facts", async () => {
+		const res = await POST(
+			studyRequest(
+				{
+					page: "map",
+					locale: "vi",
+					question: "Giải thích cây nhị phân",
+					consent: true,
+					scope: {
+						wards: ["19789"],
+						centers: [],
+						industry: "cafe",
+						radiusKm: 0.5,
+					},
+				},
+				{ Accept: "application/x-ndjson" },
+			),
+		);
+		const frame = JSON.parse(await res.text());
+		expect(frame.data).toMatchObject({
+			model: "off-topic",
+			aiUsed: false,
+			actions: [],
+			citations: [],
+		});
+		expect(frame.data.answer).not.toContain("POI");
+	});
 	test("negotiates private unbuffered evidence and a final answer", async () => {
 		const res = await POST(
 			studyRequest(

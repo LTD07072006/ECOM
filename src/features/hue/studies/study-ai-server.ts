@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { chatRouteSignal, chatSettings } from "../../ai/admin-settings";
+import { answerPrefix } from "../../ai/chat-stream";
 import {
 	anthropic,
 	clipProxyConfigured,
@@ -23,7 +24,6 @@ import {
 	resolveChatProvider,
 	resolveClipProxyChatModels,
 } from "../../ai/client";
-import { answerPrefix } from "../../ai/chat-stream";
 import { runClipProxyChatCompletion } from "../../ai/cliproxy-chat";
 import {
 	type AiChatOutput,
@@ -53,9 +53,10 @@ import {
 	buildStudyEvidence,
 	checkStudyAnswer,
 	composeStudyReply,
-	studyFacts,
+	offTopicStudyQuestion,
 	outOfScopeWardNames,
 	type PublishedStudyData,
+	studyFacts,
 } from "./study-ai-evidence";
 
 /* ------------------------------------------------------------------- input */
@@ -225,14 +226,14 @@ Quy tắc kiểm chứng bắt buộc:
 - Chỉ viết chữ số Ả Rập (0–9) khi con số đó có mặt đúng nguyên văn trong EVIDENCE JSON (hoặc bán kính radiusKm quy đổi ra mét). Với số đếm giao tiếp thông thường (như "vài bước", "hai bờ sông", "một vài phường"), hãy viết bằng chữ thay vì chữ số.
 - Nếu EVIDENCE.wards rỗng, phạm vi đang là toàn TP. Huế nên bạn có thể nhắc tên các phường/xã ở Huế tự nhiên. Nếu EVIDENCE.wards có phần tử, không nhắc tên phường/xã nằm ngoài danh sách đó.
 - Không bịa doanh thu, giá thuê, lưu lượng khách hay URL ngoài EVIDENCE.citations. Nếu thiếu số liệu, nói rõ là chưa có.
-Trả lời đúng ngôn ngữ "vi", ngắn gọn dưới 180 từ, nêu điểm khác nhau giữa A và B khi có hai tâm, và gợi ý bước tiếp theo hữu ích.`,
+Trả lời trực tiếp bằng tiếng Việt trong một đến ba câu. Chỉ nêu số liệu liên quan, không mở đầu bằng tóm tắt. Chỉ áp dụng hướng dẫn trang khi câu hỏi yêu cầu.`,
 	en: `You are a TP. Huế market analysis assistant standing beside the numbers on one decision page.
 Answer naturally and practically for questions about Huế market research, how to use the app's pages, local context (two Hương River banks, alleys, seasonal flooding, delivery app fees) and city-wide totals in EVIDENCE JSON even when no ward or survey centre is selected yet.
 Strict grounding rules:
 - Write Arabic digits (0–9) only when the exact number appears in EVIDENCE JSON (or radiusKm converted to metres). For ordinary prose counts (such as "a few steps", "two river banks", "several wards"), spell them out in words instead of digits.
 - When EVIDENCE.wards is empty, the scope is city-wide TP. Huế, so naming Huế wards is allowed. When EVIDENCE.wards is non-empty, never mention ward names outside that list.
 - Never invent revenue, rent, customer footfall or URLs outside EVIDENCE.citations. If a figure is absent, state clearly that it is unavailable.
-Answer in "en", under 180 words, highlight the difference between A and B when there are two centres, and suggest a helpful next step.`,
+Answer directly in English in one to three sentences. Include only relevant figures, without a summary preamble. Use page guidance only when asked.`,
 };
 
 function systemPrompt(page: StudyAiPage, locale: "vi" | "en") {
@@ -376,29 +377,56 @@ export async function answerStudyQuestion(
 	const redactionWarning = studyAiRedactionWarning(mergedRedactedKinds, locale);
 	if (redactionWarning) warnings.push(redactionWarning);
 
+	const offTopic = offTopicStudyQuestion(redacted.sanitized);
 	const data = await read();
 	// Money is user-typed, so the server reads it only on explicit consent.
 	const finance =
-		request.consent && request.finance?.length ? request.finance : undefined;
+		!offTopic && request.consent && request.finance?.length
+			? request.finance
+			: undefined;
 	const scope = request.scope;
 	const evidence = buildStudyEvidence({
 		page: request.page,
 		locale,
 		data,
-		scope,
+		scope: offTopic ? { ...scope, centers: [], wards: [] } : scope,
 		finance,
 	});
+	if (offTopic) {
+		return {
+			answer:
+				locale === "vi"
+					? "Mình chỉ hỗ trợ các câu hỏi về thị trường Huế và cách dùng bản đồ."
+					: "I can only help with Huế market research and using the map.",
+			model: "off-topic",
+			aiUsed: false,
+			citations: [],
+			actions: [],
+			warnings,
+			dataGaps: [],
+			followUps: [],
+			evidence,
+		};
+	}
 	const actions = buildStudyAiActions(request.page, locale, scope);
-	const facts = input.onFacts
-		? composeStudyReply(evidence, locale, "pending")
-		: "";
+	const allowed = studyFacts(evidence, locale);
+	const scoped = allowed.slice(
+		0,
+		evidence.wards.length && evidence.centers.length ? 2 : 1,
+	);
+	const facts = scoped.join(" ");
 	input.onFacts?.(facts);
 
 	const fallback = (
 		reason: StudyAiFallbackReason,
 		model = "grounded-rules",
 	): StudyAiAnswer => ({
-		answer: composeStudyReply(evidence, locale, reason),
+		answer: composeStudyReply(
+			evidence,
+			locale,
+			reason,
+			allowed.slice(0, scoped.length + evidence.finance.length),
+		),
 		model,
 		aiUsed: false,
 		reason,
@@ -424,12 +452,7 @@ export async function answerStudyQuestion(
 
 	const outOfScopeWards = outOfScopeWardNames(data, scope.wards);
 	const userMessage = `LOCALE: ${locale}\nPAGE: ${request.page}\nQUESTION: ${redacted.sanitized}\n\nEVIDENCE JSON:\n${JSON.stringify(evidence)}`;
-	const allowed = input.onFacts ? studyFacts(evidence, locale) : [];
-	const prompt =
-		systemPrompt(request.page, locale) +
-		(allowed.length
-			? `\nStart the answer with the most relevant complete lines below, copied verbatim, separated by spaces. Then answer the question naturally.\n${allowed.join("\n")}`
-			: "");
+	const prompt = systemPrompt(request.page, locale);
 	const signal = AbortSignal.any(signals);
 
 	// A draft can pair real figures with the wrong metric. Stream only exact

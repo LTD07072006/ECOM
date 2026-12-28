@@ -584,6 +584,39 @@ const baseRequest = {
 };
 
 describe("study ai answer pipeline", () => {
+	for (const [locale, question] of [
+		["vi", "Cây nhị phân là gì?"],
+		["en", "Explain binary search trees"],
+		["en", "Write a Python function"],
+		["vi", "Công thức nấu phở"],
+	] as const) {
+		test(`answers locally without streaming unrelated facts: ${question}`, async () => {
+			const events: string[] = [];
+			const result = await answerStudyQuestion(
+				{
+					request: { ...baseRequest, locale, question },
+					anonymous: false,
+					allowAi: true,
+					onFacts: (text) => events.push(text),
+				},
+				{
+					readPublished: async () => fixture,
+					settings: async () => {
+						events.push("settings");
+						return [];
+					},
+				},
+			);
+			expect(events).toEqual([]);
+			expect(result.model).toBe("off-topic");
+			expect(result.answer).toContain(
+				locale === "vi" ? "thị trường Huế" : "Huế market",
+			);
+			expect(result.answer.length).toBeLessThan(100);
+			expect(result.actions).toEqual([]);
+			expect(result.citations).toEqual([]);
+		});
+	}
 	test("streams delayed provider SSE, hides rejected draft text, then repairs", async () => {
 		const facts: string[] = [];
 		const order: string[] = [];
@@ -604,6 +637,7 @@ describe("study ai answer pipeline", () => {
 				settings: async () => ["custom-a/glm-5.3"],
 				envMap: MANAGED_ENV,
 				fetchImpl: asFetch(async (_url, init) => {
+					expect(String(init?.body)).not.toContain("copied verbatim");
 					flags.push(JSON.parse(String(init?.body)).stream);
 					if (++calls === 2) return modelReply(validReply);
 					const content = JSON.stringify({
