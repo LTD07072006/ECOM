@@ -354,7 +354,7 @@ body:has(.heritage-map-shell) {
 	inset-inline: 0;
 	display: grid;
 	align-content: start;
-	max-height: calc(100dvh - 4rem);
+	max-height: calc(100dvh - 4rem - var(--hue-nav-space, 0px));
 	overflow-y: auto;
 	padding: var(--space-2) var(--shell-gutter) var(--space-3);
 	background: var(--bg-card);
@@ -474,6 +474,7 @@ body:has(.heritage-map-shell) {
 
 @media (max-width: 71.9375rem) {
 	.site-header--public {
+		z-index: 70;
 		background: #fff;
 		color: var(--lane-ink);
 		border-bottom-color: var(--lane-rule);
@@ -484,8 +485,8 @@ body:has(.heritage-map-shell) {
 	.site-header--public .site-header-inner {
 		min-height: 44px;
 		flex-wrap: nowrap;
-		gap: 0.5rem;
-		padding-inline: 1rem;
+		gap: 4px;
+		padding: 4px 8px;
 	}
 
 	.site-header--public .site-brand,
@@ -511,17 +512,29 @@ body:has(.heritage-map-shell) {
 		margin-inline-start: auto;
 		gap: 4px;
 	}
-	.site-header--public .site-header-inner {
-		padding: 0 8px;
-		gap: 4px;
+	.site-header--public
+		:is(
+			.locale-switcher[data-code],
+			.site-header-actions > button,
+			.site-nav-toggle
+		) {
+		flex: none;
+		width: 44px;
+		height: 44px;
+		border: 1px solid var(--lane-rule);
+		border-radius: var(--radius-control);
+		background: var(--lane-card);
+		color: var(--lane-teal);
+	}
+	.site-header--public :is(.site-ai-trigger-icon, .site-nav-toggle-icon) {
+		width: 20px;
+		height: 20px;
+		color: inherit;
 	}
 	/* The two-letter code is what fits; the native select stays on top of it. */
 	.site-header--public .locale-switcher[data-code] {
 		position: relative;
 		justify-content: center;
-		width: 44px;
-		height: 44px;
-		border-radius: var(--radius-control);
 		font-size: var(--text-sm);
 		font-weight: 600;
 	}
@@ -530,8 +543,9 @@ body:has(.heritage-map-shell) {
 	}
 	.site-header--public .locale-switcher[data-code] select {
 		position: absolute;
-		inset: 0;
-		width: 100%;
+		width: 44px;
+		height: 44px;
+		inset: -1px;
 		opacity: 0;
 	}
 	.site-header--public .locale-switcher[data-code]:has(select:focus-visible) {
@@ -539,8 +553,7 @@ body:has(.heritage-map-shell) {
 		outline-offset: -2px;
 	}
 	.site-header--public .site-header-actions > button {
-		width: 44px;
-		height: 44px;
+		gap: 0;
 		overflow: hidden;
 		font-size: 0;
 		padding: 0;
