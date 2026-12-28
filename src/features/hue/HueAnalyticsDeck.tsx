@@ -8,7 +8,6 @@
  * published, and every mark is a real control: a button or a focusable mark
  * paired with the map, so a keyboard reaches exactly what a mouse does.
  */
-"use client";
 import {
 	industries,
 	industryLabel,
