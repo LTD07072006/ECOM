@@ -204,12 +204,12 @@ quyền gọi AI và thứ tự dự phòng. `tests/e2e/ai-admin.spec.ts` dùng 
 ## Streaming NDJSON cho Hue StudyAI
 
 `POST /api/hue/study-ai` trả JSON như trước đây; trình duyệt gửi thêm
-`Accept: application/x-ndjson` để nhận dòng đầu `{ "facts": ... }` (tóm tắt đã
-kiểm chứng từ dữ liệu công bố) trước khi có dòng cuối `{ "data": ... }` hoặc
-`{ "error": ... }`. Máy chủ chỉ gửi thêm `facts` khi mô hình chọn nguyên văn một dòng
-đã tính từ dữ liệu. Mỗi dòng thay thế bản xem trước. Nếu mô hình diễn đạt khác,
-bản tóm tắt vẫn hiện cho đến khi toàn bộ câu trả lời được kiểm tra. Câu trả lời
-không đạt được sửa một lần trước khi chuyển về bảng quy tắc.
+`Accept: application/x-ndjson` để nhận các dòng `{ "facts": ... }` nếu có, rồi
+`{ "data": ... }` hoặc `{ "error": ... }`. Khi có đồng ý dùng AI, từng ý trong
+bản nháp chọn dữ kiện do máy chủ tính lại theo phạm vi. Không gửi văn bản
+nháp. Mỗi dòng thay thế bản xem trước; chuỗi rỗng xóa nó khi sửa câu trả lời.
+Nếu không nhận diện được dữ kiện, chỉ có kết quả cuối sau kiểm chứng. Câu trả
+lời ngoài chủ đề trả ngay tại chỗ. Máy chủ thử sửa một lần trước khi dùng quy tắc.
 
 Cấu hình đã scope trong `next.config.ts` gửi `X-Accel-Buffering: no`,
 `CDN-Cache-Control: no-store`, `Cloudflare-CDN-Cache-Control: no-store`; route

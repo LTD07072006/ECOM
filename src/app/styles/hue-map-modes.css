@@ -125,6 +125,11 @@
 	text-align: center;
 }
 
+.hue-city-caption {
+	font-size: 0.75rem;
+	text-align: center;
+}
+
 .hue-map-modes-status,
 .hue-map-modes-note {
 	margin: 0;
