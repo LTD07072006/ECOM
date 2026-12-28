@@ -153,7 +153,7 @@ export const studyAiPages = [
 export const studyAiAllPages = [...studyAiPages, "map"] as const;
 export type StudyAiPage = (typeof studyAiAllPages)[number];
 
-export const studyAiClientTimeoutMs = 20_000;
+export const studyAiClientTimeoutMs = 45_000;
 
 export const studyAiFallbackReasons = [
 	"no-consent",
@@ -735,8 +735,8 @@ export async function askStudyAi(
 				timedOut: true,
 				message:
 					request.locale === "vi"
-						? "Quá thời gian chờ (20 giây). Vui lòng thử lại."
-						: "Request timed out after 20 seconds. Please try again.",
+						? "Quá thời gian chờ (45 giây). Vui lòng thử lại."
+						: "Request timed out after 45 seconds. Please try again.",
 			};
 		}
 		return {

@@ -401,7 +401,7 @@ export async function answerStudyQuestion(
 	const plan = planStudyAiProvider(envMap, managed);
 	if (plan.kind === "none") return fallback("unavailable");
 
-	const signals: AbortSignal[] = [AbortSignal.timeout(40_000)];
+	const signals: AbortSignal[] = [AbortSignal.timeout(50_000)];
 	if (input.signal) signals.push(input.signal);
 	// A managed deployment can withdraw the route at any moment.
 	if (managed !== null) signals.push(chatRouteSignal());

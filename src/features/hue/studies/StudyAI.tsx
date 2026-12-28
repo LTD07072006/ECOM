@@ -360,8 +360,8 @@ export function StudyAI({
 			} else if (timedOut) {
 				setError(
 					resolvedLocale === "vi"
-						? "Quá thời gian chờ (20 giây). Vui lòng thử lại."
-						: "Request timed out after 20 seconds. Please try again.",
+						? "Quá thời gian chờ (45 giây). Vui lòng thử lại."
+						: "Request timed out after 45 seconds. Please try again.",
 				);
 			} else {
 				setError(reply.message);
