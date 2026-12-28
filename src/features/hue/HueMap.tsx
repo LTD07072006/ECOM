@@ -1499,12 +1499,27 @@ export function HueMap({
 				</button>
 				<button
 					type="button"
+					aria-label={text.reset}
+					title={text.reset}
 					onClick={() => {
 						onSelect(null);
 						renderer.current?.fitCity();
 					}}
 				>
-					{text.reset}
+					<span className="hue-tool-caption">{text.reset}</span>
+					<svg
+						className="hue-tool-icon"
+						aria-hidden="true"
+						width="20"
+						height="20"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="1.8"
+					>
+						<circle cx="12" cy="12" r="7" />
+						<path d="M12 1v6m0 10v6M1 12h6m10 0h6" />
+					</svg>
 				</button>
 				<button
 					type="button"
@@ -1521,13 +1536,28 @@ export function HueMap({
 					}
 					onClick={toggleLabels}
 				>
-					{activeBasemap === "vietmap"
-						? labels
-							? sharedCopy.labels.on
-							: sharedCopy.labels.off
-						: labels
-							? text.labelsOn
-							: text.labelsOff}
+					<svg
+						className="hue-tool-icon"
+						aria-hidden="true"
+						width="20"
+						height="20"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="1.8"
+					>
+						<path d="M4 9V5h16v4M12 5v14m-4 0h8" />
+						{!labels && <path d="M3 3l18 18" />}
+					</svg>
+					<span className="hue-tool-caption">
+						{activeBasemap === "vietmap"
+							? labels
+								? sharedCopy.labels.on
+								: sharedCopy.labels.off
+							: labels
+								? text.labelsOn
+								: text.labelsOff}
+					</span>
 				</button>
 				{hideBasemapControls ? null : unifiedBasemapMenu ? (
 					<UnifiedBasemapMenu

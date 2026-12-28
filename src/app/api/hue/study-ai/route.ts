@@ -4,6 +4,7 @@ import {
 	coordinatesOf,
 	pointProperties,
 } from "../../../../features/hue/points";
+import { offTopicStudyQuestion } from "../../../../features/hue/studies/study-ai-evidence";
 import {
 	answerStudyQuestion,
 	publishedStudyData,
@@ -38,18 +39,17 @@ export function POST(request: Request) {
 					"Cần một câu hỏi hợp lệ (tối đa 500 ký tự) và phạm vi Huế hợp lệ.",
 					400,
 				);
-			const { identity, allowAi } = await chatPermissions(request).catch(
-				() => ({
-					identity: null,
-					allowAi: false,
-				}),
-			);
-			const access =
-				allowAi && parsed.data.consent
-					? await chatAccess(identity === null).catch(
-							() => "unavailable" as const,
-						)
-					: "unavailable";
+			const local =
+				!parsed.data.consent || offTopicStudyQuestion(parsed.data.question);
+			const denied = { identity: null, allowAi: false };
+			const { identity, allowAi } = local
+				? denied
+				: await chatPermissions(request).catch(() => denied);
+			const access = allowAi
+				? await chatAccess(identity === null).catch(
+						() => "unavailable" as const,
+					)
+				: "unavailable";
 			const layers = await publishedStudyData().catch(() => null);
 			if (!layers) return error("Missing Huế layers.", 503);
 			const centers = [];
@@ -127,10 +127,13 @@ export function POST(request: Request) {
 					},
 				});
 			}
-			const data = await answerStudyQuestion({
-				...input,
-				signal: request.signal,
-			}).catch(() => null);
+			const data = await answerStudyQuestion(
+				{
+					...input,
+					signal: request.signal,
+				},
+				{ readPublished: async () => layers },
+			).catch(() => null);
 			if (!data) return error("Bộ lớp Huế đang không đọc được.", 503);
 			return json(
 				{ data },

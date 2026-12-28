@@ -65,6 +65,19 @@
 	inset-inline-end: 0;
 }
 
+@media (max-width: 40rem) {
+	.hue-demo-bar .hue-demo-bar-panel,
+	.hue-demo-bar[data-align="end"] .hue-demo-bar-panel {
+		position: fixed;
+		inset-inline: 0;
+		margin-inline: auto;
+		top: auto;
+		bottom: calc(var(--hue-nav-space, 0px) + 0.75rem);
+		max-height: min(32rem, 100dvh - var(--hue-nav-space, 0px) - 5rem);
+		overscroll-behavior: contain;
+	}
+}
+
 .hue-demo-bar-head {
 	display: flex;
 	align-items: center;

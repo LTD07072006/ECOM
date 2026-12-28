@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { InquiryForm } from "./InquiryForm";
+import { createPortal } from "react-dom";
 import { useI18n } from "../../lib/i18n/provider";
+import { InquiryForm } from "./InquiryForm";
 
 const FOCUSABLE_SELECTOR =
 	'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -31,7 +32,7 @@ export function InquiryDialog({
 		const previousOverflow = document.body.style.overflow;
 		const inertElements: Array<{ element: HTMLElement; inert: boolean }> = [];
 		const landmarks = document.querySelectorAll<HTMLElement>(
-			"header, main, footer, #investor-chat-root, [data-chat-root]",
+			"header, main, footer, .hue-mobile-nav, #investor-chat-root, [data-chat-root]",
 		);
 
 		document.body.style.overflow = "hidden";
@@ -91,41 +92,43 @@ export function InquiryDialog({
 			>
 				{trigger ?? t("profile.requestSupport")}
 			</button>
-			{open && (
-				// biome-ignore lint/a11y/noStaticElementInteractions: the backdrop only dismisses the dialog; Escape and the Close button provide keyboard equivalents
-				<div
-					className="dialog-backdrop"
-					role="presentation"
-					onClick={(event) => {
-						if (event.target === event.currentTarget) setOpen(false);
-					}}
-				>
-					<section
-						ref={dialogRef}
-						className="dialog-surface"
-						role="dialog"
-						aria-modal="true"
-						aria-labelledby="inquiry-dialog-title"
-						tabIndex={-1}
+			{open &&
+				createPortal(
+					// biome-ignore lint/a11y/noStaticElementInteractions: the backdrop only dismisses the dialog; Escape and the Close button provide keyboard equivalents
+					<div
+						className="dialog-backdrop"
+						role="presentation"
+						onClick={(event) => {
+							if (event.target === event.currentTarget) setOpen(false);
+						}}
 					>
-						<div className="dialog-header">
-							<h2 id="inquiry-dialog-title">{t("profile.requestSupport")}</h2>
-							<button
-								type="button"
-								className="btn btn-secondary btn-sm"
-								onClick={() => setOpen(false)}
-								aria-label={t("inquiry.closeDialog")}
-							>
-								{t("common.close")}
-							</button>
-						</div>
-						<InquiryForm
-							geographyIds={geographyIds}
-							geographyLabels={geographyLabels}
-						/>
-					</section>
-				</div>
-			)}
+						<section
+							ref={dialogRef}
+							className="dialog-surface"
+							role="dialog"
+							aria-modal="true"
+							aria-labelledby="inquiry-dialog-title"
+							tabIndex={-1}
+						>
+							<div className="dialog-header">
+								<h2 id="inquiry-dialog-title">{t("profile.requestSupport")}</h2>
+								<button
+									type="button"
+									className="btn btn-secondary btn-sm"
+									onClick={() => setOpen(false)}
+									aria-label={t("inquiry.closeDialog")}
+								>
+									{t("common.close")}
+								</button>
+							</div>
+							<InquiryForm
+								geographyIds={geographyIds}
+								geographyLabels={geographyLabels}
+							/>
+						</section>
+					</div>,
+					document.body,
+				)}
 		</>
 	);
 }
