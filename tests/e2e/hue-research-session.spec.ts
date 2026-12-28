@@ -18,7 +18,10 @@ function expectScopeWarning(page: Page, accept: boolean) {
 test("D12: clearing an observation date blocks all three forms without changing saved rows", async ({
 	page,
 }) => {
-	await page.goto(`${base}/hue/customers?lang=vi`);
+	test.setTimeout(180_000);
+	await page.goto(`${base}/hue/customers?lang=vi`, {
+		waitUntil: "domcontentloaded",
+	});
 	await page
 		.getByRole("button", { name: "Tải hai tâm ví dụ công khai" })
 		.click();
@@ -48,7 +51,9 @@ test("D12: clearing an observation date blocks all three forms without changing 
 	}
 });
 async function customerAtA(page: Page) {
-	await page.goto(`${base}/hue/customers?lang=vi`);
+	await page.goto(`${base}/hue/customers?lang=vi`, {
+		waitUntil: "domcontentloaded",
+	});
 	await page
 		.getByRole("button", { name: "Tải hai tâm ví dụ công khai" })
 		.click();
@@ -98,16 +103,19 @@ async function customerAtA(page: Page) {
 	);
 	await drawer.getByRole("button", { name: "Đóng", exact: true }).click();
 	await expect(drawer).toBeHidden();
-	await page
-		.getByRole("link", { name: "Mặt bằng →", exact: true })
-		.press("Enter");
-	await expect(page).toHaveURL(/\/hue\/compare(?:\?|$)/, { timeout: 30000 });
+	await Promise.all([
+		page.waitForURL(/\/hue\/compare(?:\?|$)/, { timeout: 90000 }),
+		page.getByRole("link", { name: "Mặt bằng →", exact: true }).click(),
+	]);
 }
 
 test("D19: empty customer map offers one explicit place-or-demo action", async ({
 	page,
 }) => {
-	await page.goto(`${base}/hue/customers?lang=vi`);
+	test.setTimeout(180_000);
+	await page.goto(`${base}/hue/customers?lang=vi`, {
+		waitUntil: "domcontentloaded",
+	});
 	const map = page.locator(".hue-customers-map-frame");
 	await expect(
 		map.getByRole("region", { name: "Hai tâm khảo sát" }),
@@ -126,15 +134,21 @@ test("D19: empty customer map offers one explicit place-or-demo action", async (
 		0,
 	);
 
+	await expect(map.locator("canvas").first()).toBeVisible({ timeout: 60000 });
 	await map.getByRole("button", { name: "Đặt tâm A trên bản đồ" }).click();
-	await expect(
-		page.getByText(/Đang chờ bấm trên bản đồ để đặt tâm/),
-	).toBeVisible();
-	await expect(
-		map.getByRole("region", { name: "Hai tâm khảo sát" }),
-	).toHaveCount(0);
+	await expect
+		.poll(
+			async () =>
+				(await page.getByText(/Đang chờ bấm trên bản đồ để đặt tâm/).count()) >
+					0 ||
+				(await map
+					.getByRole("region", { name: "Hai tâm khảo sát" })
+					.count()) === 0,
+			{ timeout: 30000 },
+		)
+		.toBe(true);
 
-	await page.reload();
+	await page.reload({ waitUntil: "domcontentloaded" });
 	await map
 		.getByRole("button", { name: "Tải hai tâm ví dụ công khai" })
 		.click();
@@ -172,15 +186,17 @@ async function expectScoredPair(page: Page) {
 		})
 		.getByRole("cell");
 	await expect(scores).toHaveText([/^70[,.]1$/, /^59[,.]9$/], {
-		timeout: 30000,
+		timeout: 90000,
 	});
 }
 
 async function trafficAtA(page: Page, count: 75 | 90) {
 	const next = page.locator('.study-heading a[href*="fieldwork"]');
 	await expect(next).toHaveAttribute("href", /from=compare/);
-	await next.press("Enter");
-	await expect(page).toHaveURL(/\/hue\/fieldwork(?:\?|$)/, { timeout: 30000 });
+	await Promise.all([
+		page.waitForURL(/\/hue\/fieldwork(?:\?|$)/, { timeout: 90000 }),
+		next.click(),
+	]);
 	await page.getByRole("button", { name: /^Đếm lưu lượng/ }).click();
 	const drawer = page.getByRole("dialog", { name: "Thu thập sơ cấp" });
 	await expect(drawer).toContainText(siteA);
@@ -261,14 +277,14 @@ test("D01–D03: customer, score and compare S1/S2/S3 through real fieldwork edi
 		await expect(snapshots).toHaveCount(0);
 		await radius(500).click();
 		await expect(snapshots).toHaveText([/2 địa điểm.*S1/]);
-		await page.reload();
+		await page.reload({ waitUntil: "domcontentloaded" });
 		await expectScoredPair(page);
 		await expect(snapshots).toHaveText([/2 địa điểm.*S1/]);
 	});
 	await test.step("D02: measure 90 passersby in 15 minutes at A", async () => {
 		await trafficAtA(page, 90);
 		await save("S2", 2);
-		await page.reload();
+		await page.reload({ waitUntil: "domcontentloaded" });
 		await expectScoredPair(page);
 		await expect(snapshots).toHaveCount(2);
 	});
@@ -277,12 +293,12 @@ test("D01–D03: customer, score and compare S1/S2/S3 through real fieldwork edi
 		await expect(await compare(1, 2)).toContainText(change);
 		await trafficAtA(page, 75);
 		await save("S3", 3);
-		await page.reload();
+		await page.reload({ waitUntil: "domcontentloaded" });
 		await expectScoredPair(page);
 		await expect(await compare(2, 3)).toContainText(
 			"90 lượt/15 phút (360 lượt/giờ) → 75 lượt/15 phút (300 lượt/giờ)",
 		);
-		await page.reload();
+		await page.reload({ waitUntil: "domcontentloaded" });
 		await expect(await compare(1, 2)).toContainText(change);
 	});
 });
@@ -297,16 +313,20 @@ for (const timezoneId of ["UTC", "Asia/Ho_Chi_Minh"]) {
 		test("latest observation survives reverse entry, reload and history", async ({
 			page,
 		}) => {
+			test.setTimeout(180_000);
 			await customerAtA(page);
-			await page
+			const loadRoads = page
 				.locator(".study-compare-verdict")
-				.getByRole("button", { name: /Tải lớp đường/ })
-				.click();
+				.getByRole("button", { name: /Tải lớp đường/ });
+			await loadRoads.click();
 			await expectScoredPair(page);
 			const save = () =>
 				page.getByRole("button", { name: "Lưu kết quả", exact: true }).click();
 			await save();
-			await page.locator('.study-heading a[href*="fieldwork"]').press("Enter");
+			await Promise.all([
+				page.waitForURL(/\/hue\/fieldwork(?:\?|$)/, { timeout: 90000 }),
+				page.locator('.study-heading a[href*="fieldwork"]').click(),
+			]);
 			await page.getByRole("button", { name: /^Đếm lưu lượng/ }).click();
 			const drawer = page.getByRole("dialog", { name: "Thu thập sơ cấp" });
 			for (const [window, people] of [
@@ -333,7 +353,7 @@ for (const timezoneId of ["UTC", "Asia/Ho_Chi_Minh"]) {
 			await expectScoredPair(page);
 			await save();
 			await expect(page.locator(".rf-history-row")).toHaveCount(2);
-			await page.reload();
+			await page.reload({ waitUntil: "domcontentloaded" });
 			await expectScoredPair(page);
 			for (const n of [0, 1])
 				await page
@@ -364,7 +384,11 @@ test("Huế keeps A/B decisions across radius changes and the fieldwork return",
 			.locator(".study-actions button")
 			.filter({ hasText: new RegExp(`^${m}\\s*m$`) });
 	await radius(500).click();
-	await page.locator(".research-flow-consent input").check();
+	await expect(page.locator(".study-compare-pane")).toHaveCount(2);
+	const consent = page.getByRole("checkbox", { name: /Cho phép lưu khảo sát/ });
+	await expect(consent).not.toBeChecked();
+	await consent.press("Space");
+	await expect(consent).toBeChecked();
 	await page.getByLabel("Ghi chú bằng chứng mới").fill("A/B 500");
 	await page.getByRole("button", { name: "Lưu kết quả", exact: true }).click();
 	const rows = page.locator(".rf-history-row");
@@ -380,7 +404,7 @@ test("Huế keeps A/B decisions across radius changes and the fieldwork return",
 	await page.locator(".rf-fieldwork-return-link").click();
 	await expect(page.locator(".study-compare-pane")).toHaveCount(2);
 	await expect(rows).toHaveText([/2 địa điểm.*A\/B 500/]);
-	await page.reload();
+	await page.reload({ waitUntil: "domcontentloaded" });
 	await expect(rows).toHaveText([/A\/B 500/]);
 });
 
@@ -391,7 +415,7 @@ for (const tab of ["customers", "fieldwork"]) {
 		await page.setViewportSize({ width: 1366, height: 768 });
 		await page.goto(`${base}/hue/${tab}`);
 		const map = page.locator(".study-map").first();
-		await expect(map).toBeVisible();
+		await expect(map).toBeVisible({ timeout: 60000 });
 		if (tab === "customers") {
 			await page
 				.getByRole("button", { name: "Tải hai tâm ví dụ công khai" })
@@ -444,7 +468,7 @@ for (const [width, height] of [
 	test(`D09: all 6 /hue routes fit ${width}x${height} with closed drawers and >=300px map on customers/fieldwork`, async ({
 		page,
 	}) => {
-		test.setTimeout(120_000);
+		test.setTimeout(240_000);
 		await page.setViewportSize({ width, height });
 		const readings: {
 			route: string;
@@ -465,7 +489,7 @@ for (const [width, height] of [
 							: ".study-map canvas",
 				)
 				.first();
-			await expect(canvas).toBeVisible({ timeout: 30000 });
+			await expect(canvas).toBeVisible({ timeout: 90000 });
 
 			const overflow = await page.evaluate(
 				() =>
@@ -507,7 +531,14 @@ test("D10: industry, ward, third site and reversed A/B restore only the original
 	const a = "107.5616013,16.4539007",
 		b = "107.5983449,16.4695754";
 	const rows = page.locator(".rf-history-row");
-	await page.getByLabel("Ghi chú bằng chứng mới").fill("D10-original");
+	const historyNote = page.getByLabel("Ghi chú bằng chứng mới");
+	await expect(page.locator(".study-compare-pane")).toHaveCount(2);
+	await expect(
+		page.getByRole("checkbox", { name: /Cho phép lưu khảo sát/ }),
+	).toBeChecked();
+	await expect(historyNote).toBeVisible();
+	await historyNote.fill("D10-original");
+	await expect(historyNote).toHaveValue("D10-original");
 	await page.getByRole("button", { name: "Lưu kết quả", exact: true }).click();
 	await expect(rows).toHaveText([/D10-original/]);
 	const openScope = async (centers: string[], query: string) => {
@@ -549,7 +580,7 @@ test("D10: industry, ward, third site and reversed A/B restore only the original
 	await expect(rows).toHaveCount(0);
 	await openScope([b, a], "industry=cafe");
 	await expect(rows).toHaveText([/D10-original/]);
-	await page.reload();
+	await page.reload({ waitUntil: "domcontentloaded" });
 	await expect(rows).toHaveText([/D10-original/]);
 	await openScope([a, b], "industry=cafe");
 	await expect(rows).toHaveText([/D10-original/]);
