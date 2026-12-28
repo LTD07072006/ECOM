@@ -429,18 +429,17 @@ test("g. desktop Back clears the pending tab and VI/EN refreshes cached page hea
 	const { context: ctx, page } = await context(browser, "vi", 1366, 768);
 	try {
 		await page.goto(`${baseUrl}/hue/atlas`);
+		// During a route transition the old and new headings can briefly coexist.
+		const expectTitle = (title: string) =>
+			expect(page.locator("main h1:visible")).toHaveText([title], {
+				timeout: 30000,
+			});
 		const bar = page.locator(".site-nav--bar");
-		await expect(page.locator("main h1")).toHaveText("Chọn địa bàn", {
-			timeout: 30000,
-		});
+		await expectTitle("Chọn địa bàn");
 		await bar.locator('a[href="/hue/compare"]').click();
-		await expect(page.locator("main h1")).toHaveText("So sánh mặt bằng", {
-			timeout: 30000,
-		});
+		await expectTitle("So sánh mặt bằng");
 		await page.goBack();
-		await expect(page.locator("main h1")).toHaveText("Chọn địa bàn", {
-			timeout: 30000,
-		});
+		await expectTitle("Chọn địa bàn");
 		await expect(page.locator(".site-nav-loading-bar")).toHaveCount(0);
 		await expect(bar.locator("[data-optimistic]")).toHaveCount(0);
 		for (const [locale, atlasTitle, compareTitle] of [
@@ -449,17 +448,11 @@ test("g. desktop Back clears the pending tab and VI/EN refreshes cached page hea
 		] as const) {
 			await page.locator("header .locale-switcher select").selectOption(locale);
 			await expect(page.locator("html")).toHaveAttribute("lang", locale);
-			await expect(page.locator("main h1")).toHaveText(atlasTitle, {
-				timeout: 30000,
-			});
+			await expectTitle(atlasTitle);
 			await bar.locator('a[href="/hue/compare"]').click();
-			await expect(page.locator("main h1")).toHaveText(compareTitle, {
-				timeout: 30000,
-			});
+			await expectTitle(compareTitle);
 			await bar.locator('a[href="/hue/atlas"]').click();
-			await expect(page.locator("main h1")).toHaveText(atlasTitle, {
-				timeout: 30000,
-			});
+			await expectTitle(atlasTitle);
 		}
 	} finally {
 		await ctx.close();
