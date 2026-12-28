@@ -224,8 +224,7 @@ const hueLightPalette: HueBasemapPalette = {
 
 export const hueBasemapPalettes = {
 	light: hueLightPalette,
-	// 3D is a camera mode: the same bright basemap gains extrusions above it.
-	"3d": hueLightPalette,
+	"3d": { ...hueLightPalette, water: "#61b4b2" },
 	// §2.3.2: Huế Atlas ink — ink ground, pale ink, cyan river, no extra style URL.
 	dark: {
 		background: hueAtlasInkPalette.paper,
@@ -556,6 +555,34 @@ export function hueWardExtrusionLayer(
 	return spec as unknown as StyleLayer;
 }
 
+/** Cool source heights, warm illustrative storeys. Untagged footprints stay flat. */
+export function hueBuildingRelief(
+	height: unknown[],
+	estimated: boolean | unknown[] = false,
+) {
+	const grade = (low: string, high: string) => [
+		"interpolate",
+		["linear"],
+		height,
+		0,
+		low,
+		32,
+		high,
+	];
+	const source = grade("#97afc5", "#e0ebf5");
+	const floors = grade("#c49c73", "#ffebc8");
+	return {
+		"fill-extrusion-color": Array.isArray(estimated)
+			? ["case", estimated, floors, source]
+			: estimated
+				? floors
+				: source,
+		"fill-extrusion-height": height,
+		"fill-extrusion-vertical-gradient": true,
+		"fill-extrusion-opacity": 1,
+	};
+}
+
 /**
  * 3D buildings straight from the proxied vector tile, using the `render_height`
  * and `render_min_height` its `building` layer carries. Null when no proxied
@@ -568,34 +595,19 @@ export function hueBuildingExtrusionLayer(
 	if (!source) return null;
 	const spec = {
 		id: "hue-buildings-extrusion",
+		filter: [">", ["to-number", ["get", "render_height"], 0], 0],
 		type: "fill-extrusion",
 		source,
 		"source-layer": "building",
 		minzoom: hueBuildingExtrusionMinZoom,
 		layout: { visibility: visible ? "visible" : "none" },
 		paint: {
-			// A flat tone merged the whole block field into one pale mass; grading the
-			// colour by the tile's own height lets the massing read without labels.
-			"fill-extrusion-color": [
-				"interpolate",
-				["linear"],
-				["coalesce", ["to-number", ["get", "render_height"]], 6],
-				0,
-				"#b7c4d3",
-				40,
-				"#eef2f7",
-			],
-			"fill-extrusion-height": [
-				"coalesce",
-				["to-number", ["get", "render_height"]],
-				6,
-			],
+			...hueBuildingRelief(["to-number", ["get", "render_height"], 0]),
 			"fill-extrusion-base": [
-				"coalesce",
-				["to-number", ["get", "render_min_height"]],
+				"max",
 				0,
+				["to-number", ["get", "render_min_height"], 0],
 			],
-			"fill-extrusion-opacity": 0.85,
 		},
 	};
 	// SAFETY: same extrusion gap as the ward blocks; the source-layer and paint

@@ -15,7 +15,11 @@
  * Cost: the extracts are fetched only once the camera reaches their zoom, then
  * applied once per map. A repeated install for the same map is a repaint.
  */
-import { type HueMapMode, hueBasemapPalettes } from "./hue-basemap";
+import {
+	type HueMapMode,
+	hueBasemapPalettes,
+	hueBuildingRelief,
+} from "./hue-basemap";
 import type { HueDisplayPolicyResult } from "./hue-display-policy";
 import {
 	hueAtlasInkPalette,
@@ -148,10 +152,10 @@ export function hueLocalContextPaint(
 			alley: "#814d64",
 			alleyHalo: "#fbfbf9",
 		};
-	// 3D is a camera mode, so it wears the Hương Giang light tones.
+
 	return {
 		water: palette.water ?? hueHuongGiangPalette.water,
-		waterway: hueHuongGiangPalette.waterway,
+		waterway: mode === "3d" ? "#327d82" : hueHuongGiangPalette.waterway,
 		building: palette.building ?? "#e6e2da",
 		buildingEdge: palette.buildingOutline ?? "#cfc9bd",
 		street: hueHuongGiangPalette.street,
@@ -368,22 +372,15 @@ export function hueLocalContextLayers(
 			],
 			layout: { visibility: visible },
 			paint: {
-				"fill-extrusion-color": [
-					"interpolate",
-					["linear"],
-					["zoom"],
-					15,
-					paint.buildingEdge,
-					18,
-					paint.building,
-				],
-				"fill-extrusion-height": [
-					"*",
-					["to-number", ["get", "levels"]],
-					hueLocalContextFloorMetres,
-				],
+				...hueBuildingRelief(
+					[
+						"*",
+						["to-number", ["get", "levels"], 0],
+						hueLocalContextFloorMetres,
+					],
+					true,
+				),
 				"fill-extrusion-base": 0,
-				"fill-extrusion-opacity": 0.9,
 			},
 		},
 		hueLocalContextLabel(
@@ -681,15 +678,6 @@ function hueLocalContextApply(
 		"fill-outline-color",
 		paint.buildingEdge,
 	);
-	set(hueLocalContextLayerIds.buildingExtrusion, "fill-extrusion-color", [
-		"interpolate",
-		["linear"],
-		["zoom"],
-		15,
-		paint.buildingEdge,
-		18,
-		paint.building,
-	]);
 	set(
 		hueLocalContextLayerIds.waterLabel,
 		"text-color",
