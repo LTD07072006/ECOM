@@ -767,10 +767,60 @@ export function studyPreviewClaims(
 	statement: string,
 	evidence: StudyAiEvidence,
 	facts: readonly string[],
+	locale: Locale,
 ) {
 	const text = fold(statement);
 	const claims: string[] = [];
-	// Scope is already visible. Only append facts not covered by that summary.
+	if (!evidence.centers.length) {
+		const vi = locale === "vi";
+		const n = nf(locale);
+		const rows = evidence.wards.length
+			? evidence.wards
+			: [
+					{
+						...evidence.totals,
+						name: "",
+						population: null,
+						companies: evidence.totals.companySample,
+					},
+				];
+		for (const row of rows) {
+			if (
+				rows.length > 1 &&
+				!text.includes(fold(row.name).replace(/^(phuong|xa) /, ""))
+			)
+				continue;
+			const prefix = rows.length > 1 ? row.name + ": " : "";
+			if (
+				row.population !== null &&
+				/\b(?:dan so|nguoi|population|residents|people)\b/.test(text)
+			)
+				claims.push(
+					prefix + n.format(row.population) + (vi ? " người." : " people."),
+				);
+			if (/\b(?:pois?|diem quan tam|dia diem|points? of interest)\b/.test(text))
+				claims.push(
+					prefix +
+						n.format(row.pois) +
+						(vi ? " POI" : " POIs") +
+						" (" +
+						n.format(row.namedPois) +
+						(vi ? " có tên)." : " named)."),
+				);
+			if (
+				/\b(?:co so|cong ty|doanh nghiep|companies|establishments|businesses)\b/.test(
+					text,
+				)
+			)
+				claims.push(
+					prefix +
+						n.format(row.companies) +
+						(vi
+							? " cơ sở thuộc mẫu (chưa xác minh)."
+							: " sample establishments (unverified)."),
+				);
+		}
+	}
 	if (
 		/\b(?:hoa von|chi phi|gia ban|bien phi|don\/ngay|tien thue|break[ -]even|costs?|orders? per day|payback|rent ceiling)\b/.test(
 			text,

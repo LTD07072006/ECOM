@@ -632,6 +632,52 @@ describe("study ai answer pipeline", () => {
 			expect(result.citations).toEqual([]);
 		});
 	}
+	test("a natural city answer reveals POIs and the sample before completion", async () => {
+		const frames: string[] = [];
+		const result = await answerStudyQuestion(
+			{
+				request: {
+					...baseRequest,
+					scope: { ...scope, wards: [], centers: [] },
+					question: "Huế có bao nhiêu POI và cơ sở?",
+				},
+				anonymous: false,
+				allowAi: true,
+				onFacts: (text) => frames.push(text),
+			},
+			{
+				readPublished: async () => fixture,
+				settings: async () => ["custom-a/glm-5.3"],
+				envMap: MANAGED_ENV,
+				fetchImpl: asFetch(async () => {
+					const reply = JSON.stringify({
+						...validReply,
+						answer: "Huế có các POI. Các cơ sở thuộc mẫu chưa xác minh.",
+					});
+					const body = [
+						reply.slice(0, reply.indexOf("Các cơ")),
+						reply.slice(reply.indexOf("Các cơ")),
+					]
+						.map(
+							(content) =>
+								"data: " +
+								JSON.stringify({ choices: [{ delta: { content } }] }) +
+								"\n\n",
+						)
+						.join("");
+					return new Response(body + "data: [DONE]\n", {
+						headers: { "Content-Type": "text/event-stream" },
+					});
+				}),
+			},
+		);
+		expect(result.aiUsed).toBe(true);
+		expect(frames).toHaveLength(3);
+		expect(frames[0]).not.toContain("POI");
+		expect(frames[1]).toContain("POI");
+		expect(frames[1]).not.toContain("cơ sở");
+		expect(frames[2]).toContain("cơ sở thuộc mẫu");
+	});
 	test("rejects a real population misused as a POI count even after retry", async () => {
 		const facts: string[] = [];
 		const content = JSON.stringify({
