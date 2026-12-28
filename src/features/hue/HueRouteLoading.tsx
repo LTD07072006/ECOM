@@ -7,15 +7,13 @@ import "./studies/study.css";
 export function HueRouteLoading({ page }: { page: HuePage }) {
 	const { t } = useI18n();
 	return (
-		<main
-			id="main-content"
-			tabIndex={-1}
+		<div
 			className={
 				page === "heritage"
 					? "heritage-map-shell"
 					: page === "map"
-						? "hue-page hue-map-first"
-						: "hue-page hue-study"
+						? "hue-route-loading hue-map-first"
+						: "hue-route-loading hue-study"
 			}
 		>
 			<span role="status" className="sr-only">
@@ -31,6 +29,6 @@ export function HueRouteLoading({ page }: { page: HuePage }) {
 				</div>
 			)}
 			<HueSkeleton page={page} />
-		</main>
+		</div>
 	);
 }
