@@ -8,6 +8,7 @@ import {
 } from "../../src/features/hue/hue-basemap";
 import {
 	hueBasemapPlan,
+	hueLandmarkBuildingFilter,
 	hueBuildingSourceId,
 	hueWardExtrusionSourceId,
 	hueWardHeightExpression,
@@ -116,6 +117,23 @@ describe("basemap mode plan", () => {
 		expect(buildings.minzoom).toBe(hueBuildingExtrusionMinZoom);
 		expect(buildings.maxzoom).toBeUndefined();
 		expect(JSON.stringify(buildings.paint)).toContain("render_height");
+	});
+
+	test("the gate replaces overlapping buildings on both basemaps", () => {
+		for (const field of ["render_height", "levels"] as const) {
+			expect(hueLandmarkBuildingFilter(field)).toEqual([
+				"all",
+				[">", ["to-number", ["get", field], 0], 0],
+				[
+					">",
+					[
+						"distance",
+						{ type: "Point", coordinates: [107.5791654, 16.4677071] },
+					],
+					12,
+				],
+			]);
+		}
 	});
 
 	test("an unavailable basemap still draws the local ward blocks", () => {
