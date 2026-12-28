@@ -3943,7 +3943,7 @@ export async function createWemapRenderer(
 	function clearScene() {
 		if (detachLandmarks) {
 			if (map.getLayer("hue-pois-pin-featured"))
-				map.setPaintProperty("hue-pois-pin-featured", "icon-translate", [0, 0]);
+				map.setLayoutProperty("hue-pois-pin-featured", "icon-offset", [0, 0]);
 			const blocks = hueLocalContextLayerIds.buildingExtrusion;
 			if (engine === "maplibre" && map.getLayer(blocks))
 				map.setFilter(blocks, [
@@ -3981,16 +3981,26 @@ export async function createWemapRenderer(
 						] as never);
 					}
 					if (map.getLayer("hue-pois-pin-featured"))
-						map.setPaintProperty("hue-pois-pin-featured", "icon-translate", [
-							"interpolate",
-							["linear"],
+						map.setLayoutProperty("hue-pois-pin-featured", "icon-offset", [
+							"step",
 							["zoom"],
-							15,
 							["literal", [0, 0]],
+							16,
+							[
+								"match",
+								["get", "id"],
+								"way/172657562",
+								["literal", [0, -46]],
+								["literal", [0, 0]],
+							],
 							18,
-							["literal", [0, -68]],
-							19,
-							["literal", [0, -112]],
+							[
+								"match",
+								["get", "id"],
+								"way/172657562",
+								["literal", [0, -96]],
+								["literal", [0, 0]],
+							],
 						] as never);
 				}
 			})
