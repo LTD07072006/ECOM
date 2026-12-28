@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   output: "standalone",
+  // The release workflow runs tsc in a separate required job.
+  typescript: { ignoreBuildErrors: process.env.ECOM_PARALLEL_TSC === "1" },
   // Keep the dev compiler cache isolated from production servers. Sharing
   // `.next` lets a running `next start` serve an old HTML manifest with a
   // newer dev asset graph, which produces 400s for every client bundle.

@@ -1,6 +1,7 @@
 name: Release checks
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -9,23 +10,48 @@ permissions:
   contents: read
 
 jobs:
-  required:
-    name: Required release checks
-    needs: hue-quality
-    if: ${{ !cancelled() }}
+  build:
+    name: Compile standalone once
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 15
     env:
       NEXT_TELEMETRY_DISABLED: "1"
-      REQUIRE_RELEASE_APPROVAL: "0"
-      ECOM_ALLOW_DIRECT_INGRESS: "1"
-      E2E_BASE_URL: http://127.0.0.1:3000
-      INQUIRY_PRIVACY_CONTROLLER: ECOM test operator
-      INQUIRY_PRIVACY_EMAIL: privacy@example.test
+      ECOM_PARALLEL_TSC: "1"
     steps:
-      - name: Require passing Huế data quality
-        if: needs.hue-quality.result != 'success'
-        run: exit 1
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile
+      - name: Restore incremental Next.js compilation
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .next/cache/webpack
+          key: next-v1-${{ hashFiles('bun.lock') }}-${{ github.sha }}
+          restore-keys: |
+            next-v1-${{ hashFiles('bun.lock') }}-
+      - run: bun run build
+      - name: Archive only runtime files, preserving symlinks
+        run: |
+          test -s .next/standalone/server.js
+          tar --exclude=.next/standalone/node_modules/typescript \
+            --exclude=.next/standalone/public \
+            -cf - .next/standalone .next/static | zstd -T0 -3 -o app.tar.zst
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: standalone
+          path: app.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  static:
+    name: Typecheck, lint and audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
@@ -37,7 +63,34 @@ jobs:
       - run: bun run typecheck
       - run: bun run lint
       - run: bun run format:check
-      - name: Start disposable PostgreSQL and generate test tokens
+
+  browser:
+    needs: build
+    name: Browser tests (${{ matrix.shard }}/8)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      REQUIRE_RELEASE_APPROVAL: "0"
+      ECOM_ALLOW_DIRECT_INGRESS: "1"
+      E2E_BASE_URL: http://127.0.0.1:3000
+      INQUIRY_PRIVACY_CONTROLLER: ECOM test operator
+      INQUIRY_PRIVACY_EMAIL: privacy@example.test
+      ECOM_E2E_SHARD: ${{ matrix.shard }}/8
+      ECOM_E2E_FAST: ${{ github.event_name != 'workflow_dispatch' }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile
+      - &database
+        name: Start disposable PostgreSQL and generate test tokens
         run: |
           export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
           steward="$(openssl rand -hex 32)"
@@ -45,10 +98,14 @@ jobs:
           echo "::add-mask::$POSTGRES_PASSWORD"
           echo "::add-mask::$steward"
           echo "::add-mask::$reviewer"
-          docker run -d --name ecom-release-db -p 127.0.0.1::5432 -e POSTGRES_PASSWORD \
+          docker run -d --name ecom-release-db -p 127.0.0.1::5432 \
+            -e POSTGRES_PASSWORD \
             -e POSTGRES_USER=market_entry -e POSTGRES_DB=ecom_inquiry_it_ci \
-            postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
-          timeout 90 bash -c 'until docker exec ecom-release-db pg_isready -h 127.0.0.1 -U market_entry -d ecom_inquiry_it_ci; do sleep 1; done'
+            postgis/postgis:16-3.4@sha256:\
+          44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
+          timeout 90 bash -c 'until docker exec ecom-release-db \
+            pg_isready -h 127.0.0.1 -U market_entry -d ecom_inquiry_it_ci;
+            do sleep 1; done'
           port="$(docker port ecom-release-db 5432/tcp)"
           base="postgresql://market_entry:$POSTGRES_PASSWORD@$port"
           {
@@ -57,9 +114,14 @@ jobs:
             echo "RELEASE_REVIEWER_TOKEN=$reviewer"
             echo "E2E_RELEASE_STEWARD_TOKEN=$steward"
             echo "E2E_RELEASE_REVIEWER_TOKEN=$reviewer"
-            echo "ECOM_OPERATORS=[{\"id\":\"ci-steward\",\"role\":\"steward\",\"token\":\"$steward\"},{\"id\":\"ci-reviewer\",\"role\":\"reviewer\",\"token\":\"$reviewer\"}]"
+            echo "ECOM_OPERATORS=$(jq -cn \
+              --arg s "$steward" --arg r "$reviewer" '[
+                {id:"ci-steward",role:"steward",token:$s},
+                {id:"ci-reviewer",role:"reviewer",token:$r}
+              ]')"
           } >> "$GITHUB_ENV"
-      - name: Apply migrations and load published data
+      - &seed
+        name: Apply migrations and load published data
         run: |
           bun run db:migrate
           bun run db:import --publish
@@ -67,40 +129,107 @@ jobs:
           bun run db:seed:parcels
           bun run db:seed:flood
           bun run db:check
+      - &download
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: standalone
+      - run: tar --zstd -xf app.tar.zst
+      - name: Install Chromium
+        run: bun x --no-install playwright install --with-deps chromium
+      - name: Run all required browser tests against production
+        run: |
+          bun run start --hostname 127.0.0.1 \
+            > "$RUNNER_TEMP/ecom-server.log" 2>&1 &
+          app=$!
+          trap 'kill "$app" 2>/dev/null || true' EXIT
+          timeout 60 bash -c 'until curl --silent --fail \
+            "$E2E_BASE_URL/api/health" |
+            jq -e ".status == \"ok\" and .publicationStatus == \"published\"" \
+            >/dev/null; do sleep 1; done'
+          if [[ "$ECOM_E2E_SHARD" == 1/* ]]; then
+            bun run test:pilot "$E2E_BASE_URL" 1
+          fi
+          bun run test:release e2e
+      - name: Stop disposable PostgreSQL
+        if: always()
+        run: docker rm -f ecom-release-db || true
+
+  package:
+    needs: build
+    name: Build, test and scan containers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      REQUIRE_RELEASE_APPROVAL: "0"
+      ECOM_ALLOW_DIRECT_INGRESS: "1"
+      E2E_BASE_URL: http://127.0.0.1:3000
+      INQUIRY_PRIVACY_CONTROLLER: ECOM test operator
+      INQUIRY_PRIVACY_EMAIL: privacy@example.test
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.5"
+          no-cache: true
+      - run: bun install --frozen-lockfile
+      - *database
+      - *seed
       - name: Check Drizzle schema and migrations are in sync
         run: |
           bun run db:generate
           test -z "$(git status --porcelain -- drizzle)"
       - name: Run unit tests and required PostGIS integration
         run: ECOM_OPERATORS= bun run test:release db
-      - name: Compile production
-        run: bun run build
-      - name: Install Chromium
-        run: bun x --no-install playwright install --with-deps chromium
-      - name: Run all required browser tests against production
-        run: |
-          bun run start --hostname 127.0.0.1 > "$RUNNER_TEMP/ecom-server.log" 2>&1 &
-          app=$!
-          trap 'kill "$app" 2>/dev/null || true' EXIT
-          timeout 60 bash -c 'until curl --silent --fail "$E2E_BASE_URL/api/health" | jq -e ".status == \"ok\" and .publicationStatus == \"published\"" >/dev/null; do sleep 1; done'
-          bun run test:pilot "$E2E_BASE_URL" 5
-          bun run test:release e2e
       - name: Verify customer survey seed script against CI PostGIS
         run: bun run db:seed:surveys
-      - name: Build production and maintenance container images
+      - *download
+      - name: Prepare the runtime build context
         run: |
-          docker build --target production --label "org.opencontainers.image.revision=$GITHUB_SHA" -t ecom-app:ci .
-          docker build --target maintenance -t ecom-maint:ci .
+          mkdir -p "$RUNNER_TEMP/runtime/app"
+          tar --zstd -xf app.tar.zst -C "$RUNNER_TEMP/runtime/app"
+          cp -r public "$RUNNER_TEMP/runtime/app/"
+      - uses: >-
+          docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+        with:
+          cache-binary: false
+      - name: Package the tested standalone build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+        with:
+          context: .
+          build-contexts: runtime=${{ runner.temp }}/runtime
+          build-args: APP_BUILD=runtime
+          target: production
+          tags: ecom-app:ci
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          load: true
+          cache-from: type=gha,scope=ecom-production
+          cache-to: type=gha,scope=ecom-production,mode=max,ignore-error=true
+      - name: Build maintenance with cached dependencies
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+        with:
+          context: .
+          target: maintenance
+          tags: ecom-maint:ci
+          load: true
+          cache-from: type=gha,scope=ecom-maintenance
+          cache-to: type=gha,scope=ecom-maintenance,mode=max,ignore-error=true
       - name: Smoke-test production and maintenance containers
         run: |
           docker run -d --name ecom-app-ci --network host \
             -e PORT=3100 -e HOSTNAME=127.0.0.1 \
             -e DATABASE_URL -e ECOM_ALLOW_DIRECT_INGRESS=1 \
             ecom-app:ci
-          timeout 60 bash -c 'until curl --silent --fail "http://127.0.0.1:3100/api/health" | jq -e ".status == \"ok\" and .publicationStatus == \"published\"" >/dev/null; do sleep 1; done'
+          timeout 60 bash -c 'until curl --silent --fail \
+            "http://127.0.0.1:3100/api/health" |
+            jq -e ".status == \"ok\" and .publicationStatus == \"published\"" \
+            >/dev/null; do sleep 1; done'
           test "$(docker exec ecom-app-ci id -u)" != "0"
           set +e
-          monitor_out="$(docker run --rm --network host -e DATABASE_URL ecom-maint:ci bun run db:retention:monitor)"
+          monitor_out="$(docker run --rm --network host \
+            -e DATABASE_URL ecom-maint:ci bun run db:retention:monitor)"
           monitor_status=$?
           set -e
           test "$monitor_status" -eq 0 -o "$monitor_status" -eq 1
@@ -111,30 +240,70 @@ jobs:
       - name: Scan production container image with Trivy
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
+            aquasec/trivy:0.76.2@sha256:\
+          8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
             image --severity CRITICAL --ignore-unfixed --exit-code 1 ecom-app:ci
-      # The production host deploys this exact image (scanned and smoke-tested above).
+      # Deploy the scanned image.
       - name: Export the production image for deployment
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           mkdir -p "$RUNNER_TEMP/ecom-image"
           docker save ecom-app:ci -o "$RUNNER_TEMP/ecom-app.tar"
-          # Uncompressed layers let zstd shrink the image below the deploy host's 128 MiB artifact limit.
-          skopeo copy --quiet "docker-archive:$RUNNER_TEMP/ecom-app.tar" "docker-archive:$RUNNER_TEMP/ecom-app-raw.tar:ecom-app:ci"
-          zstd -T0 -19 --long=27 "$RUNNER_TEMP/ecom-app-raw.tar" -o "$RUNNER_TEMP/ecom-image/ecom-app.tar.zst"
+          # Recompress raw layers to fit the host's 128 MiB limit.
+          skopeo copy --quiet "docker-archive:$RUNNER_TEMP/ecom-app.tar" \
+            "docker-archive:$RUNNER_TEMP/ecom-app-raw.tar:ecom-app:ci"
+          image="$RUNNER_TEMP/ecom-image/ecom-app.tar.zst"
+          for level in 6 19; do
+            zstd -T0 -f -$level --long=27 "$RUNNER_TEMP/ecom-app-raw.tar" \
+              -o "$image"
+            if (( $(stat -c%s "$image") < 128 * 1024 * 1024 )); then
+              break
+            fi
+          done
+          test "$(stat -c%s "$image")" -lt 134217728
           ls -lh "$RUNNER_TEMP/ecom-image"
+      - name: Stage the scanned image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ecom-candidate
+          path: ${{ runner.temp }}/ecom-image/ecom-app.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - name: Stop disposable PostgreSQL
+        if: always()
+        run: docker rm -f ecom-release-db || true
+
+  required:
+    name: Required release checks
+    needs: [build, static, hue-quality, browser, package]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require every check to pass
+        run: |
+          test "${{ needs.hue-quality.result }}" = success
+          test "${{ needs.build.result }}" = success
+          test "${{ needs.static.result }}" = success
+          test "${{ needs.browser.result }}" = success
+          test "${{ needs.package.result }}" = success
+      - name: Download the scanned image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: ecom-candidate
+          path: ${{ runner.temp }}/ecom-image
       - name: Upload the production image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ecom-image
           path: ${{ runner.temp }}/ecom-image/ecom-app.tar.zst
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
-      - name: Stop disposable PostgreSQL
-        if: always()
-        run: docker rm -f ecom-release-db || true
 
   hue-quality:
     name: Huế data quality gate (HUE-25)

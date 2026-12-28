@@ -258,9 +258,9 @@ Trên Bash, dùng `RUN_DB_TESTS=1 bun run test:db`. Các bài test inquiry và p
 
 Các bài test có xác thực được bỏ qua khi chưa cấu hình token tương ứng. Có thể đặt `E2E_CHROMIUM_PATH` để dùng Chromium tương thích đã cài. Khi phối hợp với người tham gia pilot, dùng [biểu mẫu UAT](docs/sprint4-pilot-uat.md).
 
-### Kiểm thử bắt buộc trước khi phát hành
+### Kiểm tra phát hành và chạy test thủ công
 
-Workflow **Release checks** chạy khi mở PR và khi cập nhật `main`. Nó tạo PostGIS riêng, áp dụng migration từ đầu, nạp dữ liệu công bố, kiểm thử steward và reviewer, build bản production rồi chạy Chromium. Các lệnh bên dưới trả lỗi nếu nhóm test bắt buộc bị bỏ qua.
+Workflow **Release checks** chạy khi mở PR và khi cập nhật `main`. CI kiểm tra dữ liệu Huế, kiểu, lint, định dạng, schema Drizzle và bảo mật, rồi build image Docker. Chỉ khi cập nhật `main`, CI mới tải image production lên để triển khai. CI build Next.js một lần và dùng cùng bản standalone cho Docker và 8 nhóm Playwright, mỗi nhóm có server và PostGIS riêng. Giữa các lần chạy, GitHub Actions lưu cache biên dịch Webpack theo `bun.lock` và BuildKit lưu riêng các lớp production, maintenance. Cache không thay thế bản build của commit hiện tại. PR và push chạy 183 ca E2E. Chọn **Actions → Release checks → Run workflow** để chạy đủ 202 ca, gồm kiểm tra giao diện mở rộng, khung bản đồ và kích thước 1440×900. Chạy thủ công không phát hành image. CI chạy pilot một vòng trên nhóm đầu, kiểm tra fixture Huế, unit, tích hợp PostGIS và smoke test container trước khi phát hành. Chạy thủ công bằng các lệnh sau:
 
 | Lệnh | Môi trường thử cần chuẩn bị |
 | --- | --- |
@@ -268,7 +268,7 @@ Workflow **Release checks** chạy khi mở PR và khi cập nhật `main`. Nó 
 | `bun run test:release workflow` | Database mới tại `127.0.0.1` có tên bắt đầu bằng `ecom_sprint4_workflow_`. Chạy migration rồi `bun run db:import --stage` với `REQUIRE_RELEASE_APPROVAL=1`. |
 | `bun run test:release e2e` | Chromium và bản production local dùng database thử. Đặt `E2E_BASE_URL` tại `http://127.0.0.1:<port>`, hai biến `E2E_RELEASE_…_TOKEN` và cấu hình privacy thử tương ứng của server. |
 
-Sau khi job **Required release checks** xuất hiện trên GitHub, repo admin có thể đặt nó làm check bắt buộc trước khi merge vào `main`. [Workflow kiểm thử](.github/workflows/release-checks.yml) · [GitHub branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
+Sau khi job **Required release checks** xuất hiện trên GitHub, repo admin có thể đặt nó làm check bắt buộc trước khi merge vào `main`. [Workflow phát hành](.github/workflows/release-checks.yml) · [GitHub branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
 
 ## Migration và phát hành dữ liệu
 
