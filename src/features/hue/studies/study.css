@@ -308,6 +308,11 @@
 		flex-shrink: 0;
 		white-space: nowrap;
 	}
+	.study-map .hue-tools {
+		gap: 0.125rem;
+		padding-inline: 0.25rem;
+		justify-content: space-between;
+	}
 	.study-map .hue-tools button {
 		font-size: 0.8125rem;
 		padding-inline: 0.35rem;

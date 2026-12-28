@@ -77,10 +77,8 @@ describe("study ai widget", () => {
 		for (const suggestion of studyAiSuggestedQuestions("compare", "vi"))
 			expect(vi).toContain(suggestion.replace(/'/g, "&#x27;"));
 		expect(en).toContain('type="checkbox"');
-		expect(vi).toContain(
-			"Có bao nhiêu quán cà phê trong bán kính 500 m quanh B?",
-		);
-		expect(en).toContain("How many cafés are within 500 m of B?");
+		expect(vi).toContain("Hỏi về Huế…");
+		expect(en).toContain("Ask about Huế…");
 	});
 
 	test("asks without consent from the local rule table, and says so on the button", () => {
