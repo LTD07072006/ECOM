@@ -35,9 +35,11 @@ export const datasetGates: Partial<Record<DatasetKey, readonly DatasetKey[]>> =
 		roads: ["wards", "city"],
 	};
 
-/** Only preload the two boundaries that gate the road layer. */
-export const datasetPreloadOrder: readonly DatasetKey[] =
-	datasetGates.roads ?? [];
+/** Overlap the road transfer with hydration, but gate its expensive JSON parse. */
+export const datasetPreloadOrder: readonly DatasetKey[] = [
+	...(datasetGates.roads ?? []),
+	"roads",
+];
 
 /**
  * The hint hrefs. They must be byte-identical to what `subscribeDataset` asks

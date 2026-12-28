@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
+const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   output: "standalone",
@@ -12,6 +12,12 @@ const nextConfig: NextConfig = {
   distDir: process.env.NODE_ENV === "development" ? ".next-dev" : ".next",
   async headers() {
     return [
+      {
+        source: "/hue/:layer(city|wards|roads|pois|companies).geojson",
+        has: [{ type: "query", key: "v", value: "[a-f0-9]{16}" }],
+        missing: [{ type: "query", key: "retry" }],
+        headers: [{ key: "Cache-Control", value: "private, max-age=31536000, immutable" }],
+      },
       {
         source: "/:path*",
         headers: [
@@ -63,6 +69,6 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-};
+} satisfies NextConfig;
 
 export default nextConfig;
