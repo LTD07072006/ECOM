@@ -161,7 +161,7 @@ describe("P2 #4 · secondary guidance is folded, not deleted", () => {
 		expect(html).toContain('<details class="hue-atlas-fold"');
 		expect(html).not.toContain('<details class="hue-atlas-fold" open');
 		// Folded copy is still in the markup, so a reader can open it.
-		expect(html).toContain("Tô một chỉ tiêu mỗi lần");
+		expect(html).toContain("So sánh 40 phường, xã theo từng chỉ tiêu");
 		expect(html).toContain("Năm lớp chia theo phân vị");
 		expect(html).toContain("Tâm khung bao");
 		// And the coordinate is still the compact readout, unchanged.
@@ -170,7 +170,7 @@ describe("P2 #4 · secondary guidance is folded, not deleted", () => {
 
 	test("the English page folds the same blocks", () => {
 		const html = flat(renderAtlas({ locale: "en" }));
-		expect(html).toContain("One metric at a time");
+		expect(html).toContain("Compare 40 wards and communes");
 		expect(html).toContain("Bounding-box centre");
 	});
 });

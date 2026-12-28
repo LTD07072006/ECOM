@@ -336,11 +336,11 @@ const pageCopy: Record<
 		en: "Choose a ward",
 		ask: {
 			vi: [
-				"Phường nào bị loại khi đổi từ số tuyệt đối sang mật độ?",
+				"Phường nào rời nhóm dẫn đầu nếu xét mật độ?",
 				"Vì sao nên khảo sát phường đã chọn trước?",
 			],
 			en: [
-				"Which ward drops out when absolute counts become density?",
+				"Which wards drop out of the lead by density?",
 				"Why survey the selected ward first?",
 			],
 		},
@@ -349,11 +349,11 @@ const pageCopy: Record<
 		vi: "So sánh mặt bằng",
 		en: "Compare sites",
 		ask: {
-			vi: [
-				"Điều kiện nào đảo thứ hạng A và B?",
-				"A hay B chịu được mức thuê này?",
+			vi: ["Khi nào A và B đổi hạng?", "A hay B chịu được mức thuê này?"],
+			en: [
+				"When would A and B switch ranks?",
+				"Which site can afford this rent?",
 			],
-			en: ["What would swap A and B?", "Which site carries this rent?"],
 		},
 	},
 	customers: {
@@ -361,11 +361,11 @@ const pageCopy: Record<
 		en: "Customers & competition",
 		ask: {
 			vi: [
-				"Hai vòng cùng bán kính khác nhau ở đâu?",
+				"Cùng bán kính, hai khu vực khác nhau thế nào?",
 				"Cần hỏi khách điều gì để kiểm chứng cụm này?",
 			],
 			en: [
-				"Where do the two circles differ?",
+				"How do the areas compare at the same radius?",
 				"What should we ask customers here?",
 			],
 		},
@@ -374,13 +374,10 @@ const pageCopy: Record<
 		vi: "Đường tiếp cận & thực địa",
 		en: "Access & fieldwork",
 		ask: {
-			vi: [
-				"Cần kiểm tra gì tại chỗ cho từng điểm?",
-				"Mục nào còn thiếu sau chuyến đi?",
-			],
+			vi: ["Cần kiểm tra gì ở mỗi điểm?", "Sau khảo sát còn thiếu gì?"],
 			en: [
-				"What must be checked on site?",
-				"What is still missing after the trip?",
+				"What should I check at each stop?",
+				"What’s missing after the visit?",
 			],
 		},
 	},
@@ -390,11 +387,11 @@ const pageCopy: Record<
 		ask: {
 			vi: [
 				"Cần hỏi cơ quan nào trước khi ký?",
-				"Sự kiện nào phải xác minh ngày và nguồn?",
+				"Sự kiện nào cần kiểm tra ngày và nguồn?",
 			],
 			en: [
-				"Which office should be asked before signing?",
-				"Which event needs a date and source?",
+				"Who should I contact before signing?",
+				"Which event dates and sources need checking?",
 			],
 		},
 	},
@@ -403,12 +400,12 @@ const pageCopy: Record<
 		en: "Huế map",
 		ask: {
 			vi: [
-				"Phạm vi đang chọn có bao nhiêu POI và cơ sở thuộc mẫu (chưa xác minh)?",
-				"Cần kiểm tra gì tại chỗ cho địa bàn này?",
+				"Khu này có bao nhiêu địa điểm và cơ sở mẫu (chưa xác minh)?",
+				"Cần kiểm tra gì tại chỗ?",
 			],
 			en: [
-				"How many POIs and sample establishments (unverified) are in the selected scope?",
-				"What should be verified on site for this area?",
+				"How many places and sample businesses (unverified) are here?",
+				"What should I check on site?",
 			],
 		},
 	},
