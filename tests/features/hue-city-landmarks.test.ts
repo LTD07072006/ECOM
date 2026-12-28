@@ -58,21 +58,21 @@ const matrix = new Float64Array([
 	1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
 ]);
 
-test("draws four real meshes for WeMap and MapLibre, sharing GPU resources", () => {
+test("draws five real meshes for WeMap and MapLibre, sharing GPU resources", () => {
 	const f = fixture();
 	f.render(matrix, 11);
 	f.render([1], 15);
 	f.render(new Float32Array(16).fill(Number.NaN), 15);
 	expect(f.createBuffer).not.toHaveBeenCalled();
 	f.render(matrix, 15);
-	expect(f.drawArrays).toHaveBeenCalledTimes(4);
+	expect(f.drawArrays).toHaveBeenCalledTimes(5);
 	f.render({ defaultProjectionData: { mainMatrix: matrix } }, 15);
-	expect(f.drawArrays).toHaveBeenCalledTimes(8);
-	expect(f.createBuffer).toHaveBeenCalledTimes(4);
+	expect(f.drawArrays).toHaveBeenCalledTimes(10);
+	expect(f.createBuffer).toHaveBeenCalledTimes(5);
 	f.dispose();
 	f.dispose();
 	expect(f.removeLayer).toHaveBeenCalledTimes(1);
-	expect(f.deleteBuffer).toHaveBeenCalledTimes(4);
+	expect(f.deleteBuffer).toHaveBeenCalledTimes(5);
 });
 
 test("skips unsupported GL contexts", () => {

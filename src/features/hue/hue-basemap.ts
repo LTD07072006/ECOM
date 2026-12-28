@@ -256,7 +256,7 @@ export function hueModeCamera(mode: HueMapMode): {
 	pitch: number;
 	bearing: number;
 } {
-	return mode === "3d" ? { pitch: 52, bearing: -18 } : { pitch: 0, bearing: 0 };
+	return mode === "3d" ? { pitch: 60, bearing: -18 } : { pitch: 0, bearing: 0 };
 }
 
 /** The basemap credit for a mode: the tiles are the same proxied WeMap ones. */

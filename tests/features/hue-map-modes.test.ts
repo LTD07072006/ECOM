@@ -329,7 +329,7 @@ describe("basemap modes", () => {
 		expect(hueBasemapPalettes["3d"].water).not.toBe(
 			hueBasemapPalettes.light.water,
 		);
-		expect(hueModeCamera("3d")).toEqual({ pitch: 52, bearing: -18 });
+		expect(hueModeCamera("3d")).toEqual({ pitch: 60, bearing: -18 });
 		for (const mode of ["light", "dark", "minimal"] as const)
 			expect(hueModeCamera(mode)).toEqual({ pitch: 0, bearing: 0 });
 	});

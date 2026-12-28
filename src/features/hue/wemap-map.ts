@@ -3654,8 +3654,7 @@ export async function createWemapRenderer(
 		sources.poisCluster,
 		wemapClusterSpec(emptyCollection) as unknown as WemapSourceSpec,
 	);
-	// Featured landmark seals cluster separately so screen-distance grouping
-	// never changes the published POI source or its counts.
+	// SAFETY: featured landmarks use the same clustered GeoJSON schema as POIs.
 	map.addSource(
 		sources.featuredCluster,
 		wemapClusterSpec(wemapFeaturedCollection(current.pois), {
@@ -3939,6 +3938,35 @@ export async function createWemapRenderer(
 	let basemapStyleKind: "wemap" | "vietmap" | null = null;
 	let basemapKind: HueBasemapKind = "local";
 	let basemapMode: HueMapMode = "light";
+	let detachLandmarks: (() => void) | undefined;
+	let detachTerrain: (() => void) | undefined;
+	function clearScene() {
+		detachLandmarks?.();
+		detachTerrain?.();
+		detachLandmarks = detachTerrain = undefined;
+	}
+	function syncScene() {
+		if (options.heritageTheme) return;
+		if (basemapMode !== "3d") return clearScene();
+		void import("./city-landmarks")
+			.then(({ attachCityLandmarks }) => {
+				if (!disposed && basemapMode === "3d")
+					detachLandmarks ??= attachCityLandmarks(map);
+			})
+			.catch(() => {
+				/* Offline: retain building extrusions. */
+			});
+		if (engine === "maplibre") {
+			void import("./city-terrain")
+				.then(({ attachCityTerrain }) => {
+					if (!disposed && basemapMode === "3d")
+						detachTerrain ??= attachCityTerrain(map);
+				})
+				.catch(() => {
+					/* Terrain is optional. */
+				});
+		}
+	}
 	/** The opacity the page last asked for; the mode decides how much is painted. */
 	let requestedOpacity: number | undefined;
 
@@ -4635,8 +4663,11 @@ export async function createWemapRenderer(
 			const kind = wemapBasemapKind(engine, requested);
 			basemapKind = kind;
 			// A late style response must not interrupt a tour flight.
-			if (mode !== basemapMode) map.jumpTo(hueModeCamera(mode) as never);
-			basemapMode = mode;
+			if (mode !== basemapMode) {
+				basemapMode = mode;
+				map.jumpTo(hueModeCamera(mode) as never);
+				syncScene();
+			}
 			if (kind === "local") {
 				basemapAbort?.abort();
 				basemapRequest++;
@@ -4745,6 +4776,7 @@ export async function createWemapRenderer(
 			map.off("sourcedata", onSourceData as never);
 			map.off("style.load", onStyleLoad as never);
 			map.off("styleimagemissing", onStyleImageMissing as never);
+			clearScene();
 			hoverCard.dispose();
 			popup.remove();
 			map.remove();
