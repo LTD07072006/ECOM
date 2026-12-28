@@ -3654,8 +3654,7 @@ export async function createWemapRenderer(
 		sources.poisCluster,
 		wemapClusterSpec(emptyCollection) as unknown as WemapSourceSpec,
 	);
-	// Featured landmark seals cluster separately so screen-distance grouping
-	// never changes the published POI source or its counts.
+	// SAFETY: featured landmarks use the same clustered GeoJSON schema as POIs.
 	map.addSource(
 		sources.featuredCluster,
 		wemapClusterSpec(wemapFeaturedCollection(current.pois), {
@@ -3939,6 +3938,86 @@ export async function createWemapRenderer(
 	let basemapStyleKind: "wemap" | "vietmap" | null = null;
 	let basemapKind: HueBasemapKind = "local";
 	let basemapMode: HueMapMode = "light";
+	let detachLandmarks: (() => void) | undefined;
+	let detachTerrain: (() => void) | undefined;
+	function clearScene() {
+		if (detachLandmarks) {
+			if (map.getLayer("hue-pois-pin-featured"))
+				map.setLayoutProperty("hue-pois-pin-featured", "icon-offset", [0, 0]);
+			const blocks = hueLocalContextLayerIds.buildingExtrusion;
+			if (engine === "maplibre" && map.getLayer(blocks))
+				map.setFilter(blocks, [
+					">",
+					["to-number", ["get", "levels"], 0],
+					0,
+				] as never);
+			detachLandmarks();
+		}
+		detachTerrain?.();
+		detachLandmarks = detachTerrain = undefined;
+	}
+	function syncScene() {
+		if (options.heritageTheme) return;
+		if (basemapMode !== "3d") return clearScene();
+		void import("./city-landmarks")
+			.then(({ attachCityLandmarks }) => {
+				if (!disposed && basemapMode === "3d") {
+					detachLandmarks ??= attachCityLandmarks(map);
+					if (!map.getLayer("hue-heritage-landmarks-3d")) return;
+					const blocks = hueLocalContextLayerIds.buildingExtrusion;
+					if (engine === "maplibre" && map.getLayer(blocks)) {
+						// Two OSM footprints would otherwise bury Ngọ Môn's facade.
+						map.setFilter(blocks, [
+							"all",
+							[">", ["to-number", ["get", "levels"], 0], 0],
+							[
+								">",
+								[
+									"distance",
+									{ type: "Point", coordinates: [107.5791654, 16.4677071] },
+								],
+								12,
+							],
+						] as never);
+					}
+					if (map.getLayer("hue-pois-pin-featured"))
+						map.setLayoutProperty("hue-pois-pin-featured", "icon-offset", [
+							"step",
+							["zoom"],
+							["literal", [0, 0]],
+							16,
+							[
+								"match",
+								["get", "id"],
+								"way/172657562",
+								["literal", [0, -46]],
+								["literal", [0, 0]],
+							],
+							18,
+							[
+								"match",
+								["get", "id"],
+								"way/172657562",
+								["literal", [0, -96]],
+								["literal", [0, 0]],
+							],
+						] as never);
+				}
+			})
+			.catch(() => {
+				/* Offline: retain building extrusions. */
+			});
+		if (engine === "maplibre") {
+			void import("./city-terrain")
+				.then(({ attachCityTerrain }) => {
+					if (!disposed && basemapMode === "3d")
+						detachTerrain ??= attachCityTerrain(map);
+				})
+				.catch(() => {
+					/* Terrain is optional. */
+				});
+		}
+	}
 	/** The opacity the page last asked for; the mode decides how much is painted. */
 	let requestedOpacity: number | undefined;
 
@@ -4635,8 +4714,11 @@ export async function createWemapRenderer(
 			const kind = wemapBasemapKind(engine, requested);
 			basemapKind = kind;
 			// A late style response must not interrupt a tour flight.
-			if (mode !== basemapMode) map.jumpTo(hueModeCamera(mode) as never);
-			basemapMode = mode;
+			if (mode !== basemapMode) {
+				basemapMode = mode;
+				map.jumpTo(hueModeCamera(mode) as never);
+				syncScene();
+			}
 			if (kind === "local") {
 				basemapAbort?.abort();
 				basemapRequest++;
@@ -4745,6 +4827,7 @@ export async function createWemapRenderer(
 			map.off("sourcedata", onSourceData as never);
 			map.off("style.load", onStyleLoad as never);
 			map.off("styleimagemissing", onStyleImageMissing as never);
+			clearScene();
 			hoverCard.dispose();
 			popup.remove();
 			map.remove();

@@ -16,14 +16,14 @@ import {
 	hueWardExtrusionMinZoom,
 } from "../../src/features/hue/hue-basemap";
 import {
-	hueAtlasInkPalette,
-	hueHuongGiangPalette,
-} from "../../src/features/hue/hue-map-palette";
-import {
 	hueWardExtrusionFeatures,
 	hueWardExtrusionHeight,
 	hueWardExtrusions,
 } from "../../src/features/hue/hue-map-modes";
+import {
+	hueAtlasInkPalette,
+	hueHuongGiangPalette,
+} from "../../src/features/hue/hue-map-palette";
 import type { Data } from "../../src/features/hue/model";
 import { wardRecords } from "../../src/features/hue/wards";
 
@@ -323,8 +323,13 @@ describe("basemap modes", () => {
 
 	test("3D keeps the bright basemap and tilts the camera", () => {
 		const three = hueModeStyle(basemap, "3d");
-		expect(three.layers).toEqual(hueModeStyle(basemap, "light").layers);
-		expect(hueModeCamera("3d")).toEqual({ pitch: 52, bearing: -18 });
+		expect(paintOf(three.layers, "water")?.["fill-color"]).toBe(
+			hueBasemapPalettes["3d"].water,
+		);
+		expect(hueBasemapPalettes["3d"].water).not.toBe(
+			hueBasemapPalettes.light.water,
+		);
+		expect(hueModeCamera("3d")).toEqual({ pitch: 60, bearing: -18 });
 		for (const mode of ["light", "dark", "minimal"] as const)
 			expect(hueModeCamera(mode)).toEqual({ pitch: 0, bearing: 0 });
 	});

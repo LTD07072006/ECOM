@@ -650,20 +650,19 @@ function parapet(
 function stairs(
 	b: MeshBuilder,
 	cu: number,
-	vTop: number,
+	vFoot: number,
 	width: number,
 	targetH: number,
 	run: number,
 	direction: -1 | 1,
 	color: RGB,
 ): void {
-	// direction -1 descends toward -v (wall at vTop, bottom at vTop + run);
-	// direction +1 descends toward +v (wall at vTop, bottom at vTop - run).
+	// Start at ground level and climb toward the terrace.
 	const steps = b.detailed ? 12 : 5;
 	const stepDV = run / steps;
 	for (let k = 0; k < steps; k++) {
 		const top = targetH * ((k + 1) / steps);
-		const v = vTop + direction * (k + 0.5) * stepDV;
+		const v = vFoot + direction * (k + 0.5) * stepDV;
 		b.box(cu, v, top / 2, width, stepDV + 0.02, top, color, {
 			bottom: false,
 		});
@@ -886,7 +885,8 @@ function buildNgoMon(detailed: boolean): Float32Array {
 
 	// Flanking stone stairs climbing from the forecourt to the terrace.
 	for (const sign of [-1, 1]) {
-		stairs(b, sign * 12.3, 0.5, 4.0, H, 2.8, -1, PALETTE.stone);
+		stairs(b, sign * 12.3, 2.8, 4.0, H, 2.8, -1, PALETTE.stone);
+		shadeTree(b, sign * 11, 10, 5);
 	}
 
 	// Terrace parapet around outer edges, courtyard walls and wing fronts.
@@ -1364,7 +1364,7 @@ function buildKyDai(detailed: boolean): Float32Array {
 	}
 
 	// Yellow star centred on the flag, mapped onto the wave surface both sides.
-	const starCenterS = 2.75;
+	const starCenterS = flagLen / 2;
 	const starCenterT = flagHeight * 0.5;
 	const starRadius = 1.42;
 	const starU = flagU0 + starCenterS;
@@ -1556,7 +1556,7 @@ function buildTruongTien(detailed: boolean): Float32Array {
 				if (i < panels) {
 					const nextTop = archZ((i + 1) / panels);
 					const uNext = nodeU(i + 1);
-					const drawDiagonal = detailed ? i % 2 === 0 : i % 2 === 1;
+					const drawDiagonal = detailed ? i < panels - 1 : i % 2 === 0;
 					if (drawDiagonal) {
 						b.member(
 							[u, v, bottomChordZ + 0.15],
@@ -1572,7 +1572,7 @@ function buildTruongTien(detailed: boolean): Float32Array {
 							PALETTE.steel,
 						);
 					}
-					if (detailed && i > 0) {
+					if (detailed && i > 0 && i < panels - 1) {
 						b.member(
 							[u, v, topZ - 0.2],
 							[uNext, v, bottomChordZ + 0.15],
@@ -1583,15 +1583,17 @@ function buildTruongTien(detailed: boolean): Float32Array {
 				}
 			}
 		}
-		// Transverse cross braces between the two arches.
+		// Keep overhead bracing clear of traffic where the arches meet the deck.
+		const clearance = deckTop + 4;
 		for (let i = 0; i <= panels; i++) {
 			const u = nodeU(i);
 			const topZ = archZ(i / panels);
+			if (topZ < clearance) continue;
 			b.member([u, -trussV, topZ], [u, trussV, topZ], 0.18, PALETTE.steel);
 			if (i < panels) {
 				const uNext = nodeU(i + 1);
 				const nextZ = archZ((i + 1) / panels);
-				const braces = detailed || i % 2 === 0;
+				const braces = nextZ >= clearance && (detailed || i % 2 === 0);
 				if (braces) {
 					b.member(
 						[u, -trussV, topZ],
@@ -1607,13 +1609,6 @@ function buildTruongTien(detailed: boolean): Float32Array {
 					);
 				}
 			}
-			// Cross strut at bottom chord too.
-			b.member(
-				[u, -trussV, bottomChordZ],
-				[u, trussV, bottomChordZ],
-				0.16,
-				PALETTE.steel,
-			);
 		}
 	}
 
@@ -1659,56 +1654,165 @@ function buildTruongTien(detailed: boolean): Float32Array {
 	return b.finish();
 }
 
-/* ------------------------------------------------------------ Quốc Học Huế */
+// Illustrative planting, not mapped tree locations. Share the building draw call.
+function shadeTree(
+	b: MeshBuilder,
+	u: number,
+	v: number,
+	h: number,
+	base = 0,
+): void {
+	const crown = base + h * 0.67;
+	b.cylinder(u, v, base, crown, h * 0.045, h * 0.025, 5, [0.34, 0.24, 0.16], {
+		capTop: false,
+	});
+	b.octa(u, v, crown, h * 0.39, h * 0.33, [0.16, 0.38, 0.18]);
+	if (b.detailed) {
+		b.octa(
+			u + h * 0.15,
+			v,
+			crown + h * 0.06,
+			h * 0.28,
+			h * 0.24,
+			[0.29, 0.5, 0.2],
+		);
+		b.octa(
+			u - h * 0.13,
+			v + h * 0.1,
+			crown,
+			h * 0.27,
+			h * 0.23,
+			[0.2, 0.44, 0.23],
+		);
+	}
+}
+
+// Phước Duyên's seven octagonal storeys, centred on the temple POI.
+// The silhouette and planting are illustrative, not a surveyed site plan.
+function buildThienMu(detailed: boolean): Float32Array {
+	const b = new MeshBuilder(
+		{ oe: 0, on: 0, ue: 1, un: 0, ve: 0, vn: 1 },
+		detailed,
+	);
+	b.cylinder(0, 0, 0, 0.6, 6, 5.7, 8, PALETTE.stone);
+	b.cylinder(0, 0, 0.6, 1, 5, 5, 8, PALETTE.stoneLight);
+	for (let level = 0; level < 7; level++) {
+		const z = 1 + level * 2.7;
+		const r = 4 - level * 0.35;
+		b.cylinder(0, 0, z, z + 2.35, r, r, 8, PALETTE.brick, { capTop: false });
+		b.cylinder(
+			0,
+			0,
+			z + 2.35,
+			z + 2.7,
+			r + 0.36,
+			level === 6 ? 0.45 : r - 0.35,
+			8,
+			PALETTE.stoneLight,
+			{ capBottom: true },
+		);
+		if (!detailed) continue;
+		b.cylinder(0, 0, z + 2.15, z + 2.35, r, r + 0.36, 8, PALETTE.brickDark, {
+			capTop: false,
+		});
+		// Alternate arched niches and small round vents on the flat faces.
+		for (let face = 0; face < 8; face++) {
+			const a = ((face + 0.5) * Math.PI) / 4;
+			const x = Math.cos(a),
+				y = Math.sin(a);
+			const d = r * Math.cos(Math.PI / 8) + 0.025;
+			const point = (u: number, h: number): Vec3 => [
+				x * d - y * u,
+				y * d + x * u,
+				z + h,
+			];
+			const niche = face % 2 === 0;
+			const radius = niche ? 0.48 : 0.2;
+			const normal: Vec3 = [x, y, 0];
+			if (niche)
+				b.quad(
+					point(-radius, 0.15),
+					point(radius, 0.15),
+					point(radius, 1.3),
+					point(-radius, 1.3),
+					PALETTE.gateDark,
+					normal,
+				);
+			const arc = (i: number) =>
+				point(
+					radius * Math.cos((i * Math.PI) / 4),
+					1.3 + radius * Math.sin((i * Math.PI) / 4),
+				);
+			for (let i = 0; i < (niche ? 4 : 8); i++)
+				b.tri(point(0, 1.3), arc(i), arc(i + 1), PALETTE.gateDark, normal);
+		}
+	}
+	b.cylinder(0, 0, 19.9, 21, 0.45, 0.06, 8, PALETTE.gold);
+	for (const side of [-1, 1]) {
+		shadeTree(b, side * 11, -5, 7);
+		shadeTree(b, side * 10, 6, 9);
+		shadeTree(b, side * 7, 11, 8);
+	}
+	return b.finish();
+}
 
 function buildQuocHocHue(detailed: boolean): Float32Array {
 	const b = new MeshBuilder(citadelFrame(0, 0), detailed);
 	const crimson: RGB = [0.64, 0.16, 0.14];
 	const crimsonLight: RGB = [0.74, 0.21, 0.18];
 	const tileRed: RGB = [0.58, 0.22, 0.15];
-	const leafDark: RGB = [0.16, 0.38, 0.18];
-	const leafBright: RGB = [0.24, 0.5, 0.22];
-	const blossom: RGB = [0.88, 0.22, 0.16];
-	const trunk: RGB = [0.34, 0.24, 0.16];
 	const cream: RGB = [0.9, 0.86, 0.76];
 	const windowDark: RGB = [0.14, 0.16, 0.18];
 
+	// School plans give half-spans and the base of each storey.
+	function block(
+		u: number,
+		v: number,
+		base: number,
+		hu: number,
+		hv: number,
+		h: number,
+		color: RGB,
+	) {
+		b.box(u, v, base + h / 2, hu * 2, hv * 2, h, color);
+	}
+
 	// Grounded courtyard terrace (64 x 46 m).
-	b.box(0, 0, 0, 31.5, 22.5, 0.28, PALETTE.stoneLight);
-	b.box(0, -1, 0.28, 29.8, 20.8, 0.08, PALETTE.plaster);
-	// Low crimson perimeter wall along front (south-east facing Lê Lợi).
-	b.box(-19.5, -20.5, 0.28, 10.5, 0.55, 1.9, crimson);
-	b.box(19.5, -20.5, 0.28, 10.5, 0.55, 1.9, crimson);
-	b.box(-19.5, -20.5, 2.18, 10.7, 0.68, 0.26, cream);
-	b.box(19.5, -20.5, 2.18, 10.7, 0.68, 0.26, cream);
+	block(0, 0, 0, 31.5, 22.5, 0.28, PALETTE.stoneLight);
+	block(0, -5, 0.28, 14, 6, 0.08, PALETTE.plaster);
+	// Low crimson perimeter wall along front (gate side).
+	block(-19.5, -20.5, 0.28, 10.5, 0.55, 1.9, crimson);
+	block(19.5, -20.5, 0.28, 10.5, 0.55, 1.9, crimson);
+	block(-19.5, -20.5, 2.18, 10.7, 0.68, 0.26, cream);
+	block(19.5, -20.5, 2.18, 10.7, 0.68, 0.26, cream);
 
 	// Iconic crimson triple-arched main gate with two-tier roof.
-	b.box(0, -20.5, 0.28, 9.2, 1.45, 5.1, crimson);
-	b.box(0, -20.5, 5.38, 9.55, 1.75, 0.36, cream);
-	b.box(0, -20.5, 5.74, 6.2, 1.3, 2.55, crimsonLight);
-	b.box(0, -20.5, 8.29, 6.5, 1.5, 0.3, cream);
-	archedPortal(b, -21.97, 0, 0.28, 4.2, 2.8, 1.65, { frame: cream });
-	archedPortal(b, -21.97, -6.1, 0.28, 2.4, 2.0, 1.0, { frame: cream });
-	archedPortal(b, -21.97, 6.1, 0.28, 2.4, 2.0, 1.0, { frame: cream });
+	block(0, -20.5, 0.28, 9.2, 1.45, 5.1, crimson);
+	block(0, -20.5, 5.38, 9.55, 1.75, 0.36, cream);
+	block(0, -20.5, 5.74, 6.2, 1.3, 2.55, crimsonLight);
+	block(0, -20.5, 8.29, 6.5, 1.5, 0.3, cream);
+	archedPortal(b, -19.05, 0, 0.28, 4.2, 2.8, 1.65, { frame: cream });
+	archedPortal(b, -19.05, -6.1, 0.28, 2.4, 2.0, 1.0, { frame: cream });
+	archedPortal(b, -19.05, 6.1, 0.28, 2.4, 2.0, 1.0, { frame: cream });
 	curvedRoof(b, 0, -20.5, 10.8, 3.0, 5.2, 5.52, 7.1, tileRed, cream, 0.35);
 	curvedRoof(b, 0, -20.5, 7.6, 2.5, 3.4, 8.42, 10.2, tileRed, cream, 0.45);
 	b.octa(0, -20.5, 10.65, 0.42, 0.55, PALETTE.gold);
 
 	// Main two-storey French-Indochinese school building (42 x 11 m).
-	b.box(0, 7.5, 0.28, 21.0, 5.6, 0.65, PALETTE.stone);
-	b.box(0, 7.5, 0.93, 20.6, 5.3, 4.0, crimson);
-	b.box(0, 7.5, 4.93, 21.05, 5.7, 0.35, cream);
-	b.box(0, 7.5, 5.28, 20.6, 5.3, 3.9, crimsonLight);
-	b.box(0, 7.5, 9.18, 21.15, 5.8, 0.38, cream);
+	block(0, 7.5, 0.28, 21.0, 5.6, 0.65, PALETTE.stone);
+	block(0, 7.5, 0.93, 20.6, 5.3, 4.0, crimson);
+	block(0, 7.5, 4.93, 21.05, 5.7, 0.35, cream);
+	block(0, 7.5, 5.28, 20.6, 5.3, 3.9, crimsonLight);
+	block(0, 7.5, 9.18, 21.15, 5.8, 0.38, cream);
 	curvedRoof(b, 0, 7.5, 22.8, 7.1, 13.5, 9.48, 13.3, tileRed, cream, 0.25);
 	// Symmetrical side wings framing the courtyard.
 	for (const side of [-1, 1] as const) {
 		const wx = side * 19.5;
-		b.box(wx, -1.0, 0.28, 4.6, 7.4, 0.55, PALETTE.stone);
-		b.box(wx, -1.0, 0.83, 4.3, 7.1, 3.7, crimson);
-		b.box(wx, -1.0, 4.53, 4.65, 7.45, 0.3, cream);
-		b.box(wx, -1.0, 4.83, 4.3, 7.1, 3.4, crimsonLight);
-		b.box(wx, -1.0, 8.23, 4.7, 7.55, 0.32, cream);
+		block(wx, -1.0, 0.28, 4.6, 7.4, 0.55, PALETTE.stone);
+		block(wx, -1.0, 0.83, 4.3, 7.1, 3.7, crimson);
+		block(wx, -1.0, 4.53, 4.65, 7.45, 0.3, cream);
+		block(wx, -1.0, 4.83, 4.3, 7.1, 3.4, crimsonLight);
+		block(wx, -1.0, 8.23, 4.7, 7.55, 0.32, cream);
 		curvedRoof(b, wx, -1.0, 5.6, 8.4, 1.8, 8.48, 11.4, tileRed, cream, 0.22);
 	}
 
@@ -1716,8 +1820,8 @@ function buildQuocHocHue(detailed: boolean): Float32Array {
 	b.cylinder(0, -6.5, 0.28, 0.72, 0.58, 0.55, 8, PALETTE.stoneLight, {
 		capTop: true,
 	});
-	b.cylinder(0, -6.5, 0.83, 0.11, 0.06, 11.8, 8, cream, { capTop: true });
-	b.box(1.18, -6.5, 10.6, 1.12, 0.04, 1.5, PALETTE.red);
+	b.cylinder(0, -6.5, 0.72, 11.8, 0.11, 0.06, 8, cream, { capTop: true });
+	block(1.18, -6.5, 10.2, 1.12, 0.04, 1.5, PALETTE.red);
 
 	// Facade bays, pilasters, arches & windows (high detail LOD adds rich rhythm).
 	const bayCount = detailed ? 9 : 3;
@@ -1725,16 +1829,16 @@ function buildQuocHocHue(detailed: boolean): Float32Array {
 	for (let i = 0; i < bayCount; i += 1) {
 		const u = -baySpan / 2 + (baySpan * i) / (bayCount - 1);
 		// Ground & upper dark window recesses on front facade.
-		b.box(u, 2.08, 1.5, 0.92, 0.16, 2.35, windowDark);
-		b.box(u, 2.08, 5.9, 0.92, 0.16, 2.25, windowDark);
+		block(u, 2.08, 1.5, 0.92, 0.16, 2.35, windowDark);
+		block(u, 2.08, 5.9, 0.92, 0.16, 2.25, windowDark);
 		if (detailed) {
 			// Cream trim sills, colonnade pilasters, and rear facade windows.
-			b.box(u, 1.98, 1.38, 1.1, 0.18, 0.18, cream);
-			b.box(u, 1.98, 5.78, 1.1, 0.18, 0.18, cream);
-			b.box(u, 1.98, 8.2, 1.1, 0.18, 0.18, cream);
-			b.box(u + 1.95, 2.04, 0.93, 0.24, 0.28, 8.25, cream);
-			b.box(u, 12.92, 1.6, 0.92, 0.16, 2.25, windowDark);
-			b.box(u, 12.92, 6.0, 0.92, 0.16, 2.15, windowDark);
+			block(u, 1.98, 1.38, 1.1, 0.18, 0.18, cream);
+			block(u, 1.98, 5.78, 1.1, 0.18, 0.18, cream);
+			block(u, 1.98, 8.2, 1.1, 0.18, 0.18, cream);
+			block(u + 1.95, 2.04, 0.93, 0.24, 0.28, 8.25, cream);
+			block(u, 12.92, 1.6, 0.92, 0.16, 2.25, windowDark);
+			block(u, 12.92, 6.0, 0.92, 0.16, 2.15, windowDark);
 		}
 	}
 
@@ -1753,14 +1857,9 @@ function buildQuocHocHue(detailed: boolean): Float32Array {
 				[10.5, -10.5],
 			];
 	for (const [tx, ty] of treePositions) {
-		const segs = detailed ? 8 : 5;
-		b.cylinder(tx, ty, 0.28, 0.34, 0.22, 2.8, segs, trunk, { capTop: true });
-		b.cylinder(tx, ty, 2.8, 2.8, 1.9, 1.8, segs, leafDark, { capTop: true });
-		b.cylinder(tx, ty, 4.2, 2.0, 0.55, 1.5, segs, leafBright, { capTop: true });
-		if (detailed) {
-			b.octa(tx + 0.9, ty - 0.5, 4.9, 0.55, 0.45, blossom);
-			b.octa(tx - 0.8, ty + 0.6, 5.1, 0.48, 0.4, blossom);
-		}
+		shadeTree(b, tx, ty, 6, 0.28);
+		if (detailed)
+			b.octa(tx + 0.9, ty - 0.5, 5.35, 0.55, 0.45, [0.88, 0.22, 0.16]);
 	}
 
 	return b.finish();
@@ -1780,6 +1879,8 @@ export function landmarkMesh(id: string, detailed: boolean): Float32Array {
 			return buildKyDai(detailed);
 		case "truong-tien":
 			return buildTruongTien(detailed);
+		case "thien-mu":
+			return buildThienMu(detailed);
 		case "quoc-hoc-hue":
 			return buildQuocHocHue(detailed);
 		default:

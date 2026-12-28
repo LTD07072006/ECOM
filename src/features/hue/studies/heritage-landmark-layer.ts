@@ -12,6 +12,7 @@ export const HERITAGE_LANDMARK_IDS = [
 	"ky-dai",
 	"truong-tien",
 	"quoc-hoc-hue",
+	"thien-mu",
 ] as const;
 
 export type HeritageLandmarkId = (typeof HERITAGE_LANDMARK_IDS)[number];
@@ -25,6 +26,7 @@ export const HERITAGE_LANDMARK_OFFSETS: Record<
 	"ky-dai": { east: 1.7, north: -4 },
 	"truong-tien": { east: 8, north: -6 },
 	"quoc-hoc-hue": { east: 0, north: 0 },
+	"thien-mu": { east: 0, north: 0 },
 };
 
 const EARTH_RADIUS_METRES = 6371008.8;
@@ -38,6 +40,7 @@ const FALLBACK_EXTENTS: Record<
 	"ky-dai": { width: 24, depth: 24, height: 55 },
 	"truong-tien": { width: 403, depth: 8, height: 6 },
 	"quoc-hoc-hue": { width: 64, depth: 46, height: 14 },
+	"thien-mu": { width: 30, depth: 26, height: 21 },
 };
 
 const FOCUS_MAX_ZOOM: Record<HeritageLandmarkId, number> = {
@@ -45,6 +48,7 @@ const FOCUS_MAX_ZOOM: Record<HeritageLandmarkId, number> = {
 	"ky-dai": 18.4,
 	"truong-tien": 17.4,
 	"quoc-hoc-hue": 18.8,
+	"thien-mu": 19.4,
 };
 
 const FOCUS_FALLBACK_ZOOM: Record<HeritageLandmarkId, number> = {
@@ -52,6 +56,7 @@ const FOCUS_FALLBACK_ZOOM: Record<HeritageLandmarkId, number> = {
 	"ky-dai": 17.4,
 	"truong-tien": 16.4,
 	"quoc-hoc-hue": 17.4,
+	"thien-mu": 17.4,
 };
 
 export function isHeritageLandmarkId(
@@ -323,21 +328,62 @@ export function heritageLandmarkMarkerLift(
 
 /* ------------------------------------------------------------- WebGL2 layer */
 
+// Test the support point of the padded local box against each clip plane.
+// A centre-only test drops the bridge while its far end is still on screen.
+function visible(matrix: Float32Array, id: HeritageLandmarkId): boolean {
+	const b = landmarkBounds(id);
+	if (!b) return true;
+	// Coarse-to-fine differences, edge guard and shadow cast opposite LIGHT.
+	const pad = 5;
+	const minX = b.minX - pad - b.maxZ * (0.45 / 0.82);
+	const maxY = b.maxY + pad + b.maxZ * (0.35 / 0.82);
+	for (let row = 0; row < 3; row++) {
+		for (let sign = -1; sign <= 1; sign += 2) {
+			const x = matrix[3] + sign * matrix[row];
+			const y = matrix[7] + sign * matrix[row + 4];
+			const z = matrix[11] + sign * matrix[row + 8];
+			const w = matrix[15] + sign * matrix[row + 12];
+			if (
+				w +
+					x * (x < 0 ? minX : b.maxX + pad) +
+					y * (y < 0 ? b.minY - pad : maxY) +
+					z * (z < 0 ? b.minZ - pad : b.maxZ + pad) <
+				0
+			)
+				return false;
+		}
+	}
+	return true;
+}
+
 const VERTEX_SHADER_SOURCE = `#version 300 es
 layout(location = 0) in vec3 a_position;
 layout(location = 1) in vec3 a_color;
 uniform mat4 u_matrix;
+uniform bool u_shadow;
 out vec3 v_color;
 void main() {
-	gl_Position = u_matrix * vec4(a_position, 1.0);
+ vec3 position = a_position;
+ if (u_shadow) {
+ position.xy -= position.z * vec2(0.45, -0.35) / 0.82;
+ position.z = 0.025;
+ }
+ gl_Position = u_matrix * vec4(position, 1.0);
 	v_color = a_color;
 }`;
 
 const FRAGMENT_SHADER_SOURCE = `#version 300 es
 precision highp float;
 in vec3 v_color;
+uniform bool u_shadow;
 out vec4 out_color;
 void main() {
+ // Screen-door coverage keeps overlapping triangles from accumulating opacity.
+ if (u_shadow) {
+ if (mod(floor(gl_FragCoord.x) + 2.0 * floor(gl_FragCoord.y), 4.0) != 0.0) discard;
+ out_color = vec4(0.15, 0.17, 0.18, 1.0);
+ return;
+ }
 	out_color = vec4(v_color, 1.0);
 }`;
 
@@ -347,13 +393,14 @@ type LayerMap = {
 };
 
 type LayerRenderOptions = {
+	mobile?: boolean;
 	defaultProjectionData?: {
 		mainMatrix?: ArrayLike<number>;
 	};
 };
 
 type GpuMesh = {
-	id: HeritageLandmarkId;
+	detailed: boolean;
 	buffer: WebGLBuffer;
 	vao: WebGLVertexArrayObject;
 	count: number;
@@ -370,8 +417,8 @@ export class HeritageLandmarkLayer {
 	private vertexShader: WebGLShader | null = null;
 	private fragmentShader: WebGLShader | null = null;
 	private matrixLocation: WebGLUniformLocation | null = null;
-	private meshes: GpuMesh[] = [];
-	private detailed: boolean | null = null;
+	private meshes = new Map<HeritageLandmarkId, GpuMesh>();
+	private shadowLocation: WebGLUniformLocation | null = null;
 	private failed = false;
 	private removed = false;
 	private contextLost = false;
@@ -386,8 +433,7 @@ export class HeritageLandmarkLayer {
 			!this.failed &&
 			!this.removed &&
 			!this.contextLost &&
-			this.program !== null &&
-			this.meshes.length > 0
+			this.program !== null
 		);
 	}
 
@@ -414,7 +460,6 @@ export class HeritageLandmarkLayer {
 		this.removed = false;
 		this.contextLost = false;
 		this.failed = false;
-		this.detailed = null;
 		const canvas = gl.canvas;
 		if (canvas && typeof canvas.addEventListener === "function") {
 			canvas.addEventListener(
@@ -460,25 +505,51 @@ export class HeritageLandmarkLayer {
 			return;
 		try {
 			const zoom = this.map.getZoom?.() ?? 0;
-			this.ensureMeshes(gl, heritageLandmarkDetailForZoom(zoom));
-			if (!this.meshes.length) return;
 			const projection = options?.defaultProjectionData?.mainMatrix;
-			if (!projection || projection.length < 16) return;
-			// biome-ignore lint/correctness/useHookAtTopLevel: WebGL's useProgram is not a React hook.
-			gl.useProgram(this.program);
-			// The mesh format is double-sided; never cull either winding.
-			gl.disable(gl.CULL_FACE);
-			for (const mesh of this.meshes) {
-				const sight = sightById(mesh.id);
+			if (!projection || projection.length !== 16) return;
+			const mobile =
+				options.mobile ??
+				("clientWidth" in gl.canvas &&
+					gl.canvas.clientWidth > 0 &&
+					gl.canvas.clientWidth < 640);
+			const visibleMeshes = [];
+			for (const id of HERITAGE_LANDMARK_IDS) {
+				const sight = sightById(id);
 				if (!sight) continue;
 				const matrix = composeLandmarkMatrix(projection, sight.lon, sight.lat);
-				if (this.matrixLocation !== null) {
-					gl.uniformMatrix4fv(this.matrixLocation, false, matrix);
-				}
-				gl.bindVertexArray(mesh.vao);
-				gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+				if (visible(matrix, id)) visibleMeshes.push({ id, matrix });
 			}
-			gl.bindVertexArray(null);
+			if (!visibleMeshes.length) return;
+			const program = gl.getParameter(gl.CURRENT_PROGRAM);
+			const vao = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
+			const buffer = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
+			const cull = gl.isEnabled(gl.CULL_FACE);
+			try {
+				// biome-ignore lint/correctness/useHookAtTopLevel: WebGL method
+				gl.useProgram(this.program);
+				if (cull) gl.disable(gl.CULL_FACE);
+				for (const { id, matrix } of visibleMeshes) {
+					const detailed = mobile
+						? id === "ngo-mon" && zoom >= 17.8
+						: heritageLandmarkDetailForZoom(zoom);
+					const mesh = this.ensureMesh(gl, id, detailed);
+					if (!mesh) continue;
+					gl.uniformMatrix4fv(this.matrixLocation, false, matrix);
+					gl.bindVertexArray(mesh.vao);
+					if (zoom >= 16) {
+						gl.uniform1i(this.shadowLocation, 1);
+						gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+						gl.uniform1i(this.shadowLocation, 0);
+					}
+					gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+				}
+			} finally {
+				gl.bindVertexArray(vao);
+				gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+				if (cull) gl.enable(gl.CULL_FACE);
+				// biome-ignore lint/correctness/useHookAtTopLevel: WebGL method
+				gl.useProgram(program);
+			}
 		} catch (error) {
 			this.failed = true;
 			try {
@@ -517,13 +588,7 @@ export class HeritageLandmarkLayer {
 				throw new Error("Landmark program link failed");
 			}
 			this.matrixLocation = gl.getUniformLocation(program, "u_matrix");
-			this.detailed = null;
-			this.meshes = [];
-			const zoom = this.map?.getZoom?.() ?? 0;
-			this.ensureMeshes(gl, heritageLandmarkDetailForZoom(zoom));
-			if (!this.meshes.length) {
-				throw new Error("No landmark meshes available");
-			}
+			this.shadowLocation = gl.getUniformLocation(program, "u_shadow");
 			return true;
 		} catch (error) {
 			this.disposeResources(gl);
@@ -553,57 +618,43 @@ export class HeritageLandmarkLayer {
 		return shader;
 	}
 
-	private ensureMeshes(gl: WebGL2RenderingContext, detailed: boolean): void {
-		if (this.detailed === detailed && this.meshes.length > 0) return;
-		const previous = this.meshes;
-		const next: GpuMesh[] = [];
-		for (const id of HERITAGE_LANDMARK_IDS) {
-			try {
-				const raw = landmarkMesh(id, detailed);
-				if (!raw || typeof raw.length !== "number") continue;
-				const data = raw instanceof Float32Array ? raw : new Float32Array(raw);
-				if (data.length < 6 || data.length % 6 !== 0) continue;
-				if (typeof gl.createBuffer !== "function") continue;
-				if (typeof gl.createVertexArray !== "function") continue;
-				const buffer = gl.createBuffer();
-				const vao = gl.createVertexArray();
-				if (!buffer || !vao) {
-					if (buffer) gl.deleteBuffer(buffer);
-					if (vao) gl.deleteVertexArray(vao);
-					continue;
-				}
-				gl.bindVertexArray(vao);
-				gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-				gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-				gl.enableVertexAttribArray(0);
-				gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
-				gl.enableVertexAttribArray(1);
-				gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
-				gl.bindVertexArray(null);
-				gl.bindBuffer(gl.ARRAY_BUFFER, null);
-				next.push({
-					id,
-					buffer,
-					vao,
-					count: data.length / 6,
-				});
-			} catch {
-				// One malformed mesh must not hide the other landmarks.
-			}
+	private ensureMesh(
+		gl: WebGL2RenderingContext,
+		id: HeritageLandmarkId,
+		detailed: boolean,
+	): GpuMesh | undefined {
+		const previous = this.meshes.get(id);
+		if (previous?.detailed === detailed) return previous;
+		let buffer: WebGLBuffer | null = null;
+		let vao: WebGLVertexArrayObject | null = null;
+		try {
+			const data = landmarkMesh(id, detailed);
+			if (!data.length || data.length % 6) return previous;
+			buffer = gl.createBuffer();
+			vao = gl.createVertexArray();
+			if (!buffer || !vao) throw new Error("Landmark allocation failed");
+			gl.bindVertexArray(vao);
+			gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+			gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+			gl.enableVertexAttribArray(0);
+			gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+			gl.enableVertexAttribArray(1);
+			gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+
+			const mesh = { detailed, buffer, vao, count: data.length / 6 };
+			this.meshes.set(id, mesh);
+			if (previous) this.disposeMeshResources(gl, [previous]);
+			return mesh;
+		} catch {
+			if (vao) gl.deleteVertexArray(vao);
+			if (buffer) gl.deleteBuffer(buffer);
+			return previous;
 		}
-		if (!next.length && previous.length) {
-			// Keep the last good LOD if a newer mesh set came back empty.
-			this.detailed = detailed;
-			return;
-		}
-		this.meshes = next;
-		this.detailed = detailed;
-		this.disposeMeshResources(gl, previous);
 	}
 
 	private disposeMeshResources(
 		gl: WebGL2RenderingContext,
-		meshes: readonly GpuMesh[],
+		meshes: Iterable<GpuMesh>,
 	): void {
 		for (const mesh of meshes) {
 			try {
@@ -616,9 +667,9 @@ export class HeritageLandmarkLayer {
 	}
 
 	private disposeResources(gl: WebGL2RenderingContext): void {
-		this.disposeMeshResources(gl, this.meshes);
-		this.meshes = [];
-		this.detailed = null;
+		this.disposeMeshResources(gl, this.meshes.values());
+		this.meshes.clear();
+		this.shadowLocation = null;
 		try {
 			if (this.program) gl.deleteProgram(this.program);
 		} catch {
@@ -641,8 +692,8 @@ export class HeritageLandmarkLayer {
 	}
 
 	private detachResourceRefs(): void {
-		this.meshes = [];
-		this.detailed = null;
+		this.meshes.clear();
+		this.shadowLocation = null;
 		this.program = null;
 		this.vertexShader = null;
 		this.fragmentShader = null;

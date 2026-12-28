@@ -57,6 +57,7 @@ import {
 	outOfScopeWardNames,
 	type PublishedStudyData,
 	studyFacts,
+	studyPreviewClaims,
 } from "./study-ai-evidence";
 
 /* ------------------------------------------------------------------- input */
@@ -414,8 +415,14 @@ export async function answerStudyQuestion(
 		0,
 		evidence.wards.length && evidence.centers.length ? 2 : 1,
 	);
-	const facts = scoped.join(" ");
-	input.onFacts?.(facts);
+	const preview =
+		request.consent && input.allowAi && !evidence.centers.length
+			? [
+					evidence.wards.map((ward) => ward.name).join(", ") ||
+						(locale === "vi" ? "Toàn TP. Huế" : "Huế city"),
+				]
+			: scoped;
+	input.onFacts?.(preview.join(" "));
 
 	const fallback = (
 		reason: StudyAiFallbackReason,
@@ -455,25 +462,41 @@ export async function answerStudyQuestion(
 	const prompt = systemPrompt(request.page, locale);
 	const signal = AbortSignal.any(signals);
 
-	// A draft can pair real figures with the wrong metric. Stream only exact
-	// server-rendered claims selected by the model, never arbitrary draft prose.
-	let shown = "";
+	// Draft words select evidence only. Even a valid number can describe the wrong metric.
+	const shown = new Set(preview);
+	let offset = 0;
 	const onText = input.onFacts
 		? (prefix: string) => {
 				if (signal.aborted || prefix.length > 4000) return;
-				if (!prefix.startsWith(shown)) {
-					shown = "";
-					input.onFacts?.(facts);
+				if (!prefix) {
+					offset = 0;
+					return;
 				}
-				for (const line of allowed) {
-					const next = shown ? `${shown} ${line}` : line;
+				const pending = prefix.slice(offset);
+				let start = 0;
+				for (const match of pending.matchAll(/[,;](?=\s)|[.!?](?=\s|$)|\n/gu)) {
+					const statement = pending.slice(start, match.index + 1);
+					start = match.index + 1;
+					offset += statement.length;
 					if (
-						prefix.startsWith(next) &&
-						/\s/u.test(prefix.charAt(next.length))
-					) {
-						shown = next;
-						input.onFacts?.(shown);
-					}
+						statement.length > 500 ||
+						!checkStudyAnswer({
+							answer: statement,
+							citationIds: [],
+							evidence,
+							outOfScopeWards,
+						}).ok
+					)
+						continue;
+					const count = shown.size;
+					for (const claim of studyPreviewClaims(
+						statement,
+						evidence,
+						allowed,
+						locale,
+					))
+						shown.add(claim);
+					if (shown.size > count) input.onFacts?.([...shown].join(" "));
 				}
 			}
 		: undefined;
@@ -517,7 +540,7 @@ export async function answerStudyQuestion(
 		const first = accept(reply);
 		if (first.ok) return first.value;
 
-		if (shown) onText?.("");
+		onText?.("");
 		const repairHint =
 			locale === "vi"
 				? `Bản nháp trước không đạt kiểm chứng (${first.check.problem}: ${first.check.detail}). Hãy viết lại tự nhiên bằng tiếng Việt: chỉ dùng chữ số có trong EVIDENCE JSON (số đếm thông thường hãy viết bằng chữ), không nhắc phường ngoài EVIDENCE.wards khi danh sách đó có phần tử, và chỉ dùng nguồn trong EVIDENCE.citations.`

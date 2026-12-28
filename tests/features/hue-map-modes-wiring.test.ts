@@ -100,7 +100,7 @@ describe("basemap mode plan", () => {
 
 	test("3d stands the ward blocks on the local source and tilts the camera", () => {
 		const plan = hueBasemapPlan("wemap", "3d", base);
-		expect(plan.camera).toEqual({ pitch: 52, bearing: -18 });
+		expect(plan.camera).toEqual({ pitch: 60, bearing: -18 });
 		const wards = plan.extrusions[0] as unknown as LayerSpec;
 		expect(wards.id).toBe("hue-wards-extrusion");
 		// Local GeoJSON, so the blocks survive a basemap failure.
@@ -125,7 +125,7 @@ describe("basemap mode plan", () => {
 			expect(plan.extrusions.map((layer) => layer.id)).toEqual([
 				"hue-wards-extrusion",
 			]);
-			expect(plan.camera.pitch).toBe(52);
+			expect(plan.camera.pitch).toBe(60);
 		}
 	});
 
