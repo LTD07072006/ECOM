@@ -337,7 +337,13 @@ export function HeritageTools({
 				</p>
 			) : (
 				!data.pois && (
-					<p role="status">{vi ? "Đang tải dữ liệu…" : "Loading data…"}</p>
+					<div className="skeleton-stack" role="status">
+						<span className="sr-only">
+							{vi ? "Đang tải dữ liệu…" : "Loading data…"}
+						</span>
+						<div className="skeleton skeleton-field" />
+						<div className="skeleton skeleton-line skeleton-line--short" />
+					</div>
 				)
 			)}
 			{section && (

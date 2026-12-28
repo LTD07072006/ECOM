@@ -1,7 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useLocale } from "@/lib/i18n/provider";
 import {
 	datasetPaths,
@@ -9,6 +9,7 @@ import {
 	hasPublishedDataset,
 	subscribeDataset,
 } from "../dataset-loading";
+import { HueSkeleton } from "../HueSkeleton";
 import type { Data, Dataset } from "../model";
 import { StudyAI } from "./StudyAI";
 import {
@@ -195,6 +196,14 @@ export function Study({
 				reportNextAction: setNextAction,
 			}
 		: null;
+	const loading = (
+		<>
+			<p role="status" className="sr-only">
+				{vi ? "Đang tải dữ liệu Huế…" : "Loading Huế layers…"}
+			</p>
+			<HueSkeleton page={page} />
+		</>
+	);
 	return (
 		<main className="hue-page hue-study" id="main-content" tabIndex={-1}>
 			<header className="study-heading" data-page={page}>
@@ -209,7 +218,11 @@ export function Study({
 							window.dispatchEvent(openEvent);
 							if (!openEvent.defaultPrevented) {
 								document.getElementById("study-ai")?.scrollIntoView({
-									behavior: "smooth",
+									behavior: window.matchMedia(
+										"(prefers-reduced-motion: reduce)",
+									).matches
+										? "instant"
+										: "smooth",
 									block: "start",
 								});
 							}
@@ -260,7 +273,9 @@ export function Study({
 			)}
 			{props && scope ? (
 				<>
-					<Screen {...props} />
+					<Suspense fallback={loading}>
+						<Screen {...props} />
+					</Suspense>
 					<section className="study-section" id="study-ai">
 						<StudyAI page={page} {...props} />
 					</section>
@@ -307,9 +322,7 @@ export function Study({
 					</div>
 				</>
 			) : (
-				<p role="status">
-					{vi ? "Đang tải dữ liệu Huế…" : "Loading Huế layers…"}
-				</p>
+				loading
 			)}
 		</main>
 	);
