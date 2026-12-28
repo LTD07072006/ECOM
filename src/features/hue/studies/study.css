@@ -262,6 +262,34 @@
 	font-size: 0.875rem;
 	color: var(--lane-ink-2);
 }
+@media screen and (max-width: 40rem) {
+	.study-heading {
+		gap: 0.55rem;
+		margin-block-end: 0.6rem;
+	}
+	.study-heading h1 {
+		font-size: clamp(1.2rem, 5.6vw, 1.5rem);
+		text-wrap: balance;
+	}
+	.study-heading .study-actions {
+		width: 100%;
+		gap: 0.375rem;
+	}
+	.study-heading .study-actions :is(a, button) {
+		justify-content: center;
+		flex: 1 1 auto;
+		min-height: 44px;
+		padding: 0.4rem 0.5rem;
+		font-size: 0.875rem;
+	}
+	.hue-study .hue-demo-bar {
+		margin-block-end: 0.65rem;
+	}
+	.hue-study
+		:where(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+		font-size: 1rem;
+	}
+}
 @media (max-width: 58rem) {
 	.study-grid {
 		grid-template-columns: minmax(0, 1fr);
