@@ -372,6 +372,40 @@ main.page {
 }
 
 @media (max-width: 40rem) {
+	main.page {
+		padding: 0 0 calc(5rem + env(safe-area-inset-bottom));
+	}
+	.sheet {
+		border: 0;
+		border-radius: 0;
+		padding: 1.125rem 1rem;
+	}
+	.hero h1 {
+		font-size: 1.375rem;
+		line-height: 1.25;
+	}
+	.lede {
+		font-size: 1rem;
+		line-height: 1.5;
+	}
+	.note {
+		padding: 0.75rem;
+		border: 0;
+		border-inline-start: 3px solid var(--lane-teal-deep);
+		border-radius: 0;
+	}
+	.toc {
+		padding: 0;
+		background: none;
+		border: 0;
+	}
+	.tocList a {
+		align-items: center;
+		min-height: 44px;
+		border-block-end: 1px solid var(--lane-rule);
+		border-radius: 0;
+	}
+
 	.step {
 		padding: var(--space-3) var(--space-3) var(--space-3) 3.1rem;
 	}
