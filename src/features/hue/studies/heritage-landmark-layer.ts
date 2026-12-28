@@ -12,6 +12,7 @@ export const HERITAGE_LANDMARK_IDS = [
 	"ky-dai",
 	"truong-tien",
 	"quoc-hoc-hue",
+	"thien-mu",
 ] as const;
 
 export type HeritageLandmarkId = (typeof HERITAGE_LANDMARK_IDS)[number];
@@ -25,6 +26,7 @@ export const HERITAGE_LANDMARK_OFFSETS: Record<
 	"ky-dai": { east: 1.7, north: -4 },
 	"truong-tien": { east: 8, north: -6 },
 	"quoc-hoc-hue": { east: 0, north: 0 },
+	"thien-mu": { east: 0, north: 0 },
 };
 
 const EARTH_RADIUS_METRES = 6371008.8;
@@ -38,6 +40,7 @@ const FALLBACK_EXTENTS: Record<
 	"ky-dai": { width: 24, depth: 24, height: 55 },
 	"truong-tien": { width: 403, depth: 8, height: 6 },
 	"quoc-hoc-hue": { width: 64, depth: 46, height: 14 },
+	"thien-mu": { width: 30, depth: 26, height: 21 },
 };
 
 const FOCUS_MAX_ZOOM: Record<HeritageLandmarkId, number> = {
@@ -45,6 +48,7 @@ const FOCUS_MAX_ZOOM: Record<HeritageLandmarkId, number> = {
 	"ky-dai": 18.4,
 	"truong-tien": 17.4,
 	"quoc-hoc-hue": 18.8,
+	"thien-mu": 19.4,
 };
 
 const FOCUS_FALLBACK_ZOOM: Record<HeritageLandmarkId, number> = {
@@ -52,6 +56,7 @@ const FOCUS_FALLBACK_ZOOM: Record<HeritageLandmarkId, number> = {
 	"ky-dai": 17.4,
 	"truong-tien": 16.4,
 	"quoc-hoc-hue": 17.4,
+	"thien-mu": 17.4,
 };
 
 export function isHeritageLandmarkId(

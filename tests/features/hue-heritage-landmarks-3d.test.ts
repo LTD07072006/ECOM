@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import {
 	clearHeritageLandmarkCache,
 	composeLandmarkMatrix,
@@ -18,8 +16,6 @@ import {
 	landmarkModelMatrix,
 	multiplyMat4,
 } from "../../src/features/hue/studies/heritage-landmark-layer";
-import { HeritageMap } from "../../src/features/hue/studies/HeritageMap";
-import { openingSights } from "../../src/features/hue/studies/heritage-catalog";
 import { sightById } from "../../src/features/hue/sights-data";
 
 const STUDY_DIR = join(import.meta.dir, "../../src/features/hue/studies");
@@ -28,20 +24,6 @@ const layerSource = readFileSync(
 	join(STUDY_DIR, "heritage-landmark-layer.ts"),
 	"utf8",
 );
-
-function renderMap(locale: "vi" | "en") {
-	return renderToStaticMarkup(
-		createElement(HeritageMap, {
-			locale,
-			selected: null,
-			onSelect: () => {},
-			frame: { sights: openingSights, all: false },
-			onlineBasemap: false,
-			sourceMenuOpen: false,
-			onSourceMenuOpenChange: () => {},
-		}),
-	);
-}
 
 function fakeGl() {
 	const counts: Record<string, number> = {};
@@ -111,7 +93,8 @@ const IDENTITY = new Float64Array([
 describe("heritage landmark geometry helpers", () => {
 	beforeEach(() => clearHeritageLandmarkCache());
 
-	test("only the three local landmarks are recognised and LOD switches at close zoom", () => {
+	test("local landmarks include Thiên Mụ and LOD switches at close zoom", () => {
+		expect(isHeritageLandmarkId("thien-mu")).toBe(true);
 		for (const id of HERITAGE_LANDMARK_IDS) {
 			expect(isHeritageLandmarkId(id)).toBe(true);
 		}
