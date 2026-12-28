@@ -729,6 +729,13 @@
 
 	.filters {
 		max-inline-size: 100%;
+		gap: 0.25rem;
+		scroll-snap-type: x proximity;
+	}
+	.filters button {
+		min-block-size: 2.625rem;
+		scroll-snap-align: start;
+		padding-inline: 0.55rem;
 	}
 
 	.popup {
