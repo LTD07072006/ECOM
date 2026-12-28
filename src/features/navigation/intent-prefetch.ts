@@ -4,6 +4,8 @@
  * cache. Dependency-free so the shell can call it from any client entry.
  */
 
+import { shortStudyPaths } from "./hue-path";
+
 export type PrefetchNetwork =
 	| {
 			saveData?: boolean;
@@ -17,11 +19,8 @@ export type PrefetchNetwork =
  * localized content and survey evidence stay fresh.
  */
 const INTENT_PREFETCH_ROUTES = new Set([
-	"/hue/atlas",
-	"/hue/customers",
-	"/hue/compare",
-	"/hue/fieldwork",
-	"/hue/heritage",
+	...shortStudyPaths,
+	...shortStudyPaths.map((path) => `/hue${path}`),
 ]);
 
 export function isIntentPrefetchRoute(href: string): boolean {

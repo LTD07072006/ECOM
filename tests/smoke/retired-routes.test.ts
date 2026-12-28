@@ -3,7 +3,6 @@ import { NextRequest } from "next/server";
 import { middleware, retiredRouteTarget } from "../../src/middleware";
 
 const retired = [
-	["/", "/hue"],
 	["/customer-research", "/hue/customers"],
 	["/decision", "/hue/compare"],
 	["/investor-guide", "/hue/atlas"],
@@ -34,6 +33,12 @@ describe("retired national routes", () => {
 
 	test("every preserved surface still renders through the shell", async () => {
 		const preserved = [
+			"/",
+			"/atlas",
+			"/customers",
+			"/compare",
+			"/fieldwork",
+			"/heritage",
 			"/hue",
 			"/hue/atlas",
 			"/hue/customers",

@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { shortStudyPaths } from "./src/features/navigation/hue-path";
+
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -10,6 +12,9 @@ const nextConfig = {
   // `.next` lets a running `next start` serve an old HTML manifest with a
   // newer dev asset graph, which produces 400s for every client bundle.
   distDir: process.env.NODE_ENV === "development" ? ".next-dev" : ".next",
+  async rewrites() {
+    return [...shortStudyPaths, "/guide"].map((source) => ({ source, destination: `/hue${source}` }));
+  },
   async headers() {
     return [
       {
@@ -32,9 +37,9 @@ const nextConfig = {
         ],
       },
       {
-        // Keep geolocation denied globally except on /hue/fieldwork where
+        // Keep geolocation denied globally except on both fieldwork paths where
         // user-initiated field GPS capture is explicitly enabled.
-        source: "/((?!hue/fieldwork(?:/|$)).*)",
+        source: "/((?!(?:hue/)?fieldwork(?:/|$)).*)",
         headers: [
           {
             key: "Permissions-Policy",
@@ -44,7 +49,7 @@ const nextConfig = {
         ],
       },
       {
-        source: "/hue/fieldwork",
+        source: "/:prefix(hue)?/fieldwork",
         headers: [
           {
             key: "Permissions-Policy",
