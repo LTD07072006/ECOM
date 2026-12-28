@@ -424,8 +424,10 @@ describe("P1.2 zero-data wards in Atlas", () => {
 			(row) => atlasCellStatus(row, "companies") === "not-recorded-in-sample",
 		);
 		expect(zeroCompanies.map((row) => row.code).sort()).toEqual([
+			"19831",
 			"19873",
 			"20050",
+			"20056",
 			"20071",
 			"20101",
 			"20182",
@@ -445,7 +447,7 @@ describe("P1.2 zero-data wards in Atlas", () => {
 		expect(alleyClass.fill.size).toBe(12);
 
 		const compClass = classifyAtlas(rows, "companies");
-		expect(compClass.notRecorded).toHaveLength(5);
+		expect(compClass.notRecorded).toHaveLength(7);
 		expect(compClass.fill.has("20182")).toBe(false);
 		expect(wardMissingColor).toBeTruthy();
 
