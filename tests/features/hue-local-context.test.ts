@@ -15,6 +15,7 @@ import {
 	hueLocalContextZoom,
 	installLocalContext,
 } from "../../src/features/hue/local-context";
+import { huePmtilesBuildingLayers } from "../../src/features/hue/pmtiles-buildings";
 import type { WemapMap } from "../../src/features/hue/wemap-map";
 
 /**
@@ -158,8 +159,18 @@ describe("local context paint", () => {
 		);
 	});
 
-	test("3D shares the bright palette, since 3D is a camera mode", () => {
-		expect(hueLocalContextPaint("3d")).toEqual(hueLocalContextPaint("light"));
+	test("3D deepens water and grades buildings by reported levels", () => {
+		expect(hueLocalContextPaint("3d").water).not.toBe(
+			hueLocalContextPaint("light").water,
+		);
+		const blocks = layer(
+			hueLocalContextLayerIds.buildingExtrusion,
+			"3d",
+		)?.paint;
+		expect(blocks?.["fill-extrusion-vertical-gradient"]).toBe(true);
+		expect(JSON.stringify(blocks?.["fill-extrusion-color"])).toContain(
+			'"levels"',
+		);
 	});
 });
 
@@ -196,6 +207,16 @@ describe("local context layers", () => {
 		expect(height).toContain(String(hueLocalContextFloorMetres));
 		expect(height).toContain('"levels"');
 		expect(hueLocalContextFloorMetres).toBe(3.2);
+	});
+
+	test("PMTiles distinguishes floor estimates from source heights and excludes unknowns", () => {
+		const blocks = huePmtilesBuildingLayers("3d")[1] as LayerSpec;
+		const height = ["to-number", ["get", "height"], 0];
+		const levels = ["to-number", ["get", "levels"], 0];
+		expect(blocks.filter).toEqual(["any", [">", height, 0], [">", levels, 0]]);
+		const color = blocks.paint?.["fill-extrusion-color"] as unknown[];
+		expect(color.slice(0, 2)).toEqual(["case", ["<=", height, 0]]);
+		expect(color[2]).not.toEqual(color[3]);
 	});
 
 	test("3D mode shows the blocks, every other mode hides them", () => {

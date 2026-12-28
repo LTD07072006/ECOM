@@ -13,9 +13,12 @@
 
 import type { Feature, FeatureCollection, Point } from "geojson";
 import { Protocol } from "pmtiles";
-import type { HueMapMode } from "./hue-basemap";
+import { type HueMapMode, hueBuildingRelief } from "./hue-basemap";
 import type { HueDisplayPolicyResult } from "./hue-display-policy";
-import { hueLocalContextPaint } from "./local-context";
+import {
+	hueLocalContextFloorMetres,
+	hueLocalContextPaint,
+} from "./local-context";
 import type { MapEngine } from "./model";
 import type { WemapMap } from "./wemap-map";
 
@@ -212,19 +215,6 @@ export function applyPmtilesDisplayPolicy(
 	}
 	if (hasLayer(hueDetailLayerIds.pmtilesBuildingExtrusion)) {
 		setVis(hueDetailLayerIds.pmtilesBuildingExtrusion, mode === "3d");
-		setPaint(
-			hueDetailLayerIds.pmtilesBuildingExtrusion,
-			"fill-extrusion-color",
-			[
-				"interpolate",
-				["linear"],
-				["zoom"],
-				15,
-				paint.buildingEdge,
-				18,
-				paint.building,
-			],
-		);
 	}
 	if (hasLayer(hueDetailLayerIds.houseNumbers)) {
 		if (policy.policyActive) {
@@ -277,6 +267,9 @@ export function huePmtilesBuildingLayers(
 	const policy = options.displayPolicy ?? null;
 	const effectiveMode = policy ? policy.effectiveStyle : mode;
 	const paint = hueLocalContextPaint(effectiveMode);
+	const height = ["to-number", ["get", "height"], 0];
+	const levels = ["to-number", ["get", "levels"], 0];
+	const estimated = ["<=", height, 0];
 	const fillHidden =
 		options.surfaceFillsVisible === false || policy?.policyActive === true;
 	return [
@@ -307,30 +300,19 @@ export function huePmtilesBuildingLayers(
 			source: huePmtilesSourceId,
 			"source-layer": sourceLayer,
 			minzoom: 15,
-			filter: [
-				"any",
-				[">", ["to-number", ["coalesce", ["get", "height"], 0]], 0],
-				[">", ["to-number", ["coalesce", ["get", "levels"], 0]], 0],
-			],
+			filter: ["any", [">", height, 0], [">", levels, 0]],
 			layout: { visibility: effectiveMode === "3d" ? "visible" : "none" },
 			paint: {
-				"fill-extrusion-color": [
-					"interpolate",
-					["linear"],
-					["zoom"],
-					15,
-					paint.buildingEdge,
-					18,
-					paint.building,
-				],
-				"fill-extrusion-height": [
-					"case",
-					[">", ["to-number", ["coalesce", ["get", "height"], 0]], 0],
-					["to-number", ["get", "height"]],
-					["*", ["to-number", ["coalesce", ["get", "levels"], 0]], 3.2],
-				],
+				...hueBuildingRelief(
+					[
+						"case",
+						estimated,
+						["*", levels, hueLocalContextFloorMetres],
+						height,
+					],
+					estimated,
+				),
 				"fill-extrusion-base": 0,
-				"fill-extrusion-opacity": 0.85,
 			},
 		},
 	];
@@ -416,19 +398,6 @@ export function installPmtilesBuildings(
 		);
 	}
 	if (map.getLayer(hueDetailLayerIds.pmtilesBuildingExtrusion)) {
-		map.setPaintProperty(
-			hueDetailLayerIds.pmtilesBuildingExtrusion,
-			"fill-extrusion-color",
-			[
-				"interpolate",
-				["linear"],
-				["zoom"],
-				15,
-				paint.buildingEdge,
-				18,
-				paint.building,
-			] as never,
-		);
 		map.setLayoutProperty(
 			hueDetailLayerIds.pmtilesBuildingExtrusion,
 			"visibility",
