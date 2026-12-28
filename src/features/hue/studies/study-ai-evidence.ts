@@ -671,6 +671,98 @@ export function composeStudyReply(
 	return `${facts.join(" ")} ${replyNotice[reason][locale]}`;
 }
 
+export function studyPreviewClaims(
+	statement: string,
+	evidence: StudyAiEvidence,
+	locale: Locale,
+	facts: readonly string[],
+) {
+	const text = fold(statement);
+	const vi = locale === "vi";
+	const n = nf(locale);
+	const claims: string[] = [];
+	const poi = /\b(?:pois?|diem quan tam|dia diem|points? of interest)\b/.test(
+		text,
+	);
+	const industry =
+		text.includes(fold(evidence.industryLabel)) ||
+		(/\b(?:ca phe|cafes?|coffee)\b/.test(text) && evidence.industry === "cafe");
+	const sample =
+		/\b(?:co so|doanh nghiep|cong ty|companies|establishments|businesses)\b/.test(
+			text,
+		);
+	const population = /\b(?:dan so|nguoi|population|residents|people)\b/.test(
+		text,
+	);
+	for (const center of evidence.centers) {
+		if (
+			evidence.centers.length > 1 &&
+			!statement.match(/\b[A-Z]\b/g)?.includes(center.label) &&
+			!(center.name && text.includes(fold(center.name)))
+		)
+			continue;
+		const scope = vi
+			? `Tâm ${center.label}, bán kính ${n.format(center.radiusKm)} km`
+			: `Centre ${center.label}, ${n.format(center.radiusKm)} km radius`;
+		if (poi)
+			claims.push(
+				`${scope}: ${n.format(center.pois)} ${vi ? "POI tính cả mốc" : "POIs including the anchor"}.`,
+			);
+		if (industry)
+			claims.push(
+				`${scope}: ${n.format(center.industry)} ${evidence.industryLabel}.`,
+			);
+		if (sample)
+			claims.push(
+				`${scope}: ${n.format(center.companies)} ${vi ? "cơ sở thuộc mẫu (chưa xác minh)" : "sample establishments (unverified)"}.`,
+			);
+	}
+	if (population || poi || sample) {
+		for (const ward of evidence.wards) {
+			if (
+				!text.includes(fold(ward.name).replace(/^(phuong|xa) /, "")) &&
+				(evidence.centers.length || evidence.wards.length > 1)
+			)
+				continue;
+			if (population && ward.population !== null)
+				claims.push(
+					`${ward.name}: ${n.format(ward.population)} ${vi ? "người" : "people"}.`,
+				);
+			if (poi)
+				claims.push(
+					`${ward.name}: ${n.format(ward.pois)} ${vi ? "POI" : "POIs"}.`,
+				);
+			if (sample)
+				claims.push(
+					`${ward.name}: ${n.format(ward.companies)} ${vi ? "cơ sở thuộc mẫu (chưa xác minh)" : "sample establishments (unverified)"}.`,
+				);
+		}
+		if (!evidence.wards.length && !evidence.centers.length) {
+			const city = vi ? "Toàn TP. Huế" : "Huế city";
+			const { pois, namedPois, companySample } = evidence.totals;
+			if (poi)
+				claims.push(
+					`${city}: ${n.format(pois)} ${vi ? "POI" : "POIs"} (${n.format(namedPois)} ${vi ? "có tên" : "named"}).`,
+				);
+			if (sample)
+				claims.push(
+					`${city}: ${n.format(companySample)} ${vi ? "cơ sở thuộc mẫu (chưa xác minh)" : "sample establishments (unverified)"}.`,
+				);
+		}
+	}
+	if (
+		/\b(?:doanh thu|luong khach|so khach|luu luong|gia thue thi truong|thoi gian di|revenue|footfall|visitor flow|customer counts|market rent|drive times)\b/.test(
+			text,
+		)
+	)
+		claims.push(facts[facts.length - 2]);
+	if (
+		/\b(?:thuc dia|khao sat|kiem chung|fieldwork|survey|on site)\b/.test(text)
+	)
+		claims.push(facts[facts.length - 1]);
+	return claims;
+}
+
 export function studyFacts(evidence: StudyAiEvidence, locale: Locale) {
 	const vi = locale === "vi";
 	const n = nf(locale);
