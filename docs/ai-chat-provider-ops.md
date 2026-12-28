@@ -207,8 +207,8 @@ quyền gọi AI và thứ tự dự phòng. `tests/e2e/ai-admin.spec.ts` dùng 
 `Accept: application/x-ndjson` để nhận các dòng `{ "facts": ... }` nếu có, rồi
 `{ "data": ... }` hoặc `{ "error": ... }`. Khi có đồng ý dùng AI, từng ý trong
 bản nháp chọn dữ kiện do máy chủ tính lại theo phạm vi. Không gửi văn bản
-nháp. Mỗi dòng thay thế bản xem trước; chuỗi rỗng xóa nó khi sửa câu trả lời.
-Nếu không nhận diện được dữ kiện, chỉ có kết quả cuối sau kiểm chứng. Câu trả
+nháp. Bản xem trước bắt đầu bằng phạm vi rồi bổ sung dữ kiện, không lặp lại khi sửa câu trả lời.
+Nếu không nhận diện được dữ kiện, bản xem trước giữ nguyên đến khi có kết quả đã kiểm chứng. Câu trả
 lời ngoài chủ đề trả ngay tại chỗ. Máy chủ thử sửa một lần trước khi dùng quy tắc.
 
 Cấu hình đã scope trong `next.config.ts` gửi `X-Accel-Buffering: no`,

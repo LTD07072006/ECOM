@@ -415,7 +415,14 @@ export async function answerStudyQuestion(
 		0,
 		evidence.wards.length && evidence.centers.length ? 2 : 1,
 	);
-	input.onFacts?.(scoped.join(" "));
+	const preview =
+		request.consent && input.allowAi && !evidence.centers.length
+			? [
+					evidence.wards.map((ward) => ward.name).join(", ") ||
+						(locale === "vi" ? "Toàn TP. Huế" : "Huế city"),
+				]
+			: scoped;
+	input.onFacts?.(preview.join(" "));
 
 	const fallback = (
 		reason: StudyAiFallbackReason,
@@ -456,7 +463,7 @@ export async function answerStudyQuestion(
 	const signal = AbortSignal.any(signals);
 
 	// Draft words select evidence only. Even a valid number can describe the wrong metric.
-	const shown = new Set(scoped);
+	const shown = new Set(preview);
 	let offset = 0;
 	const onText = input.onFacts
 		? (prefix: string) => {
@@ -482,7 +489,12 @@ export async function answerStudyQuestion(
 					)
 						continue;
 					const count = shown.size;
-					for (const claim of studyPreviewClaims(statement, evidence, allowed))
+					for (const claim of studyPreviewClaims(
+						statement,
+						evidence,
+						allowed,
+						locale,
+					))
 						shown.add(claim);
 					if (shown.size > count) input.onFacts?.([...shown].join(" "));
 				}
