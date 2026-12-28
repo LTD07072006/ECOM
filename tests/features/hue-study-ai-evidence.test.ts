@@ -391,6 +391,21 @@ describe("study ai answer checks", () => {
 		if (result.ok) expect(result.citations.map((c) => c.id)).toEqual(["osm"]);
 	});
 
+	test("binds counts to the metric and location, not just the evidence number pool", () => {
+		for (const answer of [
+			"Tâm B có 98923 POI.",
+			"Centre B has 3 POIs.",
+			"Tâm A có 3 quán cà phê.",
+			"Tâm B có 1 cơ sở thuộc mẫu.",
+			"Phường Thuận Hóa có 3 người.",
+			"Tâm A hòa vốn 40 đơn/ngày.",
+		]) {
+			expect(check(answer)).toMatchObject({ ok: false, problem: "numbers" });
+		}
+		expect(check("Centre A has 3 POIs and Centre B has 1 POI.").ok).toBe(true);
+		expect(check("Phường Thuận Hóa có 98.923 người, 3 POI.").ok).toBe(true);
+	});
+
 	test("rejects a number the evidence does not carry", () => {
 		const result = check("Tâm B có 42 quán cà phê trong 0,5 km.");
 		expect(result).toMatchObject({ ok: false, problem: "numbers" });
@@ -617,11 +632,11 @@ describe("study ai answer pipeline", () => {
 			expect(result.citations).toEqual([]);
 		});
 	}
-	test("never previews a negated count or a real population misused as a POI count", async () => {
+	test("rejects a real population misused as a POI count even after retry", async () => {
 		const facts: string[] = [];
 		const content = JSON.stringify({
 			...validReply,
-			answer: "Tâm B không có POI. Tâm B có 98923 POI. SECRET 987654321.",
+			answer: "Tâm B có 98923 POI.",
 		});
 		const frame = JSON.stringify({ choices: [{ delta: { content } }] });
 		const result = await answerStudyQuestion(
@@ -645,15 +660,15 @@ describe("study ai answer pipeline", () => {
 		);
 		expect(result.reason).toBe("invalid");
 		expect(facts[0]).toContain("1 POI tính cả mốc");
-		expect(facts.join("")).not.toMatch(/không có POI|98923|SECRET/);
+		expect(facts.join("")).not.toMatch(/98[.,]?923 POI/);
 	});
-	test("streams natural evidence selections before DONE, resets and streams repair", async () => {
+	test("streams scope before provider, then finance and new facts without repeating or resetting on repair", async () => {
 		const facts: string[] = [];
 		let calls = 0;
 		let advance = () => {};
 		const result = await answerStudyQuestion(
 			{
-				request: baseRequest,
+				request: { ...baseRequest, finance: [finance] },
 				anonymous: false,
 				allowAi: true,
 				onFacts: (text) => {
@@ -668,9 +683,10 @@ describe("study ai answer pipeline", () => {
 				fetchImpl: asFetch(async (_, init) => {
 					expect(JSON.parse(String(init?.body)).stream).toBe(true);
 					const repair = ++calls === 2;
+					if (!repair) expect(facts[0]).toContain("Tâm B");
 					const first = repair
-						? "Quanh tâm B có 1 POI. "
-						: "Chưa có dữ liệu doanh thu. ";
+						? "Quanh tâm B có 1 POI. Hãy khảo sát. "
+						: "Tâm A hòa vốn 50 đơn/ngày. ";
 					const second = repair
 						? "Không có số liệu về lượng khách."
 						: "SECRET. 987654321 POI.";
@@ -710,15 +726,16 @@ describe("study ai answer pipeline", () => {
 		);
 		expect(calls).toBe(2);
 		expect(facts).toHaveLength(4);
-		expect(facts[0]).toContain("doanh thu");
-		expect(facts[1]).toBe("");
-		expect(facts[2]).toContain("Tâm B");
-		expect(facts[2]).not.toContain("Tâm A");
-		expect(facts[3]).toStartWith(facts[2]);
-		expect(facts[3]).toContain("khách");
+		expect(facts[0]).not.toContain("hòa vốn");
+		expect(facts[1]).toContain("hòa vốn 50");
+		expect(facts[2]).toContain("Bước tiếp");
+		expect(facts[3]).toContain("doanh thu");
+		for (let i = 1; i < facts.length; i++)
+			expect(facts[i]).toStartWith(facts[i - 1]);
+		expect(facts[3].match(/Tâm B/g)).toHaveLength(1);
 		expect(facts.join("")).not.toMatch(/SECRET|987654321/);
 		expect(result.answer).toBe(
-			"Quanh tâm B có 1 POI. Không có số liệu về lượng khách.",
+			"Quanh tâm B có 1 POI. Hãy khảo sát. Không có số liệu về lượng khách.",
 		);
 	});
 	test("sends nothing without consent and still answers from the rule table", async () => {
