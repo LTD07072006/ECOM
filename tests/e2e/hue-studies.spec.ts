@@ -228,7 +228,18 @@ for (const [width, height, locale] of [
 					"node/13764151602",
 					"node/9852477504",
 				]);
-				expect((await result.json()).data.aiUsed).toBe(false);
+				expect(result.headers()["content-type"]).toContain(
+					"application/x-ndjson",
+				);
+				const frames = (await result.text())
+					.trim()
+					.split("\n")
+					.map((line) => JSON.parse(line));
+				expect(frames[0].facts).toEqual(expect.any(String));
+				expect(frames.at(-1).data).toMatchObject({
+					aiUsed: false,
+					reason: "no-consent",
+				});
 				await expect(
 					page.locator('.study-ai-live[aria-live="polite"] .study-ai-text'),
 				).toContainText("41");
