@@ -76,6 +76,10 @@ describe("study ai widget", () => {
 		for (const suggestion of studyAiSuggestedQuestions("compare", "vi"))
 			expect(vi).toContain(suggestion.replace(/'/g, "&#x27;"));
 		expect(en).toContain('type="checkbox"');
+		expect(vi).toContain(
+			"Có bao nhiêu quán cà phê trong bán kính 500 m quanh B?",
+		);
+		expect(en).toContain("How many cafés are within 500 m of B?");
 	});
 
 	test("asks without consent from the local rule table, and says so on the button", () => {
@@ -358,6 +362,99 @@ describe("study ai response", () => {
 		expect(readStudyAiAnswer({ ...answer, actions: "none" })).toBeNull();
 	});
 
+	test("receives facts before the final NDJSON frame and times out stalled bodies", async () => {
+		const request = readStudyAiRequest(
+			"compare",
+			"vi",
+			"Hòa vốn?",
+			true,
+			scope,
+		);
+		if (!request) throw new Error("request must build");
+		const facts: string[] = [];
+		let c!: ReadableStreamDefaultController<Uint8Array>;
+		const fetcher = (async () =>
+			new Response(
+				new ReadableStream({
+					start(controller) {
+						c = controller;
+					},
+				}),
+				{ headers: { "Content-Type": "application/x-ndjson" } },
+			)) as unknown as typeof fetch;
+		const pending = askStudyAi(
+			request,
+			fetcher,
+			undefined,
+			undefined,
+			1000,
+			(text) => facts.push(text),
+		);
+		const bytes = new TextEncoder().encode('{"facts":"Huế"}\n');
+		c.enqueue(bytes.slice(0, 13));
+		c.enqueue(bytes.slice(13));
+		await Bun.sleep(10);
+		expect(facts).toEqual(["Huế"]);
+		c.enqueue(
+			new TextEncoder().encode(`${JSON.stringify({ data: answer })}\n`),
+		);
+		c.close();
+		expect((await pending).ok).toBe(true);
+		expect(
+			await askStudyAi(request, fetcher, undefined, undefined, 10, () => {}),
+		).toMatchObject({ timedOut: true });
+	});
+
+	test("surfaces NDJSON error frames and external abort during streaming", async () => {
+		const request = readStudyAiRequest(
+			"compare",
+			"vi",
+			"Hòa vốn?",
+			true,
+			scope,
+		);
+		if (!request) throw new Error("request must build");
+		const errorFetcher = (async () =>
+			new Response(
+				`${JSON.stringify({ facts: "Dữ liệu công bố" })}\n${JSON.stringify({ error: "study-unavailable" })}\n`,
+				{ headers: { "Content-Type": "application/x-ndjson" } },
+			)) as unknown as typeof fetch;
+		expect(
+			await askStudyAi(request, errorFetcher, undefined, undefined, 1000),
+		).toMatchObject({
+			ok: false,
+		});
+
+		const controller = new AbortController();
+		let streamController!: ReadableStreamDefaultController<Uint8Array>;
+		const stalledFetcher = (async () =>
+			new Response(
+				new ReadableStream({
+					start(c) {
+						streamController = c;
+					},
+				}),
+				{ headers: { "Content-Type": "application/x-ndjson" } },
+			)) as unknown as typeof fetch;
+		const pending = askStudyAi(
+			request,
+			stalledFetcher,
+			undefined,
+			controller.signal,
+			5000,
+			(facts) => {
+				if (facts) controller.abort();
+			},
+		);
+		streamController.enqueue(
+			new TextEncoder().encode(
+				`${JSON.stringify({ facts: "Dữ liệu công bố" })}\n`,
+			),
+		);
+		const abortedReply = await pending;
+		expect(abortedReply).toMatchObject({ ok: false });
+		if (!abortedReply.ok) expect(abortedReply.message).toContain("Mất kết nối");
+	});
 	test("posts one question and reports a rate limit or a lost connection", async () => {
 		const calls: { url: string; body: string }[] = [];
 		const request = readStudyAiRequest(

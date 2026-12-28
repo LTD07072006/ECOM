@@ -169,7 +169,7 @@ const vi: WorkspaceCopy = {
 		points: "Điểm dịch vụ, công ty và cơ sở",
 		files: "Tệp dữ liệu",
 	},
-	layersHint: "Bật, tắt từng lớp. Tắt lớp đang chọn sẽ bỏ lựa chọn.",
+	layersHint: "Tắt lớp sẽ bỏ chọn đối tượng trên lớp đó.",
 	layerLabels: {
 		city: "Đường bao thành phố",
 		wards: "Phường, xã",
@@ -197,7 +197,7 @@ const vi: WorkspaceCopy = {
 		emptyHeading: "Chọn một đối tượng",
 		emptyHint:
 			"Bấm vào bản đồ hoặc chọn trong kết quả tìm kiếm để xem dân số, điểm dịch vụ và tọa độ.",
-		hiddenLayer: "Lớp của đối tượng đang tắt, nên lựa chọn được bỏ.",
+		hiddenLayer: "Đã bỏ chọn vì lớp bản đồ này đang tắt.",
 		clear: "Bỏ lựa chọn",
 		unnamed: "Đối tượng chưa có tên",
 		numberUnit: "{count} người",
@@ -316,7 +316,7 @@ const vi: WorkspaceCopy = {
 		off: "Nhãn bổ sung: tắt",
 		toggleAria: "Bật hoặc tắt nhãn lớp dữ liệu bổ sung",
 		overlayNote:
-			"Chỉ bật/tắt nhãn bổ sung của các lớp dữ liệu phân tích (phường/xã, POI, doanh nghiệp, đường, số nhà); không ảnh hưởng chữ vẽ sẵn trong nền raster VIETMAP.",
+			"Chỉ đổi nhãn phường/xã, địa điểm, doanh nghiệp, đường và số nhà. Chữ trên bản đồ nền VIETMAP không đổi.",
 	},
 	basemapMenu: {
 		label: "Nguồn nền",
@@ -425,8 +425,7 @@ const en: WorkspaceCopy = {
 		points: "Service, business and site points",
 		files: "Data files",
 	},
-	layersHint:
-		"Switch each layer on or off. Turning off the selected layer clears the selection.",
+	layersHint: "Turning off a layer clears any selection on it.",
 	layerLabels: {
 		city: "City outline",
 		wards: "Wards and communes",
@@ -453,8 +452,7 @@ const en: WorkspaceCopy = {
 		emptyHeading: "Pick a feature",
 		emptyHint:
 			"Click the map or pick a search result to see population, service points and coordinates.",
-		hiddenLayer:
-			"The layer for this feature is off, so the selection was cleared.",
+		hiddenLayer: "Selection cleared because this layer is off.",
 		clear: "Clear selection",
 		unnamed: "Unnamed feature",
 		numberUnit: "{count} people",
@@ -572,7 +570,7 @@ const en: WorkspaceCopy = {
 		off: "Extra labels: off",
 		toggleAria: "Turn analysis overlay labels on or off",
 		overlayNote:
-			"Toggles analysis overlay labels (wards, POIs, companies, roads, house numbers) only; text baked into VIETMAP raster tiles stays unchanged.",
+			"Only ward, place, business, street and house number labels change. VIETMAP basemap labels stay the same.",
 	},
 	basemapMenu: {
 		label: "Basemap source",

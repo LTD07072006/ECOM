@@ -60,7 +60,7 @@ export function googleMapsConfig(
  * keep the WeMap and MapLibre basemaps.
  */
 export function googleMapsAllowedPath(pathname: string): boolean {
-	return pathname === "/hue" || pathname === "/hue/compare";
+	return ["/", "/compare", "/hue", "/hue/compare"].includes(pathname);
 }
 
 /**

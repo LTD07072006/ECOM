@@ -93,8 +93,7 @@ const copy = {
 		industryNote:
 			"Bộ lọc đang áp: ngành đối thủ nhận diện bằng mã loại OSM, hoặc bằng phân loại thị trường với du lịch (gồm bảo tàng, di tích). Tên điểm không được đọc.",
 		radiusLegend: "Bán kính phân tích",
-		radiusNote:
-			"Bốn mức đề xuất cho một cụm phố: 500 m, 1 km, 2 km, 5 km. Mọi bảng dưới tính đúng bán kính đang chọn.",
+		radiusNote: "Các bảng dùng bán kính bạn chọn: 500 m, 1 km, 2 km hoặc 5 km.",
 		radiusOutside: (value: string) =>
 			`Bán kính đang chọn là ${value} km, ngoài bốn mức đề xuất; bảng vẫn tính đúng giá trị này.`,
 		modeLegend: "Cách hiển thị điểm",
@@ -104,7 +103,7 @@ const copy = {
 			points: "Từng điểm",
 		},
 		modeNote:
-			"Ba cách vẽ cùng một tập điểm. Bản đồ nhiệt và cụm chỉ để nhìn mật độ; muốn mở một điểm có tên thì chọn Từng điểm.",
+			"Bản đồ nhiệt và cụm cho thấy mật độ. Chọn Từng điểm để xem địa điểm có tên.",
 		sourcesLegend: "Lớp điểm trên bản đồ",
 		sourceNote:
 			"Ba nhóm sau là nguồn hút khách giả định, đọc từ nhóm POI và mã loại. Chúng không phải số khách và không chứng minh ai sẽ ghé quán.",
@@ -112,13 +111,12 @@ const copy = {
 			"Di tích, tham quan dùng chung phân loại thị trường du lịch, gồm cả điểm thông tin và đại lý du lịch; không gồm cơ sở thờ tự.",
 		centersLegend: "Hai tâm khảo sát",
 		noCenters:
-			"Chưa có tâm. Trang không tự lấy tâm hình học từ phường đang chọn; hãy đặt tâm bằng một trong hai cách dưới.",
+			"Chưa có tâm. Chọn một trong hai cách bên dưới. Tâm phường không được chọn tự động.",
 		loadExamples: "Tải hai tâm ví dụ công khai",
 		placeFirst: "Đặt tâm A trên bản đồ",
-		placeFirstNote:
-			"Bấm vị trí bạn muốn khảo sát. Có thể nạp A/B mẫu minh họa thay thế; không có tâm nào được tự chọn.",
+		placeFirstNote: "Chọn vị trí trên bản đồ hoặc dùng hai điểm mẫu A/B.",
 		loadExamplesNote:
-			"Hai mốc công khai từ dữ liệu địa điểm, dùng để so sánh; không phải mặt bằng đang cho thuê.",
+			"Hai địa điểm công cộng để so sánh, không phải mặt bằng cho thuê.",
 		armPick: "Đặt tâm bằng cách bấm bản đồ",
 		armPickActive: "Đang chờ bấm trên bản đồ để đặt tâm.",
 		armPickCancel: "Hủy đặt tâm",
@@ -133,17 +131,16 @@ const copy = {
 		extraCenters: (count: number) =>
 			`Có ${count} tâm thừa ngoài hai tâm được tính. Trang này chỉ phân tích hai tâm đầu.`,
 		dropExtras: "Bỏ các tâm thừa",
-		mapHint:
-			"Kéo tâm A hoặc B trên bản đồ để đổi vị trí; số đếm cập nhật theo tâm mới.",
+		mapHint: "Kéo A hoặc B trên bản đồ để cập nhật số đếm.",
 		datasetLine: (pois: string, named: string) =>
 			`Toàn tệp: ${pois} POI, ${named} điểm có tên. Đây là số dòng trước khi lọc, không phải tổng cơ sở đang kinh doanh.`,
 		noPois:
 			"Chưa tải lớp POI nên không đếm được điểm nào. Kiểm tra lại kết nối rồi mở lại trang.",
 		noFootfall:
-			"Chưa có số khách, lưu lượng qua lại hay doanh thu. Mọi con số dưới đây là điểm ghi nhận trong một vòng tròn.",
+			"Đây là số địa điểm ghi nhận trong mỗi vòng, không phải số khách, lưu lượng qua lại hay doanh thu.",
 		countsHeading: "Đếm điểm trong vòng bán kính theo từng tâm",
 		countsNote:
-			"Bảng này đếm cả bốn nguồn ở trên, không phụ thuộc công tắc. Mỗi POI chỉ được tính một lần theo thứ tự ưu tiên: cùng ngành trước, rồi phần lưu trú, trường học và di tích/tham quan còn lại (không trùng lặp). Bản đồ chỉ vẽ các nguồn đang bật, nên số trên bản đồ có thể nhỏ hơn tổng trong bảng.",
+			"Bảng đếm cả bốn nhóm. Mỗi địa điểm chỉ tính một lần, ưu tiên theo thứ tự: cùng ngành, lưu trú, trường học, di tích/tham quan. Bản đồ chỉ hiện nhóm đang bật nên có thể ít điểm hơn.",
 		hotelDedupNote: (
 			label: string,
 			industry: string,
@@ -196,11 +193,10 @@ const copy = {
 		marketGapsShowMore: (n: number) => `Xem thêm (${n} phường, xã)`,
 		marketGapsShowLess: "Thu gọn bảng",
 		hypothesesHeading: "Giả thuyết cần kiểm chứng",
-		hypothesesEmpty:
-			"Chưa có tâm nên chưa có giả thuyết. Đặt hai tâm để so hai vòng cùng bán kính.",
+		hypothesesEmpty: "Đặt hai tâm để so sánh hai khu vực cùng bán kính.",
 		questionsHeading: "Câu hỏi cho khách và chủ quán",
 		questionsNote:
-			"Đây là câu hỏi để hỏi người, không phải số liệu. Bạn có thể ghi chép cục bộ ngay trong ngăn khảo sát thực địa ở đầu trang (cần bật đồng ý lưu cục bộ), hoặc dùng nút Yêu cầu hỗ trợ ở đầu trang nếu cần gửi yêu cầu.",
+			"Đây là câu hỏi khảo sát, không phải số liệu. Để lưu ghi chú trên thiết bị, mở phiếu thực địa ở đầu trang và đồng ý lưu. Để gửi yêu cầu riêng, chọn Yêu cầu hỗ trợ.",
 		writeHeading: "Ghi khảo sát",
 		writeNote:
 			"Mở phiếu cho tâm đang chọn. Bật “Đồng ý lưu trên thiết bị này” để giữ phiếu sau khi tải lại trang.",
@@ -246,7 +242,7 @@ const copy = {
 			"The active filter: a competitor is recognised by OSM kind code, or by the tourism market category (museums and landmarks included). A point's name is never read.",
 		radiusLegend: "Analysis radius",
 		radiusNote:
-			"Four radii for a street cluster: 500 m, 1 km, 2 km, 5 km. Every table below uses the radius you pick.",
+			"All tables use your selected radius: 500 m, 1 km, 2 km or 5 km.",
 		radiusOutside: (value: string) =>
 			`The selected radius is ${value} km, outside the four proposed steps; the tables still use it.`,
 		modeLegend: "How points are drawn",
@@ -256,7 +252,7 @@ const copy = {
 			points: "Single points",
 		},
 		modeNote:
-			"Three ways to draw the same set. Heat and clusters only show density; switch to Single points to open a named place.",
+			"Heat and clusters show density. Select Single points to open a named place.",
 		sourcesLegend: "Point layers on the map",
 		sourceNote:
 			"The last three are assumed attraction sources, read from the POI group and kind code. They are not visitor counts and do not prove anyone will come.",
@@ -264,13 +260,12 @@ const copy = {
 			"Heritage and attractions follow the shared tourism category, which also holds information points and travel agencies; places of worship are not included.",
 		centersLegend: "Two survey centres",
 		noCenters:
-			"No centre yet. The page never takes a geometric centre from the selected ward; place one of the two ways below.",
+			"Choose a centre below. The ward centre isn’t selected automatically.",
 		loadExamples: "Load the two public example centres",
 		placeFirst: "Place centre A on the map",
-		placeFirstNote:
-			"Click the location you want to study. You can load example A/B instead; no centre is selected automatically.",
+		placeFirstNote: "Pick a location on the map or use sample points A and B.",
 		loadExamplesNote:
-			"Two public places from the POI file, used as comparison anchors; not premises that are for rent.",
+			"These two public places are examples, not rental listings.",
 		armPick: "Place a centre by clicking the map",
 		armPickActive: "Waiting for a click on the map to place the centre.",
 		armPickCancel: "Cancel placing a centre",
@@ -286,17 +281,16 @@ const copy = {
 		extraCenters: (count: number) =>
 			`${count} extra centre(s) sit outside the two this page analyses. Only the first two are counted.`,
 		dropExtras: "Drop the extra centres",
-		mapHint:
-			"Drag centre A or B on the map to move it; the counts follow the new position.",
+		mapHint: "Drag A or B on the map to update the counts.",
 		datasetLine: (pois: string, named: string) =>
 			`Whole file: ${pois} POIs, ${named} with a name. These are rows before any filter, not the number of businesses open today.`,
 		noPois:
 			"The POI layer is not loaded, so nothing can be counted. Check the connection and open the page again.",
 		noFootfall:
-			"No visitor count, passing traffic or revenue. Every figure below is a recorded point inside one circle.",
+			"Figures count recorded places in each circle, not visitors, passing traffic or revenue.",
 		countsHeading: "Points inside the radius, per centre",
 		countsNote:
-			"This table counts all four sources above, whatever the switches say. Each POI is counted once in priority order: same industry first, then remaining lodging, schools, and heritage/attractions (disjoint buckets). The map draws only the sources switched on, so its figure can be smaller than the table's total.",
+			"The table counts all four groups. Each place counts once, in this order: same industry, lodging, schools, then heritage and attractions. The map may show fewer places because it shows only active groups.",
 		hotelDedupNote: (
 			label: string,
 			industry: string,
@@ -351,11 +345,10 @@ const copy = {
 		marketGapsShowMore: (n: number) => `Show all (${n} wards)`,
 		marketGapsShowLess: "Show fewer",
 		hypothesesHeading: "Hypotheses to test",
-		hypothesesEmpty:
-			"No centre yet, so no hypothesis. Set two centres to compare two circles at one radius.",
+		hypothesesEmpty: "Set two centres to compare areas at the same radius.",
 		questionsHeading: "Questions for customers and owners",
 		questionsNote:
-			"These are questions to ask people, not figures. You can record notes locally in the consent-gated survey drawer at the top of this page, or use the Support Request button in the header to send a separate support request.",
+			"These are survey questions, not figures. To save notes on this device, open the field survey at the top and agree to local storage. For separate help, select Support Request.",
 		writeHeading: "Write a survey",
 		writeNote:
 			"Open a form for the selected centre. Enable local storage to keep records after reloading.",

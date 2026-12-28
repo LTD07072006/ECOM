@@ -174,7 +174,16 @@ test("Huế AI drawer opens from launcher or hue:open-ai and answers via grounde
 	const payload = result.request().postDataJSON();
 	expect(payload.page).toBe("map");
 	expect(payload.consent).toBe(false);
-	expect((await result.json()).data.aiUsed).toBe(false);
+	expect(result.headers()["content-type"]).toContain("application/x-ndjson");
+	const frames = (await result.text())
+		.trim()
+		.split("\n")
+		.map((line) => JSON.parse(line));
+	expect(frames[0].facts).toEqual(expect.any(String));
+	expect(frames.at(-1).data).toMatchObject({
+		aiUsed: false,
+		reason: "no-consent",
+	});
 	await expect(
 		drawer.locator('.study-ai-live[aria-live="polite"] .study-ai-text'),
 	).toBeVisible();

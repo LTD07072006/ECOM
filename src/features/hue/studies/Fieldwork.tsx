@@ -125,11 +125,11 @@ const copy = {
 		corridorHeading: "Thứ tự điểm dừng & khảo sát",
 
 		corridorLede:
-			"Hình học cầu lấy từ các đoạn đường cùng tên trong lớp đường, gồm cả đường dẫn lên cầu.",
+			"Bản đồ ghép các đoạn đường cùng tên để vẽ cầu, kể cả đường dẫn.",
 		roadsGate: "Chưa tải lớp đường nên chưa đọc được cầu, phố và kiệt.",
 		roadsGateAction: "Tải lớp đường",
 		poisGate: "Chưa tải lớp điểm nên chưa đếm được điểm quanh đầu cầu.",
-		noCorridors: "Lớp đường không có hình học cho cầu nào trong danh sách.",
+		noCorridors: "Không có dữ liệu đường cho các cầu trong danh sách.",
 		missingBridges: (names: string) =>
 			`Thiếu hình học: ${names}. Các cầu này chưa có đoạn đường tương ứng trong lớp đường OSM (ví dụ Cầu Bạch Hổ / cầu đường sắt).`,
 		span: "Khoảng cách thẳng",
@@ -152,7 +152,7 @@ const copy = {
 		poiTotal: "Toàn bộ điểm",
 		poiNamed: "Trong đó có tên",
 		poiNote:
-			"Số đếm gồm cả POI không tên. Chỉ POI có tên được gợi ý làm điểm dừng.",
+			"Số đếm gồm cả địa điểm không tên. Chỉ địa điểm có tên mới được gợi ý làm điểm dừng.",
 		candidateHeading: "Gợi ý điểm dừng",
 		candidateAdd: "Thêm",
 		candidateAdded: "Đã thêm",
@@ -161,8 +161,7 @@ const copy = {
 		selectionAdd: "Thêm điểm đang chọn trên bản đồ",
 		selectionNone: "Chưa chọn điểm nào có tên trên bản đồ.",
 		planHeading: "Điểm dừng theo thứ tự",
-		planEmpty:
-			"Chưa có điểm dừng. Thêm từ gợi ý hoặc từ bản đồ; thứ tự là thứ tự đi thực địa.",
+		planEmpty: "Thêm điểm dừng từ gợi ý hoặc bản đồ theo thứ tự khảo sát.",
 		planMissing: (count: string) =>
 			`${count} điểm đã lưu không còn trong lớp điểm đang tải nên không hiện.`,
 		planFull: (limit: number) => `Đã đủ ${limit} điểm; bỏ bớt trước khi thêm.`,
@@ -348,13 +347,13 @@ const copy = {
 		mapLabel: "Map of the bridge corridor and fieldwork stops",
 		corridorHeading: "Choose a bridge and its two ends",
 		corridorLede:
-			"Bridge geometry comes from the same-named road segments in the loaded roads layer, approaches included.",
+			"The map traces each bridge along road segments with the same name, including approaches.",
 		roadsGate:
 			"The roads layer is not loaded, so bridges, streets and alleys cannot be read.",
 		roadsGateAction: "Load the roads layer",
 		poisGate:
 			"The point layer is not loaded, so nothing can be counted around the bridge ends.",
-		noCorridors: "No bridge in the list has geometry in the road layer.",
+		noCorridors: "No road data is available for the listed bridges.",
 		missingBridges: (names: string) =>
 			`No geometry for: ${names}. These bridges have no matching road-network segment in the OSM road layer (e.g. Bạch Hổ / railway bridge); nothing is measured or inferred.`,
 		span: "Straight span",
@@ -377,7 +376,7 @@ const copy = {
 		poiTotal: "All points",
 		poiNamed: "Of which named",
 		poiNote:
-			"Counts include unnamed POIs. Only named POIs are suggested as stops.",
+			"Counts include unnamed places. Only named places appear as suggested stops.",
 		candidateHeading: "Suggested stops",
 		candidateAdd: "Add",
 		candidateAdded: "Added",
@@ -387,7 +386,7 @@ const copy = {
 		selectionNone: "No named point selected on the map.",
 		planHeading: "Stops in order",
 		planEmpty:
-			"No stops yet. Add one from the suggestions or the map; the order is the driving order.",
+			"Add stops from the suggestions or map in the order you plan to visit.",
 		planMissing: (count: string) =>
 			`${count} saved stops are not in the loaded point layer and stay hidden.`,
 		planFull: (limit: number) =>

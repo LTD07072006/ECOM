@@ -1901,6 +1901,13 @@ export function HeritageMap({
 			aria-label={locale === "vi" ? "Bản đồ địa danh Huế" : "Huế sight map"}
 		>
 			<div ref={mapHostRef} className={styles.mapHost} />
+			{status === "loading" && (
+				<div role="status" className="hue-renderer-loading">
+					<span className="sr-only">
+						{locale === "vi" ? "Đang tải bản đồ…" : "Loading map…"}
+					</span>
+				</div>
+			)}
 
 			{weMapFailed ? (
 				<div

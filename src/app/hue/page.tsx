@@ -5,6 +5,7 @@ import { datasetPreloadUrls } from "@/features/hue/dataset-loading";
 import { layerVersion } from "@/features/hue/dataset-version";
 import { googleMapsConfig } from "@/features/hue/google-maps";
 import { vietmapClientAvailability } from "@/features/hue/vietmap";
+import { wemapStyleUrl } from "@/features/map/wemap-basemap";
 import { wemapMapToken } from "@/features/site-visit/wemap-config";
 import { HueWorkspace } from "../../features/hue/HueWorkspace";
 import { getLocale } from "../../lib/i18n/server";
@@ -25,6 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function HuePage() {
 	const [version, request] = await Promise.all([layerVersion(), headers()]);
+	const onlineBasemap = Boolean(wemapMapToken());
 	const google = googleMapsConfig();
 	const vietmap = vietmapClientAvailability();
 	// Client transitions already have a shared layer cache; hints would bypass it.
@@ -34,7 +36,15 @@ export default async function HuePage() {
 			: [];
 	return (
 		<>
-			{/* Match fetch credentials so hydration reuses both boundary responses. */}
+			{/* Start the configured default style alongside SDK startup. */}
+			{onlineBasemap && preload.length > 0 && (
+				<link
+					rel="preload"
+					as="fetch"
+					crossOrigin="anonymous"
+					href={wemapStyleUrl}
+				/>
+			)}
 			{preload.map((href) => (
 				<link
 					key={href}
@@ -46,7 +56,7 @@ export default async function HuePage() {
 			))}
 			<HueWorkspace
 				version={version}
-				onlineBasemap={Boolean(wemapMapToken())}
+				onlineBasemap={onlineBasemap}
 				vietmapAvailable={vietmap.tilemapAvailable}
 				// Off by default: the reader still opts in before any Google request.
 				googleMaps={

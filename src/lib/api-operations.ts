@@ -348,8 +348,22 @@ export async function observeApi(
 		response = error("The service is temporarily unavailable.", 503);
 	}
 	if (privateResponse || route === "internal" || route === "internal_auth") {
-		response.headers.set("Cache-Control", "private, no-store");
-		response.headers.set("Vary", "Authorization, Cookie");
+		const cache = response.headers.get("Cache-Control");
+		response.headers.set(
+			"Cache-Control",
+			cache?.includes("private") && cache.includes("no-store")
+				? cache
+				: "private, no-store",
+		);
+		const vary = new Set(
+			(response.headers.get("Vary") ?? "")
+				.split(",")
+				.map((value) => value.trim())
+				.filter(Boolean),
+		);
+		vary.add("Authorization");
+		vary.add("Cookie");
+		response.headers.set("Vary", [...vary].join(", "));
 	} else if (!response.headers.has("Cache-Control")) {
 		response.headers.set("Cache-Control", "no-store");
 	}

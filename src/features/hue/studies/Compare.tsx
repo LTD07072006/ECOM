@@ -360,7 +360,7 @@ const copy = {
 		verdictDemoCaveat:
 			"Lưu ý mốc mẫu: A (Cà phê Chân Cầu) và B (Mọt) là điểm công cộng tham chiếu, chưa có bằng chứng đang cho thuê.",
 		verdictGeneralCaveat:
-			"Các điểm trên bản đồ là vị trí sàng lọc tham chiếu, không phải xác nhận mặt bằng đang cho thuê hay giá thuê thực tế.",
+			"Các điểm chỉ để tham khảo, không xác nhận có mặt bằng cho thuê hay giá thuê thực tế.",
 		verdictWhyBtn: "Xem nguyên nhân",
 		verdictTryReversalBtn: "Thử cấu hình đảo hạng",
 		verdictFieldworkBtn: "Chuyển sang Thực địa",
@@ -407,7 +407,7 @@ const copy = {
 		whyPercentile: "Bách phân vị (trước / sau làm tròn)",
 		whyContribution: "Đóng góp vào tổng",
 		whyInvertedNote:
-			"Trục Cạnh tranh đã đảo chiều: ít điểm cùng ngành hơn → điểm cao hơn.",
+			"Càng ít điểm cùng ngành được ghi nhận, điểm cạnh tranh càng cao.",
 		whyWardComparisonTitle:
 			"Phân bổ theo phường (phần dùng chung vs. phần khác nhau)",
 		whySharedWards: "Phường dùng chung giữa các điểm",
@@ -851,7 +851,7 @@ const copy = {
 		verdictDemoCaveat:
 			"Demo benchmark note: A (Chân Cầu café) and B (Mọt) are public reference landmarks, not confirmed rental listings.",
 		verdictGeneralCaveat:
-			"Pinned locations are screening coordinates only, not confirmed rental listings or market lease quotes.",
+			"Pins are for reference only. They don’t confirm availability or rent.",
 		verdictWhyBtn: "Why this score",
 		verdictTryReversalBtn: "Try rank-reversal setup",
 		verdictFieldworkBtn: "Send to Fieldwork",
@@ -898,7 +898,7 @@ const copy = {
 		whyPercentile: "Percentile (unrounded / display)",
 		whyContribution: "Weighted contribution",
 		whyInvertedNote:
-			"Competition axis is inverted: fewer recorded same-industry places → higher percentile.",
+			"Fewer recorded places in the same industry mean a higher competition percentile.",
 		whyWardComparisonTitle: "Ward coverage (shared vs. differing components)",
 		whySharedWards: "Wards shared by compared sites",
 		whySharedWardsNone:

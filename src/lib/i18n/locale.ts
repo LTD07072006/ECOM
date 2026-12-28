@@ -1,3 +1,5 @@
+import { isShortHuePath } from "../../features/navigation/hue-path";
+
 export const LOCALES = ["vi", "en"] as const;
 
 export type Locale = (typeof LOCALES)[number];
@@ -59,7 +61,7 @@ export function defaultLocaleForPath(pathname: string): Locale {
 		return DEFAULT_INTERNAL_LOCALE;
 	// The Huế atlas is field work with local ward names in the data itself, so a
 	// first visit opens in Vietnamese; a stored or ?lang= choice still wins.
-	if (/^\/hue(?:\/|$)/.test(pathname)) return "vi";
+	if (isShortHuePath(pathname) || /^\/hue(?:\/|$)/.test(pathname)) return "vi";
 	return DEFAULT_PUBLIC_LOCALE;
 }
 

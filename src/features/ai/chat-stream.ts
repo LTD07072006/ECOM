@@ -21,7 +21,7 @@ export async function* chatLines(body: ReadableStream<Uint8Array>) {
 }
 
 // Only publish the first JSON field, never reasoning, citations or raw JSON.
-function answerPrefix(raw: string) {
+export function answerPrefix(raw: string) {
 	const part = /^\s*\{\s*"answer"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(raw)?.[1];
 	if (!part) return "";
 	try {

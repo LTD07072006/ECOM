@@ -1,14 +1,14 @@
+import { chatPermissions } from "../../../../features/ai/chat-permissions";
 import { chatAccess } from "../../../../features/ai/investor-chat";
+import {
+	coordinatesOf,
+	pointProperties,
+} from "../../../../features/hue/points";
 import {
 	answerStudyQuestion,
 	publishedStudyData,
 	studyAiBodySchema,
 } from "../../../../features/hue/studies/study-ai-server";
-import { chatPermissions } from "../../../../features/ai/chat-permissions";
-import {
-	coordinatesOf,
-	pointProperties,
-} from "../../../../features/hue/points";
 import { boundedQuery, observeApi } from "../../../../lib/api-operations";
 import { error, json, readBoundedJson } from "../../../../lib/http";
 
@@ -65,11 +65,70 @@ export function POST(request: Request) {
 				centers.push(p);
 			}
 			const { redactedKinds, ...studyRequest } = parsed.data;
-			const data = await answerStudyQuestion({
+			const input = {
 				request: { ...studyRequest, scope: { ...studyRequest.scope, centers } },
 				redactedKinds,
 				allowAi: access !== "unavailable",
 				anonymous: identity === null,
+			};
+			if (request.headers.get("accept")?.includes("application/x-ndjson")) {
+				const abort = new AbortController();
+				const signal = AbortSignal.any([request.signal, abort.signal]);
+				const encoder = new TextEncoder();
+				let ended = false;
+				const stream = new ReadableStream<Uint8Array>({
+					start(streamController) {
+						const close = () => {
+							if (ended) return;
+							ended = true;
+							try {
+								streamController.close();
+							} catch {
+								// Already cancelled by the client.
+							}
+						};
+						const emit = (value: unknown) => {
+							if (!ended && !signal.aborted)
+								streamController.enqueue(
+									encoder.encode(`${JSON.stringify(value)}\n`),
+								);
+						};
+						signal.addEventListener("abort", close, { once: true });
+						if (signal.aborted) {
+							close();
+							return;
+						}
+						void answerStudyQuestion(
+							{
+								...input,
+								signal,
+								onFacts: (facts) => emit({ facts }),
+							},
+							{ readPublished: async () => layers },
+						)
+							.then((data) => emit({ data }))
+							.catch(() => emit({ error: "study-unavailable" }))
+							.finally(() => {
+								signal.removeEventListener("abort", close);
+								close();
+							});
+					},
+					cancel() {
+						abort.abort();
+					},
+				});
+				return new Response(stream, {
+					headers: {
+						"Content-Type": "application/x-ndjson; charset=utf-8",
+						"Cache-Control": "private, no-store, no-transform",
+						"X-Accel-Buffering": "no",
+						"CDN-Cache-Control": "no-store",
+						Vary: "Accept",
+					},
+				});
+			}
+			const data = await answerStudyQuestion({
+				...input,
 				signal: request.signal,
 			}).catch(() => null);
 			if (!data) return error("Bộ lớp Huế đang không đọc được.", 503);

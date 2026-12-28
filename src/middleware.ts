@@ -22,7 +22,6 @@ import {
  * API routes such as `/api/decision` are backend and stay reachable.
  */
 const RETIRED_ROUTE_TARGETS: Readonly<Record<string, string>> = {
-	"/": "/hue",
 	"/customer-research": "/hue/customers",
 	"/decision": "/hue/compare",
 	"/investor-guide": "/hue/atlas",

@@ -52,6 +52,7 @@ const nf = (locale: Locale) =>
 
 import { matchesIndustry } from "../competition";
 import { sharedDefinitions } from "../market-metrics";
+
 const labels = ["A", "B", "C"];
 
 /* ------------------------------------------------------------------ centres */
@@ -617,12 +618,17 @@ export function checkStudyAnswer(input: {
 /* ---------------------------------------------------------------- fallback */
 
 export type StudyReplyReason =
+	| "pending"
 	| "no-consent"
 	| "unavailable"
 	| "outage"
 	| "invalid";
 
 const replyNotice: Record<StudyReplyReason, Record<Locale, string>> = {
+	pending: {
+		vi: "Tóm tắt từ dữ liệu công bố:",
+		en: "Summary from published data:",
+	},
 	"no-consent": {
 		vi: "Chưa đồng ý gửi bảng tổng hợp cho nhà cung cấp AI, nên câu trả lời dưới đây được tổng hợp trực tiếp từ dữ liệu công bố.",
 		en: "You have not agreed to send the summary to an AI provider, so the answer below summarizes the published data directly.",
@@ -651,6 +657,10 @@ export function composeStudyReply(
 	locale: Locale,
 	reason: StudyReplyReason,
 ): string {
+	return `${replyNotice[reason][locale]} ${studyFacts(evidence, locale).join(" ")}`;
+}
+
+export function studyFacts(evidence: StudyAiEvidence, locale: Locale) {
 	const vi = locale === "vi";
 	const n = nf(locale);
 	const parts: string[] = [];
@@ -740,5 +750,5 @@ export function composeStudyReply(
 	};
 
 	parts.push(next[evidence.page][locale]);
-	return `${replyNotice[reason][locale]} ${parts.join(" ")}`;
+	return parts;
 }

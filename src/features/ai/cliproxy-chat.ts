@@ -17,6 +17,7 @@ type ClipProxyChatCompletionInput = {
 	fetchImpl?: typeof fetch;
 	timeoutMs?: number;
 	totalBudgetMs?: number;
+	onText?: (text: string) => void;
 };
 
 /**
@@ -63,5 +64,6 @@ export async function runClipProxyChatCompletion(
 		timeoutMs:
 			input.timeoutMs ?? (onlyGlm ? DEFAULT_TOTAL_BUDGET_MS : undefined),
 		totalBudgetMs: input.totalBudgetMs,
+		onText: input.onText,
 	});
 }

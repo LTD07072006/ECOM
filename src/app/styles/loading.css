@@ -1,3 +1,5 @@
+@import "./hue-loading.css";
+
 /* Route loading skeletons. A placeholder keeps the dimensions of the content it
    replaces, so the swap does not move the page underneath the reader. */
 
