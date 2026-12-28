@@ -225,6 +225,36 @@
 		min-block-size: 2.75rem;
 	}
 
+	/* Keep a full-size radio target, but leave more canvas above the strip. */
+	.hue-map-first .hue-stage .hue-map-modes {
+		inset-inline: 0.5rem;
+		max-inline-size: 26rem;
+		margin-inline: auto;
+	}
+
+	.hue-map-first .hue-stage .hue-map-modes-list {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		min-inline-size: 0;
+		gap: 0.375rem;
+	}
+
+	.hue-map-first .hue-stage .hue-map-mode {
+		min-block-size: 2.75rem;
+		align-content: center;
+		padding: 0.125rem 0;
+	}
+
+	.hue-map-first .hue-stage .hue-map-mode-thumb {
+		inline-size: 2rem;
+		block-size: 1rem;
+		min-block-size: 1rem;
+	}
+
+	.hue-map-first .hue-stage .hue-map-mode-name {
+		overflow-wrap: anywhere;
+	}
+
 	.hue-map-modes-status,
 	.hue-map-modes-note {
 		display: none;
