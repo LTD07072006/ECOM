@@ -8,6 +8,7 @@ import {
 	prefetchNetwork,
 	shouldIntentPrefetch,
 } from "../features/navigation/intent-prefetch";
+import { hueNavHref, isShortHuePath } from "../features/navigation/hue-path";
 import { useI18n } from "../lib/i18n/provider";
 import { LocaleSwitcher } from "../lib/i18n/switcher";
 
@@ -112,6 +113,7 @@ export function SiteHeader() {
 	const { t, locale } = useI18n();
 	const router = useRouter();
 	const pathname = usePathname() ?? "/";
+	const home = hueNavHref(pathname, "/hue");
 
 	const [pendingNav, setPendingNav] = useState<{
 		from: string;
@@ -137,12 +139,15 @@ export function SiteHeader() {
 		["/hue/fieldwork", "Thực địa", "Fieldwork"],
 		["/hue/heritage", "Bản sắc Huế", "Huế heritage"],
 	].map(([href, vi, en]) => ({
-		href,
+		href: hueNavHref(pathname, href),
 		label: locale === "vi" ? vi : en,
-		current: pathname === href,
+		current: pathname === hueNavHref(pathname, href),
 	}));
-	const isHueRoute = pathname === "/hue" || pathname.startsWith("/hue/");
-	const isHeritage = pathname === "/hue/heritage";
+	const isHueRoute =
+		isShortHuePath(pathname) ||
+		pathname === "/hue" ||
+		pathname.startsWith("/hue/");
+	const isHeritage = pathname === hueNavHref(pathname, "/hue/heritage");
 	const handleNavigateStart = (href: string) => {
 		setPendingNav({ from: pathname, to: href });
 	};
@@ -175,7 +180,7 @@ export function SiteHeader() {
 			<header className="site-header site-header--public">
 				<div className="site-header-inner">
 					<Link
-						href="/hue"
+						href={home}
 						className="site-brand"
 						prefetch={false}
 						onPointerDown={(event) => {
@@ -187,10 +192,10 @@ export function SiteHeader() {
 								!event.altKey &&
 								!prefetchNetwork()?.saveData
 							) {
-								router.prefetch("/hue");
+								router.prefetch(home);
 							}
 						}}
-						onClick={() => handleNavigateStart("/hue")}
+						onClick={() => handleNavigateStart(home)}
 					>
 						<svg
 							className="site-brand-mark"

@@ -9,10 +9,12 @@
  * No key, alias or gateway URL is ever returned: only a model name reaches the
  * response, and an error never echoes a coordinate or a question.
  */
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { chatRouteSignal, chatSettings } from "../../ai/admin-settings";
 import {
 	anthropic,
 	clipProxyConfigured,
@@ -21,7 +23,7 @@ import {
 	resolveChatProvider,
 	resolveClipProxyChatModels,
 } from "../../ai/client";
-import { chatRouteSignal, chatSettings } from "../../ai/admin-settings";
+import { answerPrefix } from "../../ai/chat-stream";
 import { runClipProxyChatCompletion } from "../../ai/cliproxy-chat";
 import {
 	type AiChatOutput,
@@ -31,19 +33,12 @@ import {
 import { runZaiChat } from "../../ai/zai-chat";
 import { layerVersion } from "../dataset-version";
 import {
-	type PublishedStudyData,
-	buildStudyEvidence,
-	checkStudyAnswer,
-	composeStudyReply,
-	outOfScopeWardNames,
-} from "./study-ai-evidence";
-import {
+	buildStudyAiActions,
 	type StudyAiAnswer,
 	type StudyAiFallbackReason,
 	type StudyAiPage,
 	type StudyAiRedactedKind,
 	type StudyAiRequest,
-	buildStudyAiActions,
 	sanitizeStudyQuestion,
 	studyAiAllPages,
 	studyAiIndustries,
@@ -54,6 +49,14 @@ import {
 	studyAiMinRadiusKm,
 	studyAiRedactionWarning,
 } from "./study-ai";
+import {
+	buildStudyEvidence,
+	checkStudyAnswer,
+	composeStudyReply,
+	studyFacts,
+	outOfScopeWardNames,
+	type PublishedStudyData,
+} from "./study-ai-evidence";
 
 /* ------------------------------------------------------------------- input */
 
@@ -265,12 +268,14 @@ function systemPrompt(page: StudyAiPage, locale: "vi" | "en") {
 async function askProvider(input: {
 	plan: StudyAiProviderPlan;
 	prompt: string;
+	onText?: (text: string) => void;
 	messages: ChatMessage[];
 	anonymous: boolean;
 	signal: AbortSignal;
 	fetchImpl?: typeof fetch;
 }): Promise<{ output: AiChatOutput; model: string } | null> {
 	const { plan, prompt, messages, anonymous, signal, fetchImpl } = input;
+	const { onText } = input;
 	if (plan.kind === "zai") {
 		const completion = await runZaiChat({
 			systemPrompt: prompt,
@@ -278,6 +283,7 @@ async function askProvider(input: {
 			model: plan.models[0],
 			routeSignal: signal,
 			fetchImpl,
+			onText,
 		});
 		return completion
 			? { output: completion.parsed, model: completion.model }
@@ -291,26 +297,30 @@ async function askProvider(input: {
 			anonymous,
 			routeSignal: signal,
 			fetchImpl,
+			onText,
 		});
 		return completion
 			? { output: completion.parsed, model: completion.model }
 			: null;
 	}
 	if (plan.kind === "anthropic") {
-		const response = await anthropic().beta.messages.parse(
-			{
-				model: plan.models[0] ?? resolveAiModel("chat", plan.chatEnv),
-				max_tokens: 2048,
-				...REFUSAL_FALLBACK,
-				system: prompt,
-				output_config: {
-					effort: "low",
-					format: betaZodOutputFormat(chatReplySchema),
-				},
-				messages,
+		const request = {
+			model: plan.models[0] ?? resolveAiModel("chat", plan.chatEnv),
+			max_tokens: 2048,
+			...REFUSAL_FALLBACK,
+			system: prompt,
+			output_config: {
+				effort: "low" as const,
+				format: betaZodOutputFormat(chatReplySchema),
 			},
-			{ signal },
-		);
+			messages,
+		};
+		const response = onText
+			? await anthropic()
+					.beta.messages.stream(request, { signal })
+					.on("text", (_delta, snapshot) => onText(answerPrefix(snapshot)))
+					.finalMessage()
+			: await anthropic().beta.messages.parse(request, { signal });
 		if (response.stop_reason === "refusal" || !response.parsed_output)
 			return null;
 		return { output: response.parsed_output, model: response.model };
@@ -336,6 +346,8 @@ export type StudyAiInput = {
 	allowAi: boolean;
 	anonymous: boolean;
 	signal?: AbortSignal;
+	/** Called with verified deterministic facts while the provider is checked. */
+	onFacts?: (text: string) => void;
 };
 
 /**
@@ -377,6 +389,10 @@ export async function answerStudyQuestion(
 		finance,
 	});
 	const actions = buildStudyAiActions(request.page, locale, scope);
+	const facts = input.onFacts
+		? composeStudyReply(evidence, locale, "pending")
+		: "";
+	input.onFacts?.(facts);
 
 	const fallback = (
 		reason: StudyAiFallbackReason,
@@ -408,8 +424,36 @@ export async function answerStudyQuestion(
 
 	const outOfScopeWards = outOfScopeWardNames(data, scope.wards);
 	const userMessage = `LOCALE: ${locale}\nPAGE: ${request.page}\nQUESTION: ${redacted.sanitized}\n\nEVIDENCE JSON:\n${JSON.stringify(evidence)}`;
-	const prompt = systemPrompt(request.page, locale);
+	const allowed = input.onFacts ? studyFacts(evidence, locale) : [];
+	const prompt =
+		systemPrompt(request.page, locale) +
+		(allowed.length
+			? `\nStart the answer with the most relevant complete lines below, copied verbatim, separated by spaces. Then answer the question naturally.\n${allowed.join("\n")}`
+			: "");
 	const signal = AbortSignal.any(signals);
+
+	// A draft can pair real figures with the wrong metric. Stream only exact
+	// server-rendered claims selected by the model, never arbitrary draft prose.
+	let shown = "";
+	const onText = input.onFacts
+		? (prefix: string) => {
+				if (signal.aborted || prefix.length > 4000) return;
+				if (!prefix.startsWith(shown)) {
+					shown = "";
+					input.onFacts?.(facts);
+				}
+				for (const line of allowed) {
+					const next = shown ? `${shown} ${line}` : line;
+					if (
+						prefix.startsWith(next) &&
+						/\s/u.test(prefix.charAt(next.length))
+					) {
+						shown = next;
+						input.onFacts?.(shown);
+					}
+				}
+			}
+		: undefined;
 
 	const accept = (candidate: { output: AiChatOutput; model: string }) => {
 		const check = checkStudyAnswer({
@@ -440,6 +484,7 @@ export async function answerStudyQuestion(
 		const reply = await askProvider({
 			plan,
 			prompt,
+			onText,
 			messages: [{ role: "user", content: userMessage }],
 			anonymous: input.anonymous,
 			signal,
@@ -449,6 +494,7 @@ export async function answerStudyQuestion(
 		const first = accept(reply);
 		if (first.ok) return first.value;
 
+		if (shown) onText?.("");
 		const repairHint =
 			locale === "vi"
 				? `Bản nháp trước không đạt kiểm chứng (${first.check.problem}: ${first.check.detail}). Hãy viết lại tự nhiên bằng tiếng Việt: chỉ dùng chữ số có trong EVIDENCE JSON (số đếm thông thường hãy viết bằng chữ), không nhắc phường ngoài EVIDENCE.wards khi danh sách đó có phần tử, và chỉ dùng nguồn trong EVIDENCE.citations.`
@@ -458,6 +504,7 @@ export async function answerStudyQuestion(
 			const repaired = await askProvider({
 				plan,
 				prompt,
+				onText,
 				messages: [
 					{ role: "user", content: userMessage },
 					{ role: "assistant", content: JSON.stringify(reply.output) },

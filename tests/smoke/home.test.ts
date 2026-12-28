@@ -14,8 +14,10 @@ const hueTabs = [
 ] as const;
 
 test("the public home is the Huế map, with no national screen behind it", () => {
-	expect(existsSync("src/app/page.tsx")).toBe(false);
-	expect(existsSync("src/app/loading.tsx")).toBe(false);
+	expect(readFileSync("src/app/page.tsx", "utf8")).toContain("./hue/page");
+	expect(readFileSync("src/app/loading.tsx", "utf8")).toContain(
+		"./hue/loading",
+	);
 
 	const page = readFileSync("src/app/hue/page.tsx", "utf8");
 	expect(page).toContain("HueWorkspace");
@@ -92,8 +94,8 @@ test("national screens are retired while credits, privacy and inquiry status sta
 
 test("the brand opens the Huế map and the read pages return to it", () => {
 	const header = readFileSync("src/components/SiteHeader.tsx", "utf8");
-	expect(header).toContain('href="/hue"');
-	expect(header).toContain('router.prefetch("/hue")');
+	expect(header).toContain("href={home}");
+	expect(header).toContain("router.prefetch(home)");
 	expect(header).toContain('href="#main-content"');
 
 	for (const page of [

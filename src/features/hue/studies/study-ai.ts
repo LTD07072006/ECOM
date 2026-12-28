@@ -153,7 +153,7 @@ export const studyAiPages = [
 export const studyAiAllPages = [...studyAiPages, "map"] as const;
 export type StudyAiPage = (typeof studyAiAllPages)[number];
 
-export const studyAiClientTimeoutMs = 45_000;
+export const studyAiClientTimeoutMs = 55_000;
 
 export const studyAiFallbackReasons = [
 	"no-consent",
@@ -336,11 +336,11 @@ const pageCopy: Record<
 		en: "Choose a ward",
 		ask: {
 			vi: [
-				"Phường nào bị loại khi đổi từ số tuyệt đối sang mật độ?",
+				"Phường nào rời nhóm dẫn đầu nếu xét mật độ?",
 				"Vì sao nên khảo sát phường đã chọn trước?",
 			],
 			en: [
-				"Which ward drops out when absolute counts become density?",
+				"Which wards drop out of the lead by density?",
 				"Why survey the selected ward first?",
 			],
 		},
@@ -349,11 +349,11 @@ const pageCopy: Record<
 		vi: "So sánh mặt bằng",
 		en: "Compare sites",
 		ask: {
-			vi: [
-				"Điều kiện nào đảo thứ hạng A và B?",
-				"A hay B chịu được mức thuê này?",
+			vi: ["Khi nào A và B đổi hạng?", "A hay B chịu được mức thuê này?"],
+			en: [
+				"When would A and B switch ranks?",
+				"Which site can afford this rent?",
 			],
-			en: ["What would swap A and B?", "Which site carries this rent?"],
 		},
 	},
 	customers: {
@@ -361,11 +361,11 @@ const pageCopy: Record<
 		en: "Customers & competition",
 		ask: {
 			vi: [
-				"Hai vòng cùng bán kính khác nhau ở đâu?",
+				"Cùng bán kính, hai khu vực khác nhau thế nào?",
 				"Cần hỏi khách điều gì để kiểm chứng cụm này?",
 			],
 			en: [
-				"Where do the two circles differ?",
+				"How do the areas compare at the same radius?",
 				"What should we ask customers here?",
 			],
 		},
@@ -374,13 +374,10 @@ const pageCopy: Record<
 		vi: "Đường tiếp cận & thực địa",
 		en: "Access & fieldwork",
 		ask: {
-			vi: [
-				"Cần kiểm tra gì tại chỗ cho từng điểm?",
-				"Mục nào còn thiếu sau chuyến đi?",
-			],
+			vi: ["Cần kiểm tra gì ở mỗi điểm?", "Sau khảo sát còn thiếu gì?"],
 			en: [
-				"What must be checked on site?",
-				"What is still missing after the trip?",
+				"What should I check at each stop?",
+				"What’s missing after the visit?",
 			],
 		},
 	},
@@ -390,11 +387,11 @@ const pageCopy: Record<
 		ask: {
 			vi: [
 				"Cần hỏi cơ quan nào trước khi ký?",
-				"Sự kiện nào phải xác minh ngày và nguồn?",
+				"Sự kiện nào cần kiểm tra ngày và nguồn?",
 			],
 			en: [
-				"Which office should be asked before signing?",
-				"Which event needs a date and source?",
+				"Who should I contact before signing?",
+				"Which event dates and sources need checking?",
 			],
 		},
 	},
@@ -403,12 +400,12 @@ const pageCopy: Record<
 		en: "Huế map",
 		ask: {
 			vi: [
-				"Phạm vi đang chọn có bao nhiêu POI và cơ sở thuộc mẫu (chưa xác minh)?",
-				"Cần kiểm tra gì tại chỗ cho địa bàn này?",
+				"Khu này có bao nhiêu địa điểm và cơ sở thuộc mẫu (chưa xác minh)?",
+				"Cần kiểm tra gì tại chỗ?",
 			],
 			en: [
-				"How many POIs and sample establishments (unverified) are in the selected scope?",
-				"What should be verified on site for this area?",
+				"How many places and sample establishments (unverified) are here?",
+				"What should I check on site?",
 			],
 		},
 	},
@@ -620,6 +617,51 @@ export type StudyAiReply =
 	| { ok: true; answer: StudyAiAnswer }
 	| { ok: false; message: string; timedOut?: boolean };
 
+async function readStudyAiBody(
+	response: Response,
+	aborted: Promise<never>,
+	onFacts?: (text: string) => void,
+): Promise<unknown> {
+	if (!response.body) return null;
+	const reader = response.body.getReader();
+	const decoder = new TextDecoder();
+	const streamed = response.headers
+		.get("content-type")
+		?.includes("application/x-ndjson");
+	let buffer = "";
+	let data: unknown = null;
+	let finished = false;
+	const consume = (line: string) => {
+		if (!line.trim()) return;
+		const event = JSON.parse(line);
+		if (typeof event?.facts === "string") onFacts?.(event.facts);
+		if (event?.error) throw new Error("study stream error");
+		if (event?.data !== undefined) data = event.data;
+	};
+	try {
+		for (;;) {
+			const { done, value } = await Promise.race([reader.read(), aborted]);
+			if (done) break;
+			buffer += decoder.decode(value, { stream: true });
+			if (!streamed) continue;
+			const lines = buffer.split("\n");
+			buffer = lines.pop() ?? "";
+			for (const line of lines) consume(line);
+			if (buffer.length > 512_000) throw new Error("oversized stream");
+		}
+		finished = true;
+		buffer += decoder.decode();
+		if (streamed) {
+			if (buffer) consume(buffer);
+			return data === null || data === undefined ? null : { data };
+		}
+		return buffer ? JSON.parse(buffer) : null;
+	} finally {
+		if (!finished) void reader.cancel().catch(() => {});
+		reader.releaseLock();
+	}
+}
+
 /** Post one question. Every failure returns a message the widget can show. */
 export async function askStudyAi(
 	request: StudyAiRequest,
@@ -627,17 +669,30 @@ export async function askStudyAi(
 	data?: Data,
 	signal?: AbortSignal,
 	timeoutMs = studyAiClientTimeoutMs,
+	onFacts?: (text: string) => void,
 ): Promise<StudyAiReply> {
 	const safe = sanitizeStudyQuestion(request.question);
 	const sentCenters = publicIds(request.scope.centers, data);
-	const timeoutController = new AbortController();
-	const requestSignal = signal ?? timeoutController.signal;
+	const controller = new AbortController();
+	const relay = () => controller.abort();
+	if (signal?.aborted) controller.abort();
+	else signal?.addEventListener("abort", relay, { once: true });
+	let rejectAbort = (_error: Error) => {};
+	const aborted = new Promise<never>((_, reject) => {
+		rejectAbort = reject;
+	});
+	const onAbort = () => rejectAbort(new Error("aborted"));
+	controller.signal.addEventListener("abort", onAbort, { once: true });
+	if (controller.signal.aborted) onAbort();
 	let timedOut = false;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	try {
 		const fetchPromise = fetchImpl("/api/hue/study-ai", {
 			method: "POST",
-			headers: { "Content-Type": "application/json" },
+			headers: {
+				"Content-Type": "application/json",
+				Accept: "application/x-ndjson",
+			},
 			body: JSON.stringify({
 				...request,
 				question: safe.sanitized,
@@ -649,22 +704,26 @@ export async function askStudyAi(
 					centers: sentCenters,
 				},
 			}),
-			signal: requestSignal,
+			signal: controller.signal,
 		});
 		const timeoutPromise = new Promise<never>((_, reject) => {
 			if (timeoutMs <= 0) {
 				timedOut = true;
-				timeoutController.abort();
+				controller.abort();
 				reject(new Error("timeout"));
 				return;
 			}
 			timer = setTimeout(() => {
 				timedOut = true;
-				timeoutController.abort();
+				controller.abort();
 				reject(new Error("timeout"));
 			}, timeoutMs);
 		});
-		const response = await Promise.race([fetchPromise, timeoutPromise]);
+		const response = await Promise.race([
+			fetchPromise,
+			aborted,
+			timeoutPromise,
+		]);
 		if (!response.ok)
 			return {
 				ok: false,
@@ -677,7 +736,7 @@ export async function askStudyAi(
 							? "Không nhận được câu trả lời."
 							: "No answer received.",
 			};
-		const body: unknown = await response.json();
+		const body = await readStudyAiBody(response, aborted, onFacts);
 		const answer = readStudyAiAnswer(isRecord(body) ? body.data : null);
 		if (!answer)
 			return {
@@ -735,8 +794,8 @@ export async function askStudyAi(
 				timedOut: true,
 				message:
 					request.locale === "vi"
-						? "Quá thời gian chờ (45 giây). Vui lòng thử lại."
-						: "Request timed out after 45 seconds. Please try again.",
+						? "Quá thời gian chờ (55 giây). Vui lòng thử lại."
+						: "Request timed out after 55 seconds. Please try again.",
 			};
 		}
 		return {
@@ -745,5 +804,7 @@ export async function askStudyAi(
 		};
 	} finally {
 		if (timer !== undefined) clearTimeout(timer);
+		signal?.removeEventListener("abort", relay);
+		controller.signal.removeEventListener("abort", onAbort);
 	}
 }

@@ -112,14 +112,16 @@ describe("the Maps JavaScript API request", () => {
 /* ---------------------------------------------------------------- path gate */
 
 describe("the two routes the provider may appear on", () => {
-	test("opens only /hue and /hue/compare", () => {
+	test("opens the map and compare under both paths", () => {
+		expect(googleMapsAllowedPath("/")).toBe(true);
+		expect(googleMapsAllowedPath("/compare")).toBe(true);
 		expect(googleMapsAllowedPath("/hue")).toBe(true);
 		expect(googleMapsAllowedPath("/hue/compare")).toBe(true);
 	});
 
 	test("stays closed on every other Huế tab and on retired routes", () => {
 		for (const pathname of [
-			"/",
+			"/atlas",
 			"/hue/atlas",
 			"/hue/fieldwork",
 			"/hue/customers",

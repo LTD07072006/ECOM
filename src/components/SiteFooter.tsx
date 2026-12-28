@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { hueNavHref } from "../features/navigation/hue-path";
 import { useI18n } from "../lib/i18n/provider";
 
 const HUE_NAV_ITEMS = [
@@ -15,11 +16,14 @@ const HUE_NAV_ITEMS = [
 ] as const;
 
 export function SiteFooter() {
-	const pathname = usePathname();
+	const pathname = usePathname() ?? "/";
 	const { t, locale } = useI18n();
 	const vi = locale === "vi";
 
-	if (pathname === "/hue/heritage" || pathname === "/hue/heritage/") {
+	if (
+		pathname === hueNavHref(pathname, "/hue/heritage") ||
+		pathname === "/hue/heritage/"
+	) {
 		return (
 			<footer className="site-footer site-footer--compact">
 				<nav
@@ -45,7 +49,11 @@ export function SiteFooter() {
 			<div className="site-footer-inner">
 				<div className="site-footer-grid">
 					<div className="site-footer-brand-col">
-						<Link href="/hue" prefetch={false} className="site-footer-brand">
+						<Link
+							href={hueNavHref(pathname, "/hue")}
+							prefetch={false}
+							className="site-footer-brand"
+						>
 							{t("home.title")}
 						</Link>
 						<p className="site-footer-tagline">
@@ -65,7 +73,7 @@ export function SiteFooter() {
 						<ul className="site-footer-links">
 							{HUE_NAV_ITEMS.map(([href, viLabel, enLabel]) => (
 								<li key={href}>
-									<Link href={href} prefetch={false}>
+									<Link href={hueNavHref(pathname, href)} prefetch={false}>
 										{vi ? viLabel : enLabel}
 									</Link>
 								</li>

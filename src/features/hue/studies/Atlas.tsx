@@ -76,7 +76,7 @@ import { atlasCustomersHref, type StudyProps } from "./study";
 const COPY = {
 	vi: {
 		mapLabel: "Bản đồ 40 đơn vị hành chính Huế",
-		lede: "Tô một chỉ tiêu mỗi lần trên 40 đơn vị đã công bố. Đổi chỉ tiêu để thấy đơn vị nào rơi khỏi nhóm dẫn đầu khi chuyển từ số tuyệt đối sang mật độ.",
+		lede: "So sánh 40 phường, xã theo từng chỉ tiêu. Khi xét mật độ thay vì số lượng, nơi nào rời nhóm dẫn đầu?",
 		metricGroup: "Chỉ tiêu tô màu",
 		legendHeading: "Chú giải",
 		classNote:
@@ -130,7 +130,7 @@ const COPY = {
 		reasonMissing: "Chưa có số liệu cho chỉ tiêu đang chọn",
 		loadRoads: "Tải lớp đường",
 		roadsMissing:
-			"Chỉ tiêu này đọc lớp đường, mà lớp đó chưa tải. Bấm để tải đúng lớp đường, không tải cả bộ dữ liệu.",
+			"Cần tải lớp đường để xem chỉ tiêu này. Các lớp khác không cần tải.",
 		scopeHeading: (count: number, limit: number) =>
 			`Phạm vi bản đồ (${count}/${limit} địa bàn)`,
 		scopeNote:
@@ -207,7 +207,7 @@ const COPY = {
 	},
 	en: {
 		mapLabel: "Map of Huế's 40 administrative units",
-		lede: "One metric at a time across the 40 published units. Switch metric to see which units drop out of the leading group when an absolute count becomes a density.",
+		lede: "Compare 40 wards and communes by one measure at a time. Which drop out of the lead when you switch from counts to density?",
 		metricGroup: "Fill metric",
 		legendHeading: "Legend",
 		classNote:
@@ -261,7 +261,7 @@ const COPY = {
 		reasonMissing: "No figure for the active metric",
 		loadRoads: "Load the road layer",
 		roadsMissing:
-			"This metric reads the road layer, which is not loaded. Load only that layer, not the whole dataset.",
+			"Load the road layer to see this measure. No other layers are needed.",
 		scopeHeading: (count: number, limit: number) =>
 			`Map scope (${count}/${limit} units)`,
 		scopeNote:

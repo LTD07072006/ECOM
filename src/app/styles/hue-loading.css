@@ -1,0 +1,136 @@
+[data-hue-loading],
+.hue-loading-pair,
+.hue-loading-kpis {
+	display: grid;
+	gap: 1rem;
+	min-inline-size: 0;
+}
+.hue-loading-canvas {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	padding: 1rem;
+	block-size: 100%;
+	background: var(--lane-paper);
+	border: 1px solid var(--lane-rule);
+	border-radius: var(--radius-panel);
+}
+.hue-loading-canvas .skeleton {
+	background: var(--lane-rule);
+	max-inline-size: 20rem;
+}
+[data-hue-loading="map"] {
+	min-block-size: max(32rem, calc(100dvh - 6rem));
+}
+[data-hue-loading]:not(
+		[data-hue-loading="heritage"],
+		[data-hue-loading="map"]
+	) {
+	min-block-size: calc(100dvh - 6rem);
+	align-content: start;
+}
+[data-hue-loading="heritage"] {
+	block-size: 100%;
+}
+[data-hue-loading="heritage"] .hue-loading-canvas {
+	background: #f6ecd6;
+	border: 0;
+}
+[data-hue-loading="heritage"] .skeleton {
+	background: var(--lane-card);
+}
+.hue-loading-kpis {
+	grid-template-columns: repeat(4, 1fr);
+}
+.hue-loading-kpis > div {
+	block-size: 5rem;
+	background: var(--bg-muted);
+	border-radius: var(--radius-panel);
+}
+.hue-loading-pair .hue-loading-canvas {
+	block-size: clamp(17rem, 40dvh, 27rem);
+}
+@media (min-width: 56rem) {
+	.hue-loading-pair {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.hue-loading-pair .hue-loading-canvas {
+		block-size: clamp(23rem, calc(100dvh - 24.5rem), 26rem);
+	}
+}
+@media (max-width: 55.999rem) {
+	.hue-loading-pair > :last-child {
+		display: none;
+	}
+	.hue-loading-kpis {
+		grid-template-columns: repeat(2, 1fr);
+	}
+}
+/* Keep renderer hosts mounted and animate only a narrow status strip, never the canvas. */
+.hue-renderer-loading,
+.fieldwork-leaflet-frame[data-basemap-status="loading"]
+	.fieldwork-leaflet-viewport::after,
+.hue-map-status[data-map-status="loading"]::before,
+.study-compare-map-loading::before,
+.ol-compare-loading::before {
+	content: "";
+	display: block;
+	inline-size: 8rem;
+	block-size: 0.5rem;
+	border-radius: var(--r-ctl);
+	background: var(--lane-rule-strong);
+	margin: 0.5rem auto;
+	pointer-events: none;
+}
+.hue-renderer-loading,
+.fieldwork-leaflet-frame[data-basemap-status="loading"]
+	.fieldwork-leaflet-viewport::after {
+	position: absolute;
+	inset: 50% 0 auto;
+	z-index: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.hue-renderer-loading,
+	.fieldwork-leaflet-frame[data-basemap-status="loading"]
+		.fieldwork-leaflet-viewport::after,
+	.study-compare-map-loading::before,
+	.ol-compare-loading::before {
+		animation: hue-pulse 900ms ease-in-out infinite alternate;
+	}
+	.hue-page
+		> :is(
+			.hue-hero,
+			.study-heading,
+			.study-grid,
+			.hue-atlas,
+			.hue-customers-intro,
+			.study-compare,
+			.fieldwork
+		),
+	.heritage-map-shell [role="search"],
+	.hue-mobile-nav a[aria-current="page"],
+	body:has(.hue-page, .heritage-map-shell) .site-nav-link[aria-current="page"] {
+		animation: hue-arrive 180ms ease-out;
+	}
+	:is(.hue-field-nav, .study-actions, .hue-mobile-nav, .heritage-map-shell)
+		:is(button, a) {
+		transition:
+			background-color 140ms ease-out,
+			color 140ms ease-out,
+			scale 100ms ease-out;
+	}
+	:is(.hue-field-nav, .study-actions, .hue-mobile-nav)
+		:is(button:enabled, a):active {
+		scale: 0.98;
+	}
+}
+@keyframes hue-pulse {
+	to {
+		opacity: 0.4;
+	}
+}
+@keyframes hue-arrive {
+	from {
+		opacity: 0.55;
+	}
+}

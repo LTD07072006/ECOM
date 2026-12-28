@@ -387,7 +387,7 @@ describe("HueDetailPanel", () => {
 				}),
 			),
 		);
-		expect(hidden).toContain("The layer for this feature is off");
+		expect(hidden).toContain("Selection cleared because this layer is off");
 		expect(hidden).not.toContain("hue-focus");
 	});
 });

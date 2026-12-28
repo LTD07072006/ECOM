@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
+import { shortStudyPaths } from "./src/features/navigation/hue-path";
+
+const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   output: "standalone",
@@ -10,8 +12,17 @@ const nextConfig: NextConfig = {
   // `.next` lets a running `next start` serve an old HTML manifest with a
   // newer dev asset graph, which produces 400s for every client bundle.
   distDir: process.env.NODE_ENV === "development" ? ".next-dev" : ".next",
+  async rewrites() {
+    return [...shortStudyPaths, "/guide"].map((source) => ({ source, destination: `/hue${source}` }));
+  },
   async headers() {
     return [
+      {
+        source: "/hue/:layer(city|wards|roads|pois|companies).geojson",
+        has: [{ type: "query", key: "v", value: "[a-f0-9]{16}" }],
+        missing: [{ type: "query", key: "retry" }],
+        headers: [{ key: "Cache-Control", value: "private, max-age=31536000, immutable" }],
+      },
       {
         source: "/:path*",
         headers: [
@@ -26,9 +37,9 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Keep geolocation denied globally except on /hue/fieldwork where
+        // Keep geolocation denied globally except on both fieldwork paths where
         // user-initiated field GPS capture is explicitly enabled.
-        source: "/((?!hue/fieldwork(?:/|$)).*)",
+        source: "/((?!(?:hue/)?fieldwork(?:/|$)).*)",
         headers: [
           {
             key: "Permissions-Policy",
@@ -38,7 +49,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/hue/fieldwork",
+        source: "/:prefix(hue)?/fieldwork",
         headers: [
           {
             key: "Permissions-Policy",
@@ -58,11 +69,21 @@ const nextConfig: NextConfig = {
         headers: [{ key: "X-Content-Type-Options", value: "nosniff" }],
       },
       {
+        // Study AI NDJSON must reach the browser chunk by chunk; Nginx must not
+        // buffer it and Cloudflare must bypass cache to avoid edge buffering.
+        source: "/api/hue/study-ai",
+        headers: [
+          { key: "X-Accel-Buffering", value: "no" },
+          { key: "CDN-Cache-Control", value: "no-store" },
+          { key: "Cloudflare-CDN-Cache-Control", value: "no-store" },
+        ],
+      },
+      {
         source: "/:area(internal|admin)/:path*",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
     ];
   },
-};
+} satisfies NextConfig;
 
 export default nextConfig;

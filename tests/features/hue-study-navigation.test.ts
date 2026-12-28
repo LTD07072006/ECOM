@@ -172,7 +172,11 @@ describe("study ai cancellation", () => {
 		let seen: AbortSignal | undefined;
 		const controller = new AbortController();
 		const fetchImpl = (async (_url: string, init?: RequestInit) => {
+			expect(new Headers(init?.headers).get("accept")).toBe(
+				"application/x-ndjson",
+			);
 			seen = init?.signal ?? undefined;
+			controller.abort();
 			return new Response(JSON.stringify({ data: {} }), {
 				status: 200,
 				headers: { "content-type": "application/json" },
@@ -184,8 +188,7 @@ describe("study ai cancellation", () => {
 			{},
 			controller.signal,
 		);
-		expect(seen).toBe(controller.signal);
-		// `{}` is not an answer, so the widget shows an error rather than a blank.
+		expect(seen?.aborted).toBe(true);
 		expect(reply.ok).toBe(false);
 	});
 

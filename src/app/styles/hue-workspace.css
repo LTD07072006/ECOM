@@ -5,6 +5,7 @@
 	box-shadow: 0 0 0 4px var(--focus-ring-halo);
 }
 
+.hue-route-loading,
 .hue-page {
 	--hue-rule: var(--lane-rule);
 	--hue-rule-strong: var(--lane-rule-strong);
@@ -1422,6 +1423,7 @@
 	.hue-readout .hue-readout-mode {
 		min-block-size: 1.5rem;
 	}
+	.hue-route-loading.hue-map-first,
 	.hue-page.hue-map-first {
 		padding-block-start: 0;
 		padding-inline: 0.5rem;
@@ -1654,6 +1656,7 @@
    where the 300px rail wraps the search hints and scope buttons; upgrade when a
    1024x768 screen joins the supported set (fold those hints away first). */
 @media (min-width: 64rem) and (max-height: 51rem) {
+	.hue-route-loading,
 	.hue-page {
 		padding-block-start: 0.75rem;
 	}
@@ -1827,6 +1830,7 @@
 	.hue-hero .hue-field-nav button {
 		padding-inline: 0.375rem;
 	}
+	.hue-route-loading,
 	.hue-page {
 		padding: 0.75rem 0.75rem 2.5rem;
 	}

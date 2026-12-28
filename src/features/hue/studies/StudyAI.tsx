@@ -68,14 +68,13 @@ const copy: Record<Locale, Copy> = {
 		show: "Mở trợ lý",
 		hide: "Ẩn trợ lý",
 		note: "Trợ lý chỉ nhận bảng tổng hợp của phạm vi đang chọn: phường, tâm A/B/C, số điểm và bán kính. Không gửi tọa độ riêng, ghi chú, câu trả lời khảo sát, số điện thoại hay email. Chỉ đối chiếu tâm trùng mốc công khai. Khi đồng ý, câu hỏi và số liệu tài chính đã nhập cũng được xử lý. Đừng nhập thông tin cá nhân.",
-		consent:
-			"Tôi đồng ý gửi bảng tổng hợp này tới nhà cung cấp AI đã cấu hình trên máy chủ.",
+		consent: "Tôi đồng ý gửi bảng tổng hợp này tới nhà cung cấp AI của trang.",
 		questionLabel: "Câu hỏi về phạm vi đang chọn",
-		placeholder: "Ví dụ: B có bao nhiêu quán cà phê trong 500 m?",
+		placeholder: "Có bao nhiêu quán cà phê trong bán kính 500 m quanh B?",
 		ask: "Hỏi Trợ lý AI",
 		askRules: "Xem tóm tắt dữ liệu",
 		consentHint:
-			"Chưa tích đồng ý: câu hỏi chỉ được tổng hợp trực tiếp từ dữ liệu công bố, không gửi tới nhà cung cấp AI.",
+			"Nếu chưa đồng ý, hệ thống chỉ dùng dữ liệu công bố, không gửi câu hỏi tới nhà cung cấp AI.",
 		asking: "Đang hỏi…",
 		suggestions: "Gợi ý câu hỏi",
 		error: "Chưa hỏi được",
@@ -113,14 +112,13 @@ const copy: Record<Locale, Copy> = {
 		show: "Open assistant",
 		hide: "Hide assistant",
 		note: "The assistant receives only the summary of the selected scope: wards, centres A/B/C, point counts and radius. No private coordinates, notes, survey answers, phone numbers or emails are sent. Only exact public points are matched. Consent includes your question and entered financial figures. Do not type personal details.",
-		consent:
-			"I agree to send this summary to the AI provider configured on the server.",
+		consent: "I agree to send this summary to the site’s AI provider.",
 		questionLabel: "Question about the selected scope",
-		placeholder: "For example: how many cafés does B have within 500 m?",
+		placeholder: "How many cafés are within 500 m of B?",
 		ask: "Ask the AI assistant",
 		askRules: "Summarize data only",
 		consentHint:
-			"No consent ticked: the question is answered directly from the published data without contacting the AI provider.",
+			"We use only published data without sending your question to the AI provider.",
 		asking: "Asking…",
 		suggestions: "Suggested questions",
 		error: "Could not ask",
@@ -220,6 +218,7 @@ export function StudyAI({
 	const [question, setQuestion] = useState("");
 	const [consent, setConsent] = useState(false);
 	const [pending, setPending] = useState(false);
+	const [streamFacts, setStreamFacts] = useState<string | null>(null);
 	const [answer, setAnswer] = useState<StudyAiAnswer | null>(null);
 	const [answeredScope, setAnsweredScope] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
@@ -240,6 +239,9 @@ export function StudyAI({
 	useEffect(() => {
 		if (prevScopeKeyRef.current !== currentScopeKey) {
 			prevScopeKeyRef.current = currentScopeKey;
+			inFlight.current?.abort();
+			setPending(false);
+			setStreamFacts(null);
 			setPanel(null);
 		}
 	}, [currentScopeKey]);
@@ -339,6 +341,8 @@ export function StudyAI({
 			controller.abort();
 		}, studyAiClientTimeoutMs);
 		setPending(true);
+		setAnswer(null);
+		setStreamFacts(null);
 		setError(null);
 		try {
 			const reply = await askStudyAi(
@@ -347,6 +351,10 @@ export function StudyAI({
 				data,
 				controller.signal,
 				studyAiClientTimeoutMs,
+				(facts) => {
+					if (!unmountedRef.current && !controller.signal.aborted)
+						setStreamFacts(facts);
+				},
 			);
 			// Ignore responses settled after unmount (while still surfacing timeouts).
 			if (unmountedRef.current || (controller.signal.aborted && !timedOut)) {
@@ -354,14 +362,15 @@ export function StudyAI({
 			}
 			setPending(false);
 			if (reply.ok) {
+				setStreamFacts(null);
 				setAnswer(reply.answer);
 				setAnsweredScope(submittedScopeKey);
 				setPanel(null);
 			} else if (timedOut) {
 				setError(
 					resolvedLocale === "vi"
-						? "Quá thời gian chờ (45 giây). Vui lòng thử lại."
-						: "Request timed out after 45 seconds. Please try again.",
+						? "Quá thời gian chờ (55 giây). Vui lòng thử lại."
+						: "Request timed out after 55 seconds. Please try again.",
 				);
 			} else {
 				setError(reply.message);
@@ -539,10 +548,13 @@ export function StudyAI({
 				aria-busy={pending}
 			>
 				{pending ? (
-					<p className="study-ai-note" role="status">
-						{text.asking}
-					</p>
+					<>
+						<p className="study-ai-note" role="status">
+							{text.asking}
+						</p>
+					</>
 				) : null}
+				{streamFacts ? <p className="study-ai-text">{streamFacts}</p> : null}
 
 				{answer ? (
 					<div className="study-ai-answer">

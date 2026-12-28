@@ -35,9 +35,10 @@ export const datasetGates: Partial<Record<DatasetKey, readonly DatasetKey[]>> =
 		roads: ["wards", "city"],
 	};
 
-/** Only preload the two boundaries that gate the road layer. */
-export const datasetPreloadOrder: readonly DatasetKey[] =
-	datasetGates.roads ?? [];
+/** Preloading roads contends with the first map frame, even at low priority. */
+export const datasetPreloadOrder: readonly DatasetKey[] = [
+	...(datasetGates.roads ?? []),
+];
 
 /**
  * The hint hrefs. They must be byte-identical to what `subscribeDataset` asks

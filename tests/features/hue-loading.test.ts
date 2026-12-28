@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { datasetVersion, layerVersion } from "@/features/hue/dataset-version";
+import config from "../../next.config";
 import {
 	datasetGates,
 	datasetMayStart,
@@ -125,21 +126,27 @@ describe("Huế dataset delivery", () => {
 		expect(datasetUrl("/hue/pois.geojson", "")).toBe("/hue/pois.geojson?v=");
 	});
 
-	test("the document preloads the boundary pair at the exact URL the first load asks for", () => {
+	test("only canonical versioned layers get long-lived browser caching", async () => {
+		const rules = await config.headers();
+		const layers = rules.find((rule) => rule.source.includes("geojson"));
+		expect(layers?.has).toEqual([
+			{ type: "query", key: "v", value: "[a-f0-9]{16}" },
+		]);
+		expect(layers?.missing).toEqual([{ type: "query", key: "retry" }]);
+		expect(layers?.headers).toContainEqual({
+			key: "Cache-Control",
+			value: "private, max-age=31536000, immutable",
+		});
+	});
+
+	test("keep heavy road data off the initial map render", () => {
 		const version = datasetVersion(digests("a"));
-		// A hint the fetch cannot reuse is a duplicate download, so this is the
-		// same `datasetUrl(path, version, 0)` the workspace subscribes with.
-		expect(datasetPreloadUrls(version)).toEqual([
+		const hinted = datasetPreloadUrls(version);
+		expect(datasetPreloadOrder).toEqual([...(datasetGates.roads ?? [])]);
+		expect(hinted).toEqual([
 			datasetUrl(datasetPaths.wards, version),
 			datasetUrl(datasetPaths.city, version),
 		]);
-		// The gates are the single source of the order: boundaries first.
-		expect(datasetPreloadOrder).toEqual([...(datasetGates.roads ?? [])]);
-		// The 13 MB road file stays behind its gate; the two ungated layers keep
-		// starting on mount so they cannot queue in front of the boundaries.
-		const hinted = datasetPreloadUrls(version);
-		expect(hinted.filter((href) => href.includes("roads.geojson"))).toEqual([]);
-		expect(hinted).toHaveLength(2);
 		// A hint never carries a retry, which is a different URL by design.
 		expect(hinted.some((href) => href.includes("retry="))).toBe(false);
 		// A release moves the hints with the layers: no stale preload.
