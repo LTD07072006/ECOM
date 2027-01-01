@@ -347,13 +347,27 @@ export function ExportPdf({
 	};
 
 	const handleDownloadOnePage = async () => {
-		if (busyRef.current || disabled) return;
+		if (busyRef.current || (open ? disabled : !hasComparison || stale)) return;
 		busyRef.current = true;
 		setBusy(true);
 		setError(null);
 		setStatus("working");
 		try {
-			const snapshot = await buildFrozenSnapshot(false);
+			// Quick export never reuses private choices or a title from the dialog.
+			const snapshot = open
+				? await buildFrozenSnapshot(false)
+				: buildCompareReportSnapshot({
+						createdAt: new Date(),
+						data,
+						analysis,
+						locale,
+						top: null,
+						title: defaultReportTitle(analysis, locale),
+						includeComparison: true,
+						includeMap: false,
+						includeMethod: true,
+						includeFinance: false,
+					});
 			const { downloadOnePageDecisionPdf } = await import("./export-pdf");
 			await downloadOnePageDecisionPdf(snapshot);
 			setStatus("done");
@@ -391,6 +405,27 @@ export function ExportPdf({
 
 	return (
 		<div className="hue-pdf-export">
+			{!fromTop && hasComparison && !stale && !open && (
+				<>
+					<button
+						type="button"
+						className="hue-pdf-open hue-pdf-quick"
+						data-testid="pdf-quick-a4"
+						disabled={busy}
+						onClick={handleDownloadOnePage}
+					>
+						{locale === "vi"
+							? "Tải PDF A4 · 1 trang"
+							: "Download A4 PDF · 1 page"}
+					</button>
+					<span role="status">
+						{busy ? t.generating : status === "done" ? t.done : ""}
+					</span>
+					{error && (
+						<span role="alert">{fill(t.errorPrefix, { message: error })}</span>
+					)}
+				</>
+			)}
 			<button
 				type="button"
 				ref={trigger}
@@ -398,6 +433,7 @@ export function ExportPdf({
 				data-testid="pdf-open"
 				aria-expanded={open}
 				aria-controls={dialogId}
+				disabled={busy}
 				onClick={openDialog}
 			>
 				{openLabel ?? t.open}
