@@ -181,6 +181,7 @@ export type HueAnalyticsDeckProps = {
 	onWard: (code: string) => void;
 	/** Scrolls back to the map without moving the camera. */
 	onMap: () => void;
+	id?: string;
 	/** Active below-map section filter; defaults to showing the full deck grid. */
 	sectionFilter?: HueSectionFilter;
 };
@@ -197,6 +198,7 @@ export function HueAnalyticsDeck({
 	onCompanyKind,
 	onWard,
 	onMap,
+	id = "hue-analytics",
 	sectionFilter = "all",
 }: HueAnalyticsDeckProps) {
 	const locale = useLocale();
@@ -348,7 +350,7 @@ export function HueAnalyticsDeck({
 	return (
 		<section
 			className="hue-deck"
-			id="hue-analytics"
+			id={id}
 			data-focused={isFocused ? "true" : undefined}
 			data-filter={sectionFilter}
 			aria-labelledby={titleId}

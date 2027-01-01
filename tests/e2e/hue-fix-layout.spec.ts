@@ -103,6 +103,7 @@ test("FIX-01 · the comparison column and the ranking pane sit level", async ({
 		const page = await context.newPage();
 		await openHue(page, reviewed);
 
+		await page.locator("#hue-section-filter").selectOption("all");
 		await page.locator(".hue-compare").scrollIntoViewIfNeeded();
 		const panes = page.locator(".hue-compare-pane");
 		await expect(panes).toHaveCount(2);

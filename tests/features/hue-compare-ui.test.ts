@@ -498,19 +498,19 @@ describe("P1.2 · layout order and 6 non-empty accessible grouped tabs", () => {
 		expect(html).toContain("1.432.986");
 	});
 
-	test("renders verdict -> toolbar -> map stage -> difference table -> 6 non-empty tabs", () => {
+	test("renders verdict -> 6 tabs -> overview toolbar, map and difference table", () => {
 		const html = renderCompare("vi");
 		const verdictPos = html.indexOf('id="compare-verdict-title"');
-		const toolbarPos = html.indexOf('class="study-compare-toolbar');
+		const toolbarPos = html.indexOf("study-compare-toolbar ");
 		const stagePos = html.indexOf('class="study-compare-stage');
 		const tablePos = html.indexOf('id="study-compare-table"');
 		const tabsPos = html.indexOf('role="tablist"');
 
 		expect(verdictPos).toBeGreaterThan(-1);
-		expect(toolbarPos).toBeGreaterThan(verdictPos);
+		expect(tabsPos).toBeGreaterThan(verdictPos);
+		expect(toolbarPos).toBeGreaterThan(tabsPos);
 		expect(stagePos).toBeGreaterThan(toolbarPos);
 		expect(tablePos).toBeGreaterThan(stagePos);
-		expect(tabsPos).toBeGreaterThan(tablePos);
 
 		const tabs = html.match(/role="tab"/g) ?? [];
 		const panels = html.match(/role="tabpanel"/g) ?? [];

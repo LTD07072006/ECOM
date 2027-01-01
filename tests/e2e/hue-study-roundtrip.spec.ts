@@ -116,7 +116,10 @@ test("Automatic roads survive the sample fieldwork round trip", async ({
 		[1440, 900],
 	]) {
 		await page.setViewportSize({ width, height });
-		await page.getByRole("button", { name: /^Đếm lưu lượng/ }).click();
+		await page
+			.locator("#hue-fieldwork-survey")
+			.getByRole("button", { name: /^Đếm lưu lượng/ })
+			.click();
 		const drawer = page.getByRole("dialog", { name: "Thu thập sơ cấp" });
 		await expect(
 			drawer.getByRole("button", { name: "Lưu lượt đếm" }),

@@ -126,7 +126,7 @@ test("Survey rankings, PDF downloads and confirmed ordered handoff", async ({
 	await id("top-run").click();
 	await id("top-cancel").click();
 	await expect(id("top-results")).toHaveCount(0);
-	await page.getByText("Báo cáo", { exact: true }).first().click();
+	await page.locator("#compare-tab-report").click();
 	const trigger = id("pdf-report-mount").getByTestId("pdf-open");
 	for (const method of ["Escape", "click"]) {
 		await trigger.click();
@@ -165,6 +165,7 @@ test("Survey rankings, PDF downloads and confirmed ordered handoff", async ({
 		expect(body).not.toMatch(/37891|41234|35000|30123456|PRIVATE-ONLY/);
 		expect(body).toContain("Mọt");
 	}
+	await page.locator("#compare-tab-overview").click();
 	const rows = panel.locator('[data-testid^="top-row-"] strong');
 	let names: string[] = [];
 	for (let n = 0; n < 2; n++) {
@@ -258,7 +259,9 @@ test("Removing A preserves B when coordinates round to the same ID", async ({
 	const a = page.getByLabel("A Giá bình quân mỗi đơn").first();
 	await a.fill("35000");
 	await page.getByLabel("B Giá bình quân mỗi đơn").first().fill("41000");
+	await page.locator("#compare-tab-overview").click();
 	await page.getByRole("button", { name: "Bỏ điểm A", exact: true }).click();
+	await page.locator("#compare-tab-finance").click();
 	await expect(a).toHaveValue("41000");
 });
 
@@ -278,24 +281,45 @@ test("Finance drafts follow coordinates after removal, sample reload and C repla
 	const input = (letter: string, name: string) =>
 		page.getByLabel(letter + " " + name).first();
 	for (const [name, value] of fields) await input("B", name).fill(value);
+	await page.locator("#compare-tab-overview").click();
 	await page.getByRole("button", { name: "Bỏ điểm A", exact: true }).click();
+	await page.locator("#compare-tab-finance").click();
 	for (const [name, value] of fields)
 		await expect(input("A", name)).toHaveValue(value);
+	await page.locator("#compare-tab-overview").click();
 	await sample.click();
+	await page.locator("#compare-tab-finance").click();
 	for (const [name, value] of fields) {
 		await expect(input("A", name)).toHaveValue("");
 		await expect(input("B", name)).toHaveValue(value);
 	}
+	await page.locator("#compare-tab-overview").click();
 	await page.getByRole("button", { name: /Bấm bản đồ để thêm điểm/ }).click();
 	const canvas = page.locator(".ol-compare-canvas").first();
 	await canvas.click({ position: { x: 130, y: 160 } });
+	await expect(
+		page.getByRole("button", { name: "Bỏ điểm C", exact: true }),
+	).toBeVisible();
+	await page.locator("#compare-tab-finance").click();
 	for (const [name, value] of fields) await input("C", name).fill(value);
+	await page.locator("#compare-tab-overview").click();
 	await canvas.click({ position: { x: 210, y: 190 } });
+	await expect(
+		page.getByRole("button", { name: "Hoàn tác thay điểm C", exact: true }),
+	).toBeVisible();
+	await page.locator("#compare-tab-finance").click();
 	for (const [name] of fields) await expect(input("C", name)).toHaveValue("");
+	await page.locator("#compare-tab-overview").click();
 	await page.getByRole("button", { name: "Hoàn tác thay điểm C" }).click();
+	await page.locator("#compare-tab-finance").click();
 	for (const [name, value] of fields)
 		await expect(input("C", name)).toHaveValue(value);
+	await page.locator("#compare-tab-overview").click();
 	await canvas.click({ position: { x: 240, y: 115 } });
+	await expect(
+		page.getByRole("button", { name: "Hoàn tác thay điểm C", exact: true }),
+	).toBeVisible();
+	await page.locator("#compare-tab-finance").click();
 	for (const [name] of fields) await expect(input("C", name)).toHaveValue("");
 });
 

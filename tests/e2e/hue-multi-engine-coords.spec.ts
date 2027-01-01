@@ -233,7 +233,7 @@ test.describe("Huế multi-engine & coordinate precision E2E", () => {
 			timeout: 15_000,
 		});
 		const googleLink = page
-			.locator('a[href^="https://www.google.com/maps/"]')
+			.locator('#hue-fieldwork-pin a[href^="https://www.google.com/maps/"]')
 			.first();
 		await expect(googleLink).toBeVisible();
 		const href = await googleLink.getAttribute("href");

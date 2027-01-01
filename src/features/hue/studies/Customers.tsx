@@ -60,6 +60,7 @@ import customersCasesBundle from "../demo-cases/customers-cases.json";
 import { DemoCaseBar } from "../demo-cases/DemoCaseBar";
 import {
 	type CustomersDemoState,
+	customersSectionAnchors,
 	type HueDemoCase,
 	parseDemoCaseJson,
 	validateCustomersDemoState,
@@ -457,12 +458,45 @@ export function Customers(props: StudyProps) {
 		onlineWalking = false,
 	} = props;
 	const c = copy[locale];
-	useEffect(() => {
-		const id = window.location.hash.slice(1);
-		if (id === "nen-mo" || id === "hue-customers-tourism")
-			document.getElementById(id)?.scrollIntoView();
-	}, []);
 	const ids = useId();
+	const labels =
+		locale === "vi"
+			? ["Nên mở gì?", "Đối thủ", "Du lịch", "Khảo sát"]
+			: ["What to open?", "Competitors", "Tourism", "Survey"];
+	const [tab, setTab] = useState(0);
+	const [destination, setDestination] = useState<{
+		id: string;
+		behavior: ScrollBehavior;
+	} | null>(null);
+	useEffect(() => {
+		function followHash() {
+			const id = window.location.hash.slice(1);
+			if (id === "nen-mo") setTab(0);
+			else if (id === "hue-customers-tourism") setTab(2);
+			else if (customersSectionAnchors.some((anchor) => anchor === id))
+				setTab(1);
+			else return;
+			setDestination({ id, behavior: "auto" });
+		}
+		followHash();
+		window.addEventListener("hashchange", followHash);
+		return () => window.removeEventListener("hashchange", followHash);
+	}, []);
+	useEffect(() => {
+		if (destination)
+			document
+				.getElementById(destination.id)
+				?.scrollIntoView({ behavior: destination.behavior, block: "start" });
+	}, [destination]);
+	function selectTab(index: number) {
+		setTab(index);
+		if (window.location.hash)
+			window.history.replaceState(
+				window.history.state,
+				"",
+				window.location.pathname + window.location.search,
+			);
+	}
 	const surveyTools = useRef<HTMLDivElement>(null);
 	const [sources, setSources] = useState<SourceToggles>(defaultSources);
 	const [mode, setMode] = useState<PointMode>("heat");
@@ -920,6 +954,7 @@ export function Customers(props: StudyProps) {
 
 	const applyCustomersDemoCase = (
 		demoCase: HueDemoCase<CustomersDemoState>,
+		preserveDestination = false,
 	) => {
 		const { state } = demoCase;
 		const nextCenters = state.scope.centers.slice(0, 2);
@@ -946,14 +981,15 @@ export function Customers(props: StudyProps) {
 		if (nextCenters.length === 2) {
 			setFitNonce((v) => v + 1);
 		}
-		if (state.scrollToSection && typeof document !== "undefined") {
-			const targetId = state.scrollToSection;
-			requestAnimationFrame(() => {
-				document
-					.getElementById(targetId)
-					?.scrollIntoView({ behavior: "smooth", block: "start" });
+		if (preserveDestination) return;
+		selectTab(1);
+		if (state.scrollToSection)
+			setDestination({
+				id: state.scrollToSection,
+				behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+					? "instant"
+					: "smooth",
 			});
-		}
 	};
 
 	const getCurrentCustomersState = (): CustomersDemoState => ({
@@ -986,43 +1022,18 @@ export function Customers(props: StudyProps) {
 		setShowAllGapWards(false);
 	};
 
-	useMasterDemoAutoApply("customers", applyCustomersDemoCase);
+	useMasterDemoAutoApply("customers", (preset) => {
+		const id = window.location.hash.slice(1);
+		applyCustomersDemoCase(
+			preset,
+			id === "nen-mo" ||
+				id === "hue-customers-tourism" ||
+				customersSectionAnchors.some((anchor) => anchor === id),
+		);
+	});
 
 	return (
 		<>
-			{activeCentre ? (
-				<div ref={surveyTools} className="research-flow-study-tools">
-					<EvidenceDrawer
-						siteEvidence={researchEvidence.sites[researchSiteId] ?? null}
-						locale={locale}
-					/>
-					{flowState.storageError && (
-						<p role="alert">
-							{locale === "vi"
-								? "Chưa lưu được trên thiết bị. Hãy xuất phiếu trước khi rời trang."
-								: "Unable to save locally. Export records before leaving."}
-						</p>
-					)}
-					<PrimarySurveyPanel
-						locale={locale}
-						researchId={flowState.researchId}
-						siteId={researchSiteId}
-						siteName={`${locale === "vi" ? "Tâm" : "Centre"} ${centerName(activeIndex)}`}
-						industry={scope.industry}
-						records={researchObservations}
-						allSiteRecords={researchObservations}
-						samplePlan={samplePlan}
-						mapPoiIds={data.pois ? mapPoiIds : undefined}
-						nearbyPois={nearbyPois}
-						minSample={customerSampleMinimum}
-						consent={researchConsent}
-						onChange={(next: PrimaryObservation[]) =>
-							flowState.update({ observations: next })
-						}
-						onConsentChange={handleResearchConsentChange}
-					/>
-				</div>
-			) : null}
 			<DemoCaseBar<CustomersDemoState>
 				locale={locale}
 				page="customers"
@@ -1575,422 +1586,535 @@ export function Customers(props: StudyProps) {
 						: "Extra places unavailable. Using the original dataset only."}
 				</p>
 			)}
-			<WhatToOpen
-				{...props}
-				data={discoveryData}
-				scope={{ ...scope, centers }}
-				credit={credit}
-			/>
-			<TourismGrid {...props} data={discoveryData} credit={credit} />
-			<section id="hue-customers-counts" className="study-section">
-				<h2>{c.countsHeading}</h2>
-				<div className="study-table">
-					<table className="hue-customers-table">
-						<caption className="hue-customers-caption">
-							{c.countsCaption}
-						</caption>
-						<thead>
-							<tr>
-								<th scope="col">{c.thCenter}</th>
-								<th scope="col">{c.thRadius}</th>
-								<th scope="col">{c.thArea}</th>
-								{customerSources.map((key) => (
-									<th key={key} scope="col">
-										{customerSourceLabel(key, scope.industry, locale)}
-									</th>
-								))}
-								<th scope="col">{c.thTotal}</th>
-								<th scope="col">{c.thNamed}</th>
-							</tr>
-						</thead>
-						<tbody>
-							{centers.length === 0 ? (
-								<tr className="hue-customers-empty">
-									<td colSpan={customerSources.length + 5}>{c.noCenters}</td>
-								</tr>
-							) : (
-								centers.map((center, index) => {
-									const census = censuses[index];
-									return (
-										<tr key={`${center.lon},${center.lat}`}>
-											<th scope="row">{c.centerLabel(index)}</th>
-											<td>{formatNumber(locale, census?.radiusKm ?? 0)} km</td>
-											<td>{formatArea(census?.areaKm2 ?? 0, locale)}</td>
-											{customerSources.map((key) => (
-												<td key={key}>
-													{formatNumber(locale, census?.counts[key] ?? 0)}
-												</td>
-											))}
-											<td>{formatNumber(locale, census?.total ?? 0)}</td>
-											<td>{formatNumber(locale, census?.named ?? 0)}</td>
-										</tr>
-									);
-								})
-							)}
-						</tbody>
-					</table>
-				</div>
-				{scope.industry === "hotel" && censuses.length > 0 ? (
-					<div className="hue-customers-note" role="status">
-						{censuses.map((census, index) => (
-							<p key={`${census.center.lon},${census.center.lat}`}>
-								{c.hotelDedupNote(
-									c.centerLabel(index),
-									formatNumber(locale, census.counts.industry),
-									formatNumber(locale, census.counts.lodging),
-									formatNumber(
-										locale,
-										census.counts.industry + census.counts.lodging,
-									),
-								)}
-							</p>
-						))}
-					</div>
-				) : null}
-			</section>
-
-			<section className="study-section">
-				<h2>{c.gapsHeading}</h2>
-				{centers.length === 0 ? <p>{c.noCenters}</p> : null}
-				<div className="study-table" hidden={centers.length === 0}>
-					<table className="hue-customers-table">
-						<caption className="hue-customers-caption">
-							{c.countsCaption}
-						</caption>
-						<thead>
-							<tr>
-								<th scope="col">{c.thIndustry}</th>
-								{centers.map((_, index) => (
-									<th key={centerName(index)} scope="col">
-										{c.centerLabel(index)}
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{gaps.map((row) => (
-								<tr key={row.industry}>
-									<th scope="row">{gapRowLabel(row.industry, locale)}</th>
-									{row.counts.map((value: number | null, index: number) => (
-										<td key={centerName(index)}>
-											{value === null
-												? c.gapMissing
-												: value === 0
-													? c.gapZero
-													: formatNumber(locale, value)}
-										</td>
-									))}
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
-				<p className="hue-customers-note">{c.gapsNote}</p>
-			</section>
-
-			{centers[activeIndex] && nearest ? (
-				<section className="study-section" id="hue-customers-nearest">
-					<h2>{c.nearestHeading(activeIndex)}</h2>
-					<p className="hue-customers-note">{c.nearestNote}</p>
-					{nearest.status === "missing-pois" ? (
-						<p role="status">{c.nearestMissing}</p>
-					) : nearest.items.length === 0 ? (
-						<p>{c.nearestEmpty}</p>
-					) : (
-						<ul className="hue-customers-nearest">
-							{nearest.items.map((item) => {
-								const selectedId =
-									selected?.dataset === "pois"
-										? String(selected.feature.properties?.id ?? "")
-										: "";
-								const isSelected = Boolean(item.id && selectedId === item.id);
-								const wardLabel = item.ward
-									? (wardNameByCode.get(item.ward) ?? item.ward)
-									: "";
-								return (
-									<li
-										key={
-											item.id ||
-											`${item.coordinates.lon},${item.coordinates.lat}`
-										}
-									>
-										<button
-											type="button"
-											className="hue-nearest-item"
-											aria-pressed={isSelected}
-											onClick={() => focusNearestCompetitor(item)}
-										>
-											<span className="hue-nearest-main">
-												<strong className="hue-nearest-name">
-													{item.hasName ? item.name : c.nearestUnnamedPlace}
-												</strong>
-												<span className="hue-nearest-meta">
-													{!item.hasName ? `${c.nearestUnnamed} · ` : ""}
-													{kindLabel(item.kind, locale)}
-													{wardLabel ? ` · ${wardLabel}` : ""}
-												</span>
-											</span>
-											<span className="hue-nearest-right">
-												<strong className="hue-nearest-dist">
-													{formatDistance(item.distanceKm, locale)}{" "}
-													<span className="hue-nearest-dist-type">
-														({c.nearestDistanceTag})
-													</span>
-												</strong>
-												<span className="hue-nearest-source">
-													{item.sourceLabel} · {item.snapshotDate}
-												</span>
-											</span>
-										</button>
-									</li>
-								);
-							})}
-						</ul>
-					)}
-				</section>
-			) : null}
-
-			<section className="study-section" id="hue-customers-market-gaps">
-				<h2>{c.marketGapsHeading}</h2>
-				<p className="hue-customers-note">{c.marketGapsNote}</p>
-				<div
-					className="hue-market-gaps-thresholds"
-					role="group"
-					aria-label={c.marketGapsHeading}
-				>
-					<span>
-						{c.marketGapsCohort}:{" "}
-						<strong>{marketGaps.cohortLabel[locale]}</strong>
-					</span>
-					<span>
-						{c.marketGapsMedianDensity}:{" "}
-						<strong>
-							{marketGaps.thresholds.medianDensity !== null
-								? `${formatNumber(locale, Math.round(marketGaps.thresholds.medianDensity))} ${locale === "vi" ? "người/km²" : "people/km²"}`
-								: "—"}
-						</strong>
-					</span>
-					<span>
-						{c.marketGapsMedianPer10k}:{" "}
-						<strong>
-							{marketGaps.thresholds.medianPer10k !== null
-								? formatNumber(locale, marketGaps.thresholds.medianPer10k, {
-										maximumFractionDigits: 2,
-									})
-								: "—"}
-						</strong>
-					</span>
-					<span>
-						<strong>
-							{c.marketGapsThinRule(marketGaps.thresholds.thinThreshold)}
-						</strong>
-					</span>
-				</div>
-
-				<div className="hue-market-gaps-pills" role="group">
+			<div
+				className="hue-customers-tabs"
+				role="tablist"
+				aria-label={
+					locale === "vi" ? "Phân tích khách hàng" : "Customer analysis"
+				}
+			>
+				{labels.map((label, index) => (
 					<button
 						type="button"
-						className="hue-market-gap-pill"
-						aria-pressed={gapGroupFilter === "all"}
-						onClick={() => {
-							setGapGroupFilter("all");
-							setShowAllGapWards(false);
+						role="tab"
+						key={label}
+						id={`${ids}-tab-${index}`}
+						aria-selected={tab === index}
+						aria-controls={`${ids}-panel-${index}`}
+						tabIndex={tab === index ? 0 : -1}
+						onClick={() => selectTab(index)}
+						onKeyDown={(event) => {
+							let next: number;
+							switch (event.key) {
+								case "ArrowRight":
+									next = (index + 1) % labels.length;
+									break;
+								case "ArrowLeft":
+									next = (index + labels.length - 1) % labels.length;
+									break;
+								case "Home":
+									next = 0;
+									break;
+								case "End":
+									next = labels.length - 1;
+									break;
+								default:
+									return;
+							}
+							event.preventDefault();
+							selectTab(next);
+							document.getElementById(`${ids}-tab-${next}`)?.focus();
 						}}
 					>
-						{c.marketGapsAll} ({formatNumber(locale, marketGaps.wards.length)})
+						{label}
 					</button>
-					{marketGapGroups.map((group) => (
+				))}
+			</div>
+			<div
+				role="tabpanel"
+				id={`${ids}-panel-0`}
+				aria-labelledby={`${ids}-tab-0`}
+				hidden={tab !== 0}
+			>
+				<WhatToOpen
+					{...props}
+					data={discoveryData}
+					scope={{ ...scope, centers }}
+					credit={credit}
+				/>
+			</div>
+			<div
+				role="tabpanel"
+				id={`${ids}-panel-1`}
+				aria-labelledby={`${ids}-tab-1`}
+				hidden={tab !== 1}
+			>
+				<section id="hue-customers-counts" className="study-section">
+					<h2>{c.countsHeading}</h2>
+					<div className="study-table">
+						<table className="hue-customers-table">
+							<caption className="hue-customers-caption">
+								{c.countsCaption}
+							</caption>
+							<thead>
+								<tr>
+									<th scope="col">{c.thCenter}</th>
+									<th scope="col">{c.thRadius}</th>
+									<th scope="col">{c.thArea}</th>
+									{customerSources.map((key) => (
+										<th key={key} scope="col">
+											{customerSourceLabel(key, scope.industry, locale)}
+										</th>
+									))}
+									<th scope="col">{c.thTotal}</th>
+									<th scope="col">{c.thNamed}</th>
+								</tr>
+							</thead>
+							<tbody>
+								{centers.length === 0 ? (
+									<tr className="hue-customers-empty">
+										<td colSpan={customerSources.length + 5}>{c.noCenters}</td>
+									</tr>
+								) : (
+									centers.map((center, index) => {
+										const census = censuses[index];
+										return (
+											<tr key={`${center.lon},${center.lat}`}>
+												<th scope="row">{c.centerLabel(index)}</th>
+												<td>
+													{formatNumber(locale, census?.radiusKm ?? 0)} km
+												</td>
+												<td>{formatArea(census?.areaKm2 ?? 0, locale)}</td>
+												{customerSources.map((key) => (
+													<td key={key}>
+														{formatNumber(locale, census?.counts[key] ?? 0)}
+													</td>
+												))}
+												<td>{formatNumber(locale, census?.total ?? 0)}</td>
+												<td>{formatNumber(locale, census?.named ?? 0)}</td>
+											</tr>
+										);
+									})
+								)}
+							</tbody>
+						</table>
+					</div>
+					{scope.industry === "hotel" && censuses.length > 0 ? (
+						<div className="hue-customers-note" role="status">
+							{censuses.map((census, index) => (
+								<p key={`${census.center.lon},${census.center.lat}`}>
+									{c.hotelDedupNote(
+										c.centerLabel(index),
+										formatNumber(locale, census.counts.industry),
+										formatNumber(locale, census.counts.lodging),
+										formatNumber(
+											locale,
+											census.counts.industry + census.counts.lodging,
+										),
+									)}
+								</p>
+							))}
+						</div>
+					) : null}
+				</section>
+
+				<section className="study-section">
+					<h2>{c.gapsHeading}</h2>
+					{centers.length === 0 ? <p>{c.noCenters}</p> : null}
+					<div className="study-table" hidden={centers.length === 0}>
+						<table className="hue-customers-table">
+							<caption className="hue-customers-caption">
+								{c.countsCaption}
+							</caption>
+							<thead>
+								<tr>
+									<th scope="col">{c.thIndustry}</th>
+									{centers.map((_, index) => (
+										<th key={centerName(index)} scope="col">
+											{c.centerLabel(index)}
+										</th>
+									))}
+								</tr>
+							</thead>
+							<tbody>
+								{gaps.map((row) => (
+									<tr key={row.industry}>
+										<th scope="row">{gapRowLabel(row.industry, locale)}</th>
+										{row.counts.map((value: number | null, index: number) => (
+											<td key={centerName(index)}>
+												{value === null
+													? c.gapMissing
+													: value === 0
+														? c.gapZero
+														: formatNumber(locale, value)}
+											</td>
+										))}
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+					<p className="hue-customers-note">{c.gapsNote}</p>
+				</section>
+
+				{centers[activeIndex] && nearest ? (
+					<section className="study-section" id="hue-customers-nearest">
+						<h2>{c.nearestHeading(activeIndex)}</h2>
+						<p className="hue-customers-note">{c.nearestNote}</p>
+						{nearest.status === "missing-pois" ? (
+							<p role="status">{c.nearestMissing}</p>
+						) : nearest.items.length === 0 ? (
+							<p>{c.nearestEmpty}</p>
+						) : (
+							<ul className="hue-customers-nearest">
+								{nearest.items.map((item) => {
+									const selectedId =
+										selected?.dataset === "pois"
+											? String(selected.feature.properties?.id ?? "")
+											: "";
+									const isSelected = Boolean(item.id && selectedId === item.id);
+									const wardLabel = item.ward
+										? (wardNameByCode.get(item.ward) ?? item.ward)
+										: "";
+									return (
+										<li
+											key={
+												item.id ||
+												`${item.coordinates.lon},${item.coordinates.lat}`
+											}
+										>
+											<button
+												type="button"
+												className="hue-nearest-item"
+												aria-pressed={isSelected}
+												onClick={() => focusNearestCompetitor(item)}
+											>
+												<span className="hue-nearest-main">
+													<strong className="hue-nearest-name">
+														{item.hasName ? item.name : c.nearestUnnamedPlace}
+													</strong>
+													<span className="hue-nearest-meta">
+														{!item.hasName ? `${c.nearestUnnamed} · ` : ""}
+														{kindLabel(item.kind, locale)}
+														{wardLabel ? ` · ${wardLabel}` : ""}
+													</span>
+												</span>
+												<span className="hue-nearest-right">
+													<strong className="hue-nearest-dist">
+														{formatDistance(item.distanceKm, locale)}{" "}
+														<span className="hue-nearest-dist-type">
+															({c.nearestDistanceTag})
+														</span>
+													</strong>
+													<span className="hue-nearest-source">
+														{item.sourceLabel} · {item.snapshotDate}
+													</span>
+												</span>
+											</button>
+										</li>
+									);
+								})}
+							</ul>
+						)}
+					</section>
+				) : null}
+
+				<section className="study-section" id="hue-customers-market-gaps">
+					<h2>{c.marketGapsHeading}</h2>
+					<p className="hue-customers-note">{c.marketGapsNote}</p>
+					<div
+						className="hue-market-gaps-thresholds"
+						role="group"
+						aria-label={c.marketGapsHeading}
+					>
+						<span>
+							{c.marketGapsCohort}:{" "}
+							<strong>{marketGaps.cohortLabel[locale]}</strong>
+						</span>
+						<span>
+							{c.marketGapsMedianDensity}:{" "}
+							<strong>
+								{marketGaps.thresholds.medianDensity !== null
+									? `${formatNumber(locale, Math.round(marketGaps.thresholds.medianDensity))} ${locale === "vi" ? "người/km²" : "people/km²"}`
+									: "—"}
+							</strong>
+						</span>
+						<span>
+							{c.marketGapsMedianPer10k}:{" "}
+							<strong>
+								{marketGaps.thresholds.medianPer10k !== null
+									? formatNumber(locale, marketGaps.thresholds.medianPer10k, {
+											maximumFractionDigits: 2,
+										})
+									: "—"}
+							</strong>
+						</span>
+						<span>
+							<strong>
+								{c.marketGapsThinRule(marketGaps.thresholds.thinThreshold)}
+							</strong>
+						</span>
+					</div>
+
+					<div className="hue-market-gaps-pills" role="group">
 						<button
-							key={group}
 							type="button"
-							className={`hue-market-gap-pill is-${group}`}
-							aria-pressed={gapGroupFilter === group}
+							className="hue-market-gap-pill"
+							aria-pressed={gapGroupFilter === "all"}
 							onClick={() => {
-								setGapGroupFilter(group);
+								setGapGroupFilter("all");
 								setShowAllGapWards(false);
 							}}
 						>
-							{marketGapGroupLabel(group, locale)} (
-							{formatNumber(locale, marketGaps.countsByGroup[group])})
+							{c.marketGapsAll} ({formatNumber(locale, marketGaps.wards.length)}
+							)
 						</button>
-					))}
-				</div>
+						{marketGapGroups.map((group) => (
+							<button
+								key={group}
+								type="button"
+								className={`hue-market-gap-pill is-${group}`}
+								aria-pressed={gapGroupFilter === group}
+								onClick={() => {
+									setGapGroupFilter(group);
+									setShowAllGapWards(false);
+								}}
+							>
+								{marketGapGroupLabel(group, locale)} (
+								{formatNumber(locale, marketGaps.countsByGroup[group])})
+							</button>
+						))}
+					</div>
 
-				{marketGaps.wards.length === 0 ? (
-					<p className="hue-customers-note">{c.marketGapsNoWards}</p>
-				) : filteredGapWards.length === 0 ? (
-					<p className="hue-customers-note">{c.marketGapsEmpty}</p>
-				) : (
-					<>
-						<div className="study-table">
-							<table className="hue-customers-table hue-market-gaps-table">
-								<thead>
-									<tr>
-										<th scope="col">{c.marketGapsThWard}</th>
-										<th scope="col">{c.marketGapsThPop}</th>
-										<th scope="col">{c.marketGapsThDensity}</th>
-										<th scope="col">{c.marketGapsThCompetitors}</th>
-										<th scope="col">{c.marketGapsThPer10k}</th>
-										<th scope="col">{c.marketGapsThCompanies}</th>
-										<th scope="col">{c.marketGapsThEvidence}</th>
-									</tr>
-								</thead>
-								<tbody>
-									{visibleGapWards.map((row) => (
-										<tr key={row.code}>
-											<th scope="row">{row.name}</th>
-											<td>
-												{row.population !== null
-													? formatNumber(locale, row.population)
-													: "—"}
-											</td>
-											<td>
-												{row.density !== null
-													? formatNumber(locale, Math.round(row.density))
-													: "—"}
-											</td>
-											<td>
-												{row.competitorCount === null
-													? c.gapMissing
-													: formatNumber(locale, row.competitorCount)}
-											</td>
-											<td>
-												{row.competitorsPer10k !== null
-													? formatNumber(locale, row.competitorsPer10k, {
-															maximumFractionDigits: 2,
-														})
-													: "—"}
-											</td>
-											<td>
-												{row.companiesCount !== null
-													? formatNumber(locale, row.companiesCount)
-													: "—"}
-											</td>
-											<td className="hue-market-gaps-evidence-cell">
-												<span
-													className={`hue-market-gap-badge is-${row.group}`}
-												>
-													{marketGapGroupLabel(row.group, locale)}
-												</span>
-												{row.verificationReasons.length > 0 ? (
-													<span className="hue-market-gap-reasons">
-														{row.verificationReasons
-															.map((reason) =>
-																marketGapReasonLabel(
-																	reason,
-																	locale,
-																	marketGaps.thresholds.thinThreshold,
-																),
-															)
-															.join("; ")}
-													</span>
-												) : null}
-											</td>
+					{marketGaps.wards.length === 0 ? (
+						<p className="hue-customers-note">{c.marketGapsNoWards}</p>
+					) : filteredGapWards.length === 0 ? (
+						<p className="hue-customers-note">{c.marketGapsEmpty}</p>
+					) : (
+						<>
+							<div className="study-table">
+								<table className="hue-customers-table hue-market-gaps-table">
+									<thead>
+										<tr>
+											<th scope="col">{c.marketGapsThWard}</th>
+											<th scope="col">{c.marketGapsThPop}</th>
+											<th scope="col">{c.marketGapsThDensity}</th>
+											<th scope="col">{c.marketGapsThCompetitors}</th>
+											<th scope="col">{c.marketGapsThPer10k}</th>
+											<th scope="col">{c.marketGapsThCompanies}</th>
+											<th scope="col">{c.marketGapsThEvidence}</th>
 										</tr>
-									))}
-								</tbody>
-							</table>
-						</div>
-						{filteredGapWards.length > 10 ? (
-							<div className="hue-market-gaps-more">
-								<button
-									type="button"
-									onClick={() => setShowAllGapWards((value) => !value)}
-								>
-									{showAllGapWards
-										? c.marketGapsShowLess
-										: c.marketGapsShowMore(filteredGapWards.length)}
-								</button>
+									</thead>
+									<tbody>
+										{visibleGapWards.map((row) => (
+											<tr key={row.code}>
+												<th scope="row">{row.name}</th>
+												<td>
+													{row.population !== null
+														? formatNumber(locale, row.population)
+														: "—"}
+												</td>
+												<td>
+													{row.density !== null
+														? formatNumber(locale, Math.round(row.density))
+														: "—"}
+												</td>
+												<td>
+													{row.competitorCount === null
+														? c.gapMissing
+														: formatNumber(locale, row.competitorCount)}
+												</td>
+												<td>
+													{row.competitorsPer10k !== null
+														? formatNumber(locale, row.competitorsPer10k, {
+																maximumFractionDigits: 2,
+															})
+														: "—"}
+												</td>
+												<td>
+													{row.companiesCount !== null
+														? formatNumber(locale, row.companiesCount)
+														: "—"}
+												</td>
+												<td className="hue-market-gaps-evidence-cell">
+													<span
+														className={`hue-market-gap-badge is-${row.group}`}
+													>
+														{marketGapGroupLabel(row.group, locale)}
+													</span>
+													{row.verificationReasons.length > 0 ? (
+														<span className="hue-market-gap-reasons">
+															{row.verificationReasons
+																.map((reason) =>
+																	marketGapReasonLabel(
+																		reason,
+																		locale,
+																		marketGaps.thresholds.thinThreshold,
+																	),
+																)
+																.join("; ")}
+														</span>
+													) : null}
+												</td>
+											</tr>
+										))}
+									</tbody>
+								</table>
 							</div>
-						) : null}
-					</>
-				)}
-			</section>
-
-			<section className="study-section">
-				<h2>{c.hypothesesHeading}</h2>
-				{readout.hypotheses.length === 0 ? (
-					<p>{c.hypothesesEmpty}</p>
-				) : (
+							{filteredGapWards.length > 10 ? (
+								<div className="hue-market-gaps-more">
+									<button
+										type="button"
+										onClick={() => setShowAllGapWards((value) => !value)}
+									>
+										{showAllGapWards
+											? c.marketGapsShowLess
+											: c.marketGapsShowMore(filteredGapWards.length)}
+									</button>
+								</div>
+							) : null}
+						</>
+					)}
+				</section>
+			</div>
+			<div
+				role="tabpanel"
+				id={`${ids}-panel-2`}
+				aria-labelledby={`${ids}-tab-2`}
+				hidden={tab !== 2}
+			>
+				<TourismGrid {...props} data={discoveryData} credit={credit} />
+			</div>
+			<div
+				role="tabpanel"
+				id={`${ids}-panel-3`}
+				aria-labelledby={`${ids}-tab-3`}
+				hidden={tab !== 3}
+			>
+				{" "}
+				{activeCentre ? (
+					<div ref={surveyTools} className="research-flow-study-tools">
+						<EvidenceDrawer
+							siteEvidence={researchEvidence.sites[researchSiteId] ?? null}
+							locale={locale}
+						/>
+						{flowState.storageError && (
+							<p role="alert">
+								{locale === "vi"
+									? "Chưa lưu được trên thiết bị. Hãy xuất phiếu trước khi rời trang."
+									: "Unable to save locally. Export records before leaving."}
+							</p>
+						)}
+						<PrimarySurveyPanel
+							locale={locale}
+							researchId={flowState.researchId}
+							siteId={researchSiteId}
+							siteName={`${locale === "vi" ? "Tâm" : "Centre"} ${centerName(activeIndex)}`}
+							industry={scope.industry}
+							records={researchObservations}
+							allSiteRecords={researchObservations}
+							samplePlan={samplePlan}
+							mapPoiIds={data.pois ? mapPoiIds : undefined}
+							nearbyPois={nearbyPois}
+							minSample={customerSampleMinimum}
+							consent={researchConsent}
+							onChange={(next: PrimaryObservation[]) =>
+								flowState.update({ observations: next })
+							}
+							onConsentChange={handleResearchConsentChange}
+						/>
+					</div>
+				) : null}
+				<section className="study-section">
+					<h2>{c.hypothesesHeading}</h2>
+					{readout.hypotheses.length === 0 ? (
+						<p>{c.hypothesesEmpty}</p>
+					) : (
+						<ul>
+							{readout.hypotheses.map((line) => (
+								<li key={line}>{line}</li>
+							))}
+						</ul>
+					)}
+					<h3>{c.questionsHeading}</h3>
 					<ul>
-						{readout.hypotheses.map((line) => (
+						{readout.questions.map((line) => (
 							<li key={line}>{line}</li>
 						))}
 					</ul>
-				)}
-				<h3>{c.questionsHeading}</h3>
-				<ul>
-					{readout.questions.map((line) => (
-						<li key={line}>{line}</li>
-					))}
-				</ul>
-			</section>
-
-			<section className="study-section">
-				<h2>{c.writeHeading}</h2>
-				{activeCentre ? (
-					<>
-						<p className="hue-customers-note">{c.writeNote}</p>
-						<div className="study-actions">
-							{(["customer", "price", "traffic"] as const).map(
-								(kind, index) => (
-									<button
-										type="button"
-										key={kind}
-										onClick={() =>
-											surveyTools.current
-												?.querySelector<HTMLButtonElement>(
-													`button[data-survey="${kind}"]`,
-												)
-												?.click()
-										}
-									>
-										{
-											(locale === "vi"
-												? ["Mở phiếu khách", "Ghi giá đối thủ", "Ghi lưu lượng"]
-												: [
-														"Open customer form",
-														"Record competitor price",
-														"Record traffic",
-													])[index]
-										}
-									</button>
-								),
-							)}
-						</div>
-					</>
-				) : (
-					<p>
-						{locale === "vi"
-							? "Chọn tâm trên bản đồ hoặc nạp kịch bản để mở phiếu."
-							: "Pick a centre on the map or load a case to open a form."}
-					</p>
-				)}
-			</section>
-			<section className="study-section" data-testid="customer-survey-summary">
-				<h2>{c.samplesHeading}</h2>
-				{activeCentre ? (
-					<>
-						<strong>
-							{locale === "vi" ? "Tâm" : "Centre"} {centerName(activeIndex)} ·{" "}
-							{formatKm(locale, scope.radiusKm)} km
-						</strong>
-						<CustomerSurveySummaryBlock
-							locale={locale}
-							consent={researchConsent}
-							observations={activeSiteObservations}
-							mapPoiIds={data.pois ? mapPoiIds : undefined}
-						/>
-					</>
-				) : (
-					<p>
-						{locale === "vi"
-							? "Chưa chọn tâm khảo sát."
-							: "No survey centre selected."}
-					</p>
-				)}
-			</section>
-
+				</section>
+				<section className="study-section">
+					<h2>{c.writeHeading}</h2>
+					{activeCentre ? (
+						<>
+							<p className="hue-customers-note">{c.writeNote}</p>
+							<div className="study-actions">
+								{(["customer", "price", "traffic"] as const).map(
+									(kind, index) => (
+										<button
+											type="button"
+											key={kind}
+											onClick={() =>
+												surveyTools.current
+													?.querySelector<HTMLButtonElement>(
+														`button[data-survey="${kind}"]`,
+													)
+													?.click()
+											}
+										>
+											{
+												(locale === "vi"
+													? [
+															"Mở phiếu khách",
+															"Ghi giá đối thủ",
+															"Ghi lưu lượng",
+														]
+													: [
+															"Open customer form",
+															"Record competitor price",
+															"Record traffic",
+														])[index]
+											}
+										</button>
+									),
+								)}
+							</div>
+						</>
+					) : (
+						<p>
+							{locale === "vi"
+								? "Chọn tâm trên bản đồ hoặc nạp kịch bản để mở phiếu."
+								: "Pick a centre on the map or load a case to open a form."}
+						</p>
+					)}
+				</section>
+				<section
+					className="study-section"
+					data-testid="customer-survey-summary"
+				>
+					<h2>{c.samplesHeading}</h2>
+					{activeCentre ? (
+						<>
+							<strong>
+								{locale === "vi" ? "Tâm" : "Centre"} {centerName(activeIndex)} ·{" "}
+								{formatKm(locale, scope.radiusKm)} km
+							</strong>
+							<CustomerSurveySummaryBlock
+								locale={locale}
+								consent={researchConsent}
+								observations={activeSiteObservations}
+								mapPoiIds={data.pois ? mapPoiIds : undefined}
+							/>
+						</>
+					) : (
+						<p>
+							{locale === "vi"
+								? "Chưa chọn tâm khảo sát."
+								: "No survey centre selected."}
+						</p>
+					)}
+				</section>
+			</div>
 			<CaseStudyEvidenceSection variant="customers" locale={locale} />
 		</>
 	);

@@ -642,6 +642,16 @@ describe("ExportPdf dialog", () => {
 		);
 	}
 
+	test("offers a direct A4 only for a current comparison, outside Top 5", () => {
+		const quick = 'data-testid="pdf-quick-a4"';
+		expect(render("vi", makeAnalysis())).toContain(quick);
+		expect(render("en", makeAnalysis(), makeTop(), true)).not.toContain(quick);
+		expect(render("vi", makeAnalysis({ sites: [] }))).not.toContain(quick);
+		expect(
+			render("vi", makeAnalysis(), makeTop({ radiusKm: 1 })),
+		).not.toContain(quick);
+	});
+
 	test("shows test hooks, scope, default options and privacy note", () => {
 		const html = render("vi", makeAnalysis(), makeTop());
 		expect(html).toContain('data-testid="pdf-open"');

@@ -603,6 +603,27 @@ function source(path: string): string {
 describe("deck wiring", () => {
 	const workspace = source("features/hue/HueWorkspace.tsx");
 
+	test("map tasks preserve locale and analytics start and reset on overview", () => {
+		const tasks = workspace.slice(
+			workspace.indexOf('className="hue-map-tasks"'),
+			workspace.indexOf('id="hue-section-filter"'),
+		);
+		for (const route of [
+			"/customers#nen-mo",
+			"/compare",
+			"/customers#hue-customers-tourism",
+			"/atlas",
+		]) {
+			expect(tasks).toContain(`"${route}"`);
+			expect(tasks).toContain(`"${route.replace(/(?=#|$)/, "?lang=en")}"`);
+		}
+		expect(workspace).toContain('useState<HueSectionFilter>("overview")');
+		expect(workspace).toContain('setSectionFilter("overview")');
+		expect(workspace).toContain(
+			'setSectionFilter(state.sectionFilter ?? "all")',
+		);
+	});
+
 	test("the deck mounts under the map and takes the map's own filters", () => {
 		expect(workspace).toContain("HueAnalyticsDeck");
 		expect(workspace).toContain("raw={territory}");

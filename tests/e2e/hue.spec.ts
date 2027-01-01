@@ -16,6 +16,7 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 	const stats = page.locator(".hue-scope-stats");
 	await expect(stats).toContainText("30.444", { timeout: 30000 });
 	await expect(page.locator("#hue-mode")).toHaveValue("heat");
+	await page.locator("#hue-section-filter").selectOption("all");
 	await expect(page.locator(".hue-market-ramp")).toBeVisible();
 	await expect(page.locator(".hue-market")).toContainText("Đang vẽ 235 điểm");
 	const add = page.locator("#hue-compare-add");
@@ -148,6 +149,7 @@ test("Huế replays a two-centre coffee survey in a fresh mobile context", async
 	await page.locator(".hue-detail-bar button").click();
 	await page.locator(".hue-rail-fold").click();
 	await page.locator("#hue-mode").selectOption("heat");
+	await page.locator("#hue-section-filter").selectOption("all");
 	for (const [key, total] of [
 		["school", "83"],
 		["hotel", "127"],
@@ -189,6 +191,7 @@ test("Huế replays a two-centre coffee survey in a fresh mobile context", async
 	});
 	try {
 		await mobile.goto(link);
+		await mobile.locator("#hue-section-filter").selectOption("all");
 		await expect(mobile.locator(counts)).toHaveText(["56", "96"], {
 			timeout: 30000,
 		});

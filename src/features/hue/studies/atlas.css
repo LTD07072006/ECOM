@@ -87,6 +87,13 @@
 	margin-bottom: 0.125rem;
 }
 
+.hue-atlas > .study-section.hue-atlas-fold > summary {
+	color: inherit;
+	font-size: 1rem;
+	padding-block: 0.75rem;
+	overflow-wrap: anywhere;
+}
+
 .hue-atlas-fold .hue-hint {
 	margin-top: 0.125rem;
 }

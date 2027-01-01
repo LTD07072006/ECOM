@@ -8,6 +8,18 @@ import { formatNumber } from "../../../lib/i18n";
 import type { Locale } from "../../../lib/i18n/locale";
 import { industryLabel, matchesIndustry } from "../competition";
 import { formatGeoJson, nudgeCoordinates as nudgeWgs84 } from "../coordinates";
+import { DemoCaseBar } from "../demo-cases/DemoCaseBar";
+import fieldworkCasesBundle from "../demo-cases/fieldwork-cases.json";
+import {
+	type FieldworkDemoState,
+	type HueDemoCase,
+	parseDemoCaseJson,
+	validateFieldworkDemoState,
+} from "../demo-cases/schema";
+import {
+	readActiveMasterDemoCase,
+	useMasterDemoAutoApply,
+} from "../demo-cases/storage";
 import {
 	buildGoogleMapsDirectionsUrl,
 	buildGoogleMapsPlaceUrl,
@@ -39,6 +51,7 @@ import {
 } from "../research-flow";
 import { buildScopeKey } from "../research-flow/brief";
 import { formatMeters, roadKindLabel, surfaceLabel, wardNames } from "../roads";
+import { CaseStudyEvidenceSection } from "./CaseStudyEvidenceSection";
 import {
 	acceptFieldPhoto,
 	type FieldPhotoRefusal,
@@ -101,19 +114,6 @@ import {
 	urlFallbackToHandoff,
 	writeFieldPlan,
 } from "./fieldwork-plan";
-import { DemoCaseBar } from "../demo-cases/DemoCaseBar";
-import fieldworkCasesBundle from "../demo-cases/fieldwork-cases.json";
-import {
-	type FieldworkDemoState,
-	type HueDemoCase,
-	parseDemoCaseJson,
-	validateFieldworkDemoState,
-} from "../demo-cases/schema";
-import {
-	readActiveMasterDemoCase,
-	useMasterDemoAutoApply,
-} from "../demo-cases/storage";
-import { CaseStudyEvidenceSection } from "./CaseStudyEvidenceSection";
 import { formatPointDD, formatPointDMS, placeDetail } from "./point-readout";
 import { StudyPointReadout } from "./StudyPointReadout";
 import { demoCenters, fieldworkReturnHref, type StudyProps } from "./study";
@@ -1681,9 +1681,20 @@ export function Fieldwork({
 		if (state.scrollToSection && typeof document !== "undefined") {
 			const targetId = state.scrollToSection;
 			requestAnimationFrame(() => {
-				document
-					.getElementById(targetId)
-					?.scrollIntoView({ behavior: "smooth", block: "start" });
+				const destination = document.getElementById(targetId);
+				if (destination instanceof HTMLDetailsElement) destination.open = true;
+				if (targetId === "hue-fieldwork-pin" || state.nudgeStep) {
+					recordRef.current
+						?.querySelector(".fieldwork-pin-tools")
+						?.setAttribute("open", "");
+				}
+				destination?.scrollIntoView({
+					behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+						.matches
+						? "instant"
+						: "smooth",
+					block: "start",
+				});
 			});
 		}
 	};
@@ -1765,36 +1776,19 @@ export function Fieldwork({
 						: "Unable to save locally. Export records before leaving."}
 				</p>
 			)}
-			<PrimarySurveyPanel
-				locale={locale}
-				researchId={flowState.researchId}
-				siteId={researchSiteId}
-				siteName={activeAnchor.label ?? researchSiteId}
-				industry={scope.industry}
-				records={researchObservations}
-				allSiteRecords={researchObservations}
-				samplePlan={samplePlan}
-				mapPoiIds={mapPoiIds}
-				nearbyPois={nearbyPois}
-				minSample={5}
-				consent={researchConsent}
-				onChange={(next: PrimaryObservation[]) => {
-					setEditedSite(researchSiteId);
-					flowState.update({ observations: next });
-				}}
-				saveStatus={
-					editedSite === researchSiteId
-						? flowState.storageError
-							? "failed"
-							: !researchConsent
-								? "memory"
-								: flowState.dirty
-									? "pending"
-									: "saved"
-						: undefined
-				}
-				onConsentChange={handleResearchConsentChange}
-			/>
+			<nav
+				className="fieldwork-steps"
+				aria-label={vi ? "Các bước khảo sát" : "Fieldwork steps"}
+			>
+				<a href="#hue-fieldwork-sites">
+					1. {vi ? "Chọn điểm" : "Choose sites"}
+				</a>
+				<a href="#hue-fieldwork-plan">2. {vi ? "Lập tuyến" : "Plan route"}</a>
+				<a href="#hue-fieldwork-survey">
+					3. {vi ? "Ghi khảo sát" : "Record survey"}
+				</a>
+				<a href="#hue-fieldwork-summary">4. {vi ? "Tổng hợp" : "Summary"}</a>
+			</nav>
 			{scope.centers.length > 2 && (
 				<p className="hue-hint">
 					{vi
@@ -2034,7 +2028,7 @@ export function Fieldwork({
 					</div>
 				</div>
 			)}
-			<div className="study-grid">
+			<div id="hue-fieldwork-sites" className="study-grid">
 				<LeafletFieldworkMap
 					locale={locale}
 					data={data}
@@ -2065,7 +2059,7 @@ export function Fieldwork({
 					className="study-panel fieldwork-panel"
 					aria-label={t.panelLabel}
 				>
-					<h2 id={headingId}>{t.corridorHeading}</h2>
+					<h2>1. {vi ? "Chọn điểm" : "Choose sites"}</h2>
 					<p className="fieldwork-note">{t.corridorLede}</p>
 					<StudyPointReadout
 						locale={locale}
@@ -2295,14 +2289,14 @@ export function Fieldwork({
 						</div>
 					</div>
 
-					<section
+					<details
 						id="hue-fieldwork-catchment"
 						className="fieldwork-catchment-card"
 						aria-label={t.catchmentHeading}
 						data-catchment-mode={catchment.mode}
 					>
+						<summary>{t.catchmentHeading}</summary>
 						<div className="fieldwork-catchment-head">
-							<h3>{t.catchmentHeading}</h3>
 							<button
 								type="button"
 								aria-pressed={showCatchment}
@@ -2383,8 +2377,10 @@ export function Fieldwork({
 								{t.catchmentBridges(catchment.bridgesCrossed.join(", "))}
 							</p>
 						)}
-					</section>
-
+					</details>
+					<div id="hue-fieldwork-corridor">
+						<h3 id={headingId}>{t.corridorHeading}</h3>
+					</div>
 					{!roadsLoaded ? (
 						<div className="fieldwork-gate">
 							<p>{t.roadsGate}</p>
@@ -2394,7 +2390,6 @@ export function Fieldwork({
 						</div>
 					) : (
 						<div
-							id="hue-fieldwork-corridor"
 							className="study-actions"
 							role="group"
 							aria-labelledby={headingId}
@@ -2552,135 +2547,105 @@ export function Fieldwork({
 							</span>
 						</div>
 					)}
-
-					<h3>{t.planHeading}</h3>
-					{plan.rows.length ? (
-						<ol className="fieldwork-plan">
-							{plan.rows.map((row, index) => (
-								<li
-									key={row.id}
-									aria-current={row.id === target || row.id === activeAnchor.id}
-								>
-									<button
-										type="button"
-										className="fieldwork-plan-select"
-										onClick={() =>
-											selectAnchor(
-												{
-													kind: "stop",
-													id: row.id,
-													slot: row.mapSource.slot,
-													label: row.name,
-													coordinates: row.coordinates,
-												},
-												{ stopId: row.id, pan: true },
-											)
-										}
-									>
-										{index + 1}.{" "}
-										{row.mapSource.slot ? `[${row.mapSource.slot}] ` : ""}
-										{row.name}
-										{row.wardName ? ` · ${row.wardName}` : ""}
-									</button>
-									<span className="study-actions">
-										<button
-											type="button"
-											disabled={index === 0}
-											onClick={() =>
-												commitStops((c) => moveFieldStop(c, row.id, -1))
-											}
-										>
-											{t.up}
-										</button>
-										<button
-											type="button"
-											disabled={index === plan.rows.length - 1}
-											onClick={() =>
-												commitStops((c) => moveFieldStop(c, row.id, 1))
-											}
-										>
-											{t.down}
-										</button>
-										<button
-											type="button"
-											aria-pressed={row.id === target}
-											disabled={!canRouteStop(row) || busy}
-											title={row.isCustom ? t.routeCustomNote : undefined}
-											onClick={() => void askRoute(row.id)}
-										>
-											{usesRoutingService(row) ? t.route : t.straightLine}
-										</button>
-										<button
-											type="button"
-											onClick={() => {
-												for (const photo of photos[row.id] ?? []) {
-													URL.revokeObjectURL(photo.url);
-													photoUrls.current = photoUrls.current.filter(
-														(url) => url !== photo.url,
-													);
-												}
-												setPhotos((all) => {
-													const next = { ...all };
-													delete next[row.id];
-													return next;
-												});
-												commitStops((c) => removeFieldStop(c, row.id));
-												if (target === row.id) setTarget(null);
-											}}
-										>
-											{t.remove}
-										</button>
-									</span>
-								</li>
-							))}
-						</ol>
-					) : null}
-					{plan.missing.length > 0 && (
-						<p className="fieldwork-hint">
-							{t.planMissing(formatNumber(locale, plan.missing.length))}
-						</p>
-					)}
-					{stops.length >= 6 && (
-						<p className="fieldwork-hint">{t.planFull(6)}</p>
-					)}
-					{storageBlocked && (
-						<p className="fieldwork-gate" role="status">
-							{t.storageBlocked}
-						</p>
-					)}
 				</section>
 			</div>
 
-			<section
-				id="hue-fieldwork-checklist"
-				className="study-section"
-				aria-labelledby={`${headingId}-check`}
-			>
-				<h2 id={`${headingId}-check`}>{t.checkHeading}</h2>
-				<p className="fieldwork-note">{t.checkLede}</p>
+			<section id="hue-fieldwork-plan" className="study-section">
+				<h2>2. {vi ? "Lập tuyến" : "Plan route"}</h2>
+				<h3>{t.planHeading}</h3>
 				{plan.rows.length ? (
-					<ul className="fieldwork-sheet">
+					<ol className="fieldwork-plan">
 						{plan.rows.map((row, index) => (
-							<FieldStopCard
-								key={`${row.id}-${demoRevision}`}
-								row={row}
-								index={index}
-								locale={locale}
-								photos={photos[row.id] ?? []}
-								photoNotice={
-									photoRefusal?.stop === row.id ? photoRefusal.reason : null
-								}
-								onPhotos={(files) => addPhotos(row.id, files)}
-								onRemovePhoto={(photoId) => removePhoto(row.id, photoId)}
-								onChange={(patch) =>
-									commitStops((current) => setFieldStop(current, row.id, patch))
-								}
-							/>
+							<li
+								key={row.id}
+								aria-current={row.id === target || row.id === activeAnchor.id}
+							>
+								<button
+									type="button"
+									className="fieldwork-plan-select"
+									onClick={() =>
+										selectAnchor(
+											{
+												kind: "stop",
+												id: row.id,
+												slot: row.mapSource.slot,
+												label: row.name,
+												coordinates: row.coordinates,
+											},
+											{ stopId: row.id, pan: true },
+										)
+									}
+								>
+									{index + 1}.{" "}
+									{row.mapSource.slot ? `[${row.mapSource.slot}] ` : ""}
+									{row.name}
+									{row.wardName ? ` · ${row.wardName}` : ""}
+								</button>
+								<span className="study-actions">
+									<button
+										type="button"
+										disabled={index === 0}
+										onClick={() =>
+											commitStops((c) => moveFieldStop(c, row.id, -1))
+										}
+									>
+										{t.up}
+									</button>
+									<button
+										type="button"
+										disabled={index === plan.rows.length - 1}
+										onClick={() =>
+											commitStops((c) => moveFieldStop(c, row.id, 1))
+										}
+									>
+										{t.down}
+									</button>
+									<button
+										type="button"
+										aria-pressed={row.id === target}
+										disabled={!canRouteStop(row) || busy}
+										title={row.isCustom ? t.routeCustomNote : undefined}
+										onClick={() => void askRoute(row.id)}
+									>
+										{usesRoutingService(row) ? t.route : t.straightLine}
+									</button>
+									<button
+										type="button"
+										onClick={() => {
+											for (const photo of photos[row.id] ?? []) {
+												URL.revokeObjectURL(photo.url);
+												photoUrls.current = photoUrls.current.filter(
+													(url) => url !== photo.url,
+												);
+											}
+											setPhotos((all) => {
+												const next = { ...all };
+												delete next[row.id];
+												return next;
+											});
+											commitStops((c) => removeFieldStop(c, row.id));
+											if (target === row.id) setTarget(null);
+										}}
+									>
+										{t.remove}
+									</button>
+								</span>
+							</li>
 						))}
-					</ul>
+					</ol>
 				) : null}
+				{plan.missing.length > 0 && (
+					<p className="fieldwork-hint">
+						{t.planMissing(formatNumber(locale, plan.missing.length))}
+					</p>
+				)}
+				{stops.length >= 6 && <p className="fieldwork-hint">{t.planFull(6)}</p>}
+				{storageBlocked && (
+					<p className="fieldwork-gate" role="status">
+						{t.storageBlocked}
+					</p>
+				)}
 			</section>
-
 			<section
 				id="hue-fieldwork-route"
 				className="study-section"
@@ -2827,12 +2792,75 @@ export function Fieldwork({
 				)}
 			</section>
 
+			<section id="hue-fieldwork-survey" className="study-section">
+				<h2>3. {vi ? "Ghi khảo sát" : "Record survey"}</h2>
+				<PrimarySurveyPanel
+					locale={locale}
+					researchId={flowState.researchId}
+					siteId={researchSiteId}
+					siteName={activeAnchor.label ?? researchSiteId}
+					industry={scope.industry}
+					records={researchObservations}
+					allSiteRecords={researchObservations}
+					samplePlan={samplePlan}
+					mapPoiIds={mapPoiIds}
+					nearbyPois={nearbyPois}
+					minSample={5}
+					consent={researchConsent}
+					onChange={(next: PrimaryObservation[]) => {
+						setEditedSite(researchSiteId);
+						flowState.update({ observations: next });
+					}}
+					saveStatus={
+						editedSite === researchSiteId
+							? flowState.storageError
+								? "failed"
+								: !researchConsent
+									? "memory"
+									: flowState.dirty
+										? "pending"
+										: "saved"
+							: undefined
+					}
+					onConsentChange={handleResearchConsentChange}
+				/>
+			</section>
+			<section
+				id="hue-fieldwork-checklist"
+				className="study-section"
+				aria-labelledby={`${headingId}-check`}
+			>
+				<h2 id={`${headingId}-check`}>{t.checkHeading}</h2>
+				<p className="fieldwork-note">{t.checkLede}</p>
+				{plan.rows.length ? (
+					<ul className="fieldwork-sheet">
+						{plan.rows.map((row, index) => (
+							<FieldStopCard
+								key={`${row.id}-${demoRevision}`}
+								row={row}
+								index={index}
+								locale={locale}
+								photos={photos[row.id] ?? []}
+								photoNotice={
+									photoRefusal?.stop === row.id ? photoRefusal.reason : null
+								}
+								onPhotos={(files) => addPhotos(row.id, files)}
+								onRemovePhoto={(photoId) => removePhoto(row.id, photoId)}
+								onChange={(patch) =>
+									commitStops((current) => setFieldStop(current, row.id, patch))
+								}
+							/>
+						))}
+					</ul>
+				) : null}
+			</section>
+
 			<section
 				id="hue-fieldwork-summary"
 				className="study-section"
 				aria-labelledby={`${headingId}-summary`}
 			>
-				<h2 id={`${headingId}-summary`}>{t.summaryHeading}</h2>
+				<h2 id={`${headingId}-summary`}>4. {t.summaryHeading}</h2>
 				{summary ? (
 					<>
 						<pre className="fieldwork-summary">{summary}</pre>

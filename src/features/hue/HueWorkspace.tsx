@@ -488,7 +488,8 @@ export function HueWorkspace({
 		group: string | null;
 		kind: string | null;
 	}>({ group: null, kind: null });
-	const [sectionFilter, setSectionFilter] = useState<HueSectionFilter>("all");
+	const [sectionFilter, setSectionFilter] =
+		useState<HueSectionFilter>("overview");
 	const [compare, setCompare] = useState<string[]>([]);
 	const [aiWardMode, setAiWardMode] = useState<HueAiWardScopeMode>("selected");
 	const prevSelectedWardRef = useRef<string | null>(null);
@@ -1651,15 +1652,29 @@ export function HueWorkspace({
 				requestAnimationFrame(() => {
 					if (target === "fieldwork") {
 						const panel = document.getElementById("hue-fieldwork");
-						panel?.scrollIntoView({ block: "start", behavior: "smooth" });
+						panel?.scrollIntoView({
+							block: "start",
+							behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+								.matches
+								? "instant"
+								: "smooth",
+						});
 					} else if (target === "analytics") {
-						document
-							.getElementById("hue-analytics")
-							?.scrollIntoView({ block: "start", behavior: "smooth" });
+						document.getElementById("hue-analytics")?.scrollIntoView({
+							block: "start",
+							behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+								.matches
+								? "instant"
+								: "smooth",
+						});
 					} else {
-						document
-							.querySelector(".hue-stage")
-							?.scrollIntoView({ block: "center", behavior: "smooth" });
+						document.querySelector(".hue-stage")?.scrollIntoView({
+							block: "center",
+							behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+								.matches
+								? "instant"
+								: "smooth",
+						});
 					}
 				});
 			}
@@ -1770,7 +1785,7 @@ export function HueWorkspace({
 		}
 		setPoiMode("points");
 		handleMapModeChange("light");
-		setSectionFilter("all");
+		setSectionFilter("overview");
 		setRailFolded(true);
 		work.changeMode("map");
 		work.sites.onPins([]);
@@ -1793,7 +1808,9 @@ export function HueWorkspace({
 	const showWardCompareSection =
 		showAllSections || sectionFilter === "ward-compare";
 	const showPointTableSection =
-		showAllSections || sectionFilter === "point-table";
+		showAllSections ||
+		sectionFilter === "point-table" ||
+		(sectionFilter === "overview" && !!scan);
 	const showCoffeeLegalSection =
 		showAllSections || sectionFilter === "coffee-legal";
 
@@ -2669,33 +2686,46 @@ export function HueWorkspace({
 			{!field && (
 				<div
 					className="hue-analytics-shell"
-					id={showDeckSection ? "hue-analytics-section" : "hue-analytics"}
+					id="hue-analytics"
 					data-filter={sectionFilter}
 				>
-					<div className="hue-analytics-toolbar">
+					<nav
+						className="hue-map-tasks"
+						aria-label={vi ? "Nghiên cứu Huế" : "Explore Huế"}
+					>
+						<a
+							className="hue-analytics-jump"
+							href={vi ? "/customers#nen-mo" : "/customers?lang=en#nen-mo"}
+						>
+							{vi ? "Nên mở gì ở đây?" : "What should I open here?"}
+						</a>
+						<a
+							className="hue-analytics-jump"
+							href={vi ? "/compare" : "/compare?lang=en"}
+						>
+							{vi ? "So sánh vị trí" : "Compare sites"}
+						</a>
+						<a
+							className="hue-analytics-jump"
+							href={
+								vi
+									? "/customers#hue-customers-tourism"
+									: "/customers?lang=en#hue-customers-tourism"
+							}
+						>
+							{vi ? "Du lịch" : "Tourism"}
+						</a>
+						<a
+							className="hue-analytics-jump"
+							href={vi ? "/atlas" : "/atlas?lang=en"}
+						>
+							{vi ? "Khám phá bản đồ" : "Explore the atlas"}
+						</a>
+					</nav>
+					<div className="hue-analytics-toolbar" id="hue-analytics-section">
 						<h2 className="hue-analytics-toolbar-title">
-							{vi
-								? "Phân tích & Số liệu TP. Huế"
-								: "Huế Market Analytics & Data"}
+							{vi ? "Phân tích thị trường Huế" : "Huế market analysis"}
 						</h2>
-						<div className="hue-analytics-filter-group">
-							<a
-								className="hue-analytics-jump"
-								href={vi ? "/customers#nen-mo" : "/customers?lang=en#nen-mo"}
-							>
-								{vi ? "Nên mở gì ở đây?" : "What should I open here?"}
-							</a>
-							<a
-								className="hue-analytics-jump"
-								href={
-									vi
-										? "/customers#hue-customers-tourism"
-										: "/customers?lang=en#hue-customers-tourism"
-								}
-							>
-								{vi ? "Du lịch" : "Tourism"}
-							</a>
-						</div>
 						<div className="hue-analytics-filter-group">
 							<label
 								htmlFor="hue-section-filter"
@@ -2712,14 +2742,10 @@ export function HueWorkspace({
 								}
 							>
 								<option value="all">
-									{vi
-										? "Tất cả khu vực (lưới tổng quan)"
-										: "All sections (overview grid)"}
+									{vi ? "Xem tất cả phân tích" : "Show all analyses"}
 								</option>
 								<option value="overview">
-									{vi
-										? "Tổng quan & Xếp hạng (Top 12, POI, Doanh nghiệp)"
-										: "Overview & Rankings"}
+									{vi ? "Tổng quan và xếp hạng" : "Overview and rankings"}
 								</option>
 								<option value="screening">
 									{vi ? "Ma trận sàng lọc phường, xã" : "Ward screening matrix"}
@@ -2768,6 +2794,7 @@ export function HueWorkspace({
 						{showDeckSection && (
 							<div className="hue-grid-full">
 								<HueAnalyticsDeck
+									id="hue-analytics-deck"
 									raw={territory}
 									circle={collections}
 									center={effectiveCenters[effectiveCenters.length - 1] ?? null}
