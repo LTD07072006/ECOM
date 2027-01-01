@@ -53,7 +53,18 @@ import {
 	marketGapGroups,
 	marketGapReasonLabel,
 } from "./market-gaps";
+import { TourismGrid } from "./TourismGrid";
+import { WhatToOpen } from "./WhatToOpen";
 import "./customers.css";
+import customersCasesBundle from "../demo-cases/customers-cases.json";
+import { DemoCaseBar } from "../demo-cases/DemoCaseBar";
+import {
+	type CustomersDemoState,
+	type HueDemoCase,
+	parseDemoCaseJson,
+	validateCustomersDemoState,
+} from "../demo-cases/schema";
+import { useMasterDemoAutoApply } from "../demo-cases/storage";
 import {
 	createDefaultSamplePlan,
 	EvidenceDrawer,
@@ -66,18 +77,9 @@ import {
 	useResearchFlowState,
 } from "../research-flow";
 import { buildScopeKey } from "../research-flow/brief";
-import customersCasesBundle from "../demo-cases/customers-cases.json";
-import { DemoCaseBar } from "../demo-cases/DemoCaseBar";
-import {
-	type CustomersDemoState,
-	type HueDemoCase,
-	parseDemoCaseJson,
-	validateCustomersDemoState,
-} from "../demo-cases/schema";
-import { useMasterDemoAutoApply } from "../demo-cases/storage";
 import { hueDefaultBasemap } from "../wemap-map";
-import { CustomerSurveySummaryBlock } from "./CustomerSurveySummaryBlock";
 import { CaseStudyEvidenceSection } from "./CaseStudyEvidenceSection";
+import { CustomerSurveySummaryBlock } from "./CustomerSurveySummaryBlock";
 import { placeDetail } from "./point-readout";
 // `./study` (props, demo centres) and `./StudyMap` (the shared map wrapper) are
 // supplied by the page shell; this page owns neither file.
@@ -87,7 +89,7 @@ import { demoCenters, type StudyProps } from "./study";
 
 const copy = {
 	vi: {
-		panelHeading: "Tâm, ngành và lớp điểm",
+		panelHeading: "Chọn vị trí và ngành",
 		mapLabel: "Bản đồ hai tâm khảo sát và điểm cùng ngành",
 		industryLabel: "Ngành đối thủ",
 		industryNote:
@@ -173,7 +175,7 @@ const copy = {
 		nearestDistanceTag: "đường chim bay",
 		nearestUnnamed: "Chưa có tên",
 		nearestUnnamedPlace: "Địa điểm chưa đặt tên",
-		marketGapsHeading: "Khoảng trống thị trường theo phường, xã",
+		marketGapsHeading: "Phường, xã nào ít điểm cùng ngành?",
 		marketGapsNote:
 			"Đối chiếu mật độ dân số với số điểm cùng ngành trên 10.000 dân. Các phường, xã có dưới 3 điểm ghi nhận hoặc thiếu dữ liệu được xếp vào nhóm Cần xác minh.",
 		marketGapsCohort: "Ngành đối chiếu",
@@ -192,7 +194,7 @@ const copy = {
 		marketGapsThEvidence: "Phân nhóm & căn cứ",
 		marketGapsShowMore: (n: number) => `Xem thêm (${n} phường, xã)`,
 		marketGapsShowLess: "Thu gọn bảng",
-		hypothesesHeading: "Giả thuyết cần kiểm chứng",
+		hypothesesHeading: "Cần kiểm tra gì tại chỗ?",
 		hypothesesEmpty: "Đặt hai tâm để so sánh hai khu vực cùng bán kính.",
 		questionsHeading: "Câu hỏi cho khách và chủ quán",
 		questionsNote:
@@ -444,16 +446,22 @@ const BUILT_IN_CUSTOMERS_CASES: readonly HueDemoCase<CustomersDemoState>[] =
 		return parsed.ok ? parsed.cases : [];
 	})();
 
-export function Customers({
-	locale,
-	loadRoads,
-	data,
-	scope,
-	update,
-	onlineBasemap = false,
-	onlineWalking = false,
-}: StudyProps) {
+export function Customers(props: StudyProps) {
+	const {
+		locale,
+		loadRoads,
+		data,
+		scope,
+		update,
+		onlineBasemap = false,
+		onlineWalking = false,
+	} = props;
 	const c = copy[locale];
+	useEffect(() => {
+		const id = window.location.hash.slice(1);
+		if (id === "nen-mo" || id === "hue-customers-tourism")
+			document.getElementById(id)?.scrollIntoView();
+	}, []);
 	const ids = useId();
 	const surveyTools = useRef<HTMLDivElement>(null);
 	const [sources, setSources] = useState<SourceToggles>(defaultSources);
@@ -494,6 +502,56 @@ export function Customers({
 	};
 
 	const centers = useMemo(() => scope.centers.slice(0, 2), [scope.centers]);
+	const [extra, setExtra] = useState<
+		GeoJSON.FeatureCollection | null | undefined
+	>();
+	useEffect(() => {
+		if (process.env.NEXT_PUBLIC_HUE_SUPPLEMENT !== "1") return;
+		const request = new AbortController();
+		fetch("/hue/pois-wemap.geojson", { signal: request.signal })
+			.then(async (response) => {
+				if (!response.ok) throw new Error("Unavailable supplement");
+				const layer: GeoJSON.FeatureCollection = await response.json();
+				if (
+					layer.type !== "FeatureCollection" ||
+					!layer.features?.length ||
+					!layer.features.every(
+						(f) =>
+							f.properties?.source === "WeMap" &&
+							typeof f.properties.attribution === "string" &&
+							f.properties.attribution.trim() &&
+							f.geometry?.type === "Point" &&
+							coordinatesOf(f),
+					)
+				)
+					throw new Error("Invalid supplement");
+				setExtra(layer);
+			})
+			.catch(() => {
+				if (!request.signal.aborted) setExtra(null);
+			});
+		return () => request.abort();
+	}, []);
+	const discoveryData = useMemo(
+		() =>
+			extra && data.pois
+				? {
+						...data,
+						pois: {
+							...data.pois,
+							features: data.pois.features.concat(extra.features),
+						},
+					}
+				: data,
+		[data, extra],
+	);
+	const credit = useMemo(
+		() =>
+			[...new Set(extra?.features.map((f) => f.properties?.attribution))].join(
+				" · ",
+			),
+		[extra],
+	);
 	const selectedWards = useMemo(
 		() => selectedWardLabels(scope.wards, data.wards),
 		[data.wards, scope.wards],
@@ -1016,6 +1074,12 @@ export function Customers({
 								: `${selectedWards.length > 1 ? `Areas (${selectedWards.length})` : "Area"}: ${selectedWards.join(", ")}`}
 						</span>
 					) : null}
+					<a href="#nen-mo">
+						{locale === "vi" ? "Nên mở gì ở đây?" : "What should I open here?"}
+					</a>
+					<a href="#hue-customers-tourism">
+						{locale === "vi" ? "Du lịch" : "Tourism"}
+					</a>
 					{centers.length === 2 ? (
 						<button
 							type="button"
@@ -1043,7 +1107,7 @@ export function Customers({
 					) : null}
 				</div>
 			</header>
-			<div className="study-grid hue-customers-grid">
+			<div id="customer-map" className="study-grid hue-customers-grid">
 				<div className="hue-customers-map-frame">
 					<StudyMap
 						data={mapData}
@@ -1504,6 +1568,20 @@ export function Customers({
 				</section>
 			) : null}
 
+			{extra === null && (
+				<p role="status">
+					{locale === "vi"
+						? "Không tải được địa điểm bổ sung. Chỉ dùng dữ liệu gốc."
+						: "Extra places unavailable. Using the original dataset only."}
+				</p>
+			)}
+			<WhatToOpen
+				{...props}
+				data={discoveryData}
+				scope={{ ...scope, centers }}
+				credit={credit}
+			/>
+			<TourismGrid {...props} data={discoveryData} credit={credit} />
 			<section id="hue-customers-counts" className="study-section">
 				<h2>{c.countsHeading}</h2>
 				<div className="study-table">

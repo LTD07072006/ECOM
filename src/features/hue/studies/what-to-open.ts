@@ -58,6 +58,6 @@ export function compareSectors(
 								(b.local - a.local) * cityTotal,
 						)
 						.slice(0, 3);
-		return { cityTotal, localTotal, ideas };
+		return { cityTotal, localTotal, ideas, counts, city };
 	});
 }

@@ -1,27 +1,38 @@
 import { useMemo, useState } from "react";
 import type { StudyProps } from "./study";
 import styles from "./TourismGrid.module.css";
-import { tourismGrid } from "./tourism-grid";
+import {
+	sparseServiceCells,
+	type TourismService,
+	tourismGrid,
+} from "./tourism-grid";
 
-export function TourismGrid({ data, locale }: StudyProps) {
+export function TourismGrid({
+	data,
+	locale,
+	credit,
+}: StudyProps & { credit?: string }) {
 	const vi = locale === "vi";
-	const { cells, coverage } = useMemo(
+	const grid = useMemo(
 		() => tourismGrid(data.pois?.features ?? []),
 		[data.pois],
 	);
+	const { coverage } = grid;
+	const [service, setService] = useState<TourismService | "">("");
+	const cells = service ? sparseServiceCells(grid, service) : grid.cells;
 	const [selected, select] = useState("");
 	const active = cells.find((cell) => cell.id === selected) ?? cells[0];
 	const labels = vi
 		? {
 				lodging: "Lưu trú",
 				cafe: "Cà phê",
-				food: "Ăn uống khác",
+				food: "Quán ăn",
 				pharmacy: "Nhà thuốc",
 			}
 		: {
 				lodging: "Lodging",
 				cafe: "Cafés",
-				food: "Other food & drink",
+				food: "Restaurants & fast food",
 				pharmacy: "Pharmacies",
 			};
 	const categories = ["lodging", "cafe", "food", "pharmacy"] as const;
@@ -34,6 +45,11 @@ export function TourismGrid({ data, locale }: StudyProps) {
 			id="hue-customers-tourism"
 		>
 			<h2>{vi ? "Du lịch" : "Tourism"}</h2>
+			{credit && (
+				<p>
+					{vi ? "Địa điểm bổ sung" : "Additional places"}: {credit}
+				</p>
+			)}
 			<p>
 				{vi
 					? "Xếp các ô vuông 400 × 400 m theo số điểm lưu trú trong toàn bộ dữ liệu Huế. Số điểm không cho biết lượng khách hay nhu cầu."
@@ -49,6 +65,39 @@ export function TourismGrid({ data, locale }: StudyProps) {
 								? "Chưa có dữ liệu trong lớp điểm (—): "
 								: "No records in the layer (—): "}
 							{missing.join(", ")}.
+						</p>
+					)}
+					<label>
+						{vi
+							? "Tìm khu có nhiều chỗ nghỉ nhưng ít…"
+							: "Find lodging clusters with few…"}{" "}
+						<select
+							value={service}
+							onChange={(e) => {
+								setService(e.target.value as TourismService | "");
+								select("");
+							}}
+						>
+							<option value="">{vi ? "Tất cả các ô" : "All squares"}</option>
+							{(["food", "cafe", "pharmacy"] as const).map((key) => (
+								<option key={key} value={key} disabled={!coverage[key]}>
+									{labels[key]}
+								</option>
+							))}
+						</select>
+					</label>
+					{service && (
+						<p>
+							{vi
+								? "Ô có từ 3 chỗ nghỉ và không quá 1 điểm dịch vụ đã chọn trên mỗi 3 chỗ nghỉ."
+								: "At least 3 lodging places and at most 1 selected service per 3 stays."}
+						</p>
+					)}
+					{!active && (
+						<p>
+							{vi
+								? "Không có ô phù hợp trong dữ liệu hiện có."
+								: "No matching squares in the available data."}
 						</p>
 					)}
 					{active && (

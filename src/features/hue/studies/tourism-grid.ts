@@ -28,7 +28,12 @@ export function tourismGrid(features: readonly GeoJSON.Feature[]) {
 		const { lon, lat } = coords;
 		if (Math.abs(lon) > 180 || Math.abs(lat) > 90) continue;
 		const { kind, name, ward, address } = pointProperties(feature);
-		const group = poiGroup(kind);
+		const group =
+			kind === "restaurant" || kind === "fast_food"
+				? "food"
+				: poiGroup(kind) === "lodging"
+					? "lodging"
+					: null;
 		const category = kind === "pharmacy" || kind === "cafe" ? kind : group;
 		if (
 			category !== "lodging" &&
@@ -78,4 +83,15 @@ export function tourismGrid(features: readonly GeoJSON.Feature[]) {
 		.filter((c) => c.lodging)
 		.sort((a, b) => b.lodging - a.lodging || a.id.localeCompare(b.id, "en"));
 	return { cells, coverage };
+}
+export type TourismService = "food" | "cafe" | "pharmacy";
+export function sparseServiceCells(
+	{ cells, coverage }: ReturnType<typeof tourismGrid>,
+	service: TourismService,
+) {
+	return coverage[service]
+		? cells.filter(
+				(cell) => cell.lodging >= 3 && cell[service] * 3 <= cell.lodging,
+			)
+		: [];
 }

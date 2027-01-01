@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import type { NextConfig } from "next";
 
 import { shortStudyPaths } from "./src/features/navigation/hue-path";
@@ -5,6 +6,7 @@ import { shortStudyPaths } from "./src/features/navigation/hue-path";
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  env: { NEXT_PUBLIC_HUE_SUPPLEMENT: existsSync("public/hue/pois-wemap.geojson") ? "1" : "0" },
   output: "standalone",
   // The release workflow runs tsc in a separate required job.
   typescript: { ignoreBuildErrors: process.env.ECOM_PARALLEL_TSC === "1" },

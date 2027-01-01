@@ -2,6 +2,8 @@
 
 Method: static trace of `b2b09be82b8db01efd6ed69837d97a373f8f9504` and local tooling checks. **0 live HTTP probes** (no GET, HEAD or POST), no consent, paid calls, login attempts or deployment changes. No verified production target, deployed revision, request trace or server logs were supplied. Neither symptom was reproduced here.
 
+Follow-up anonymous probes at `https://ecommerce-int3506e.tretrauit.me`: direct GET `/compare` (903 ms), `/hue/fieldwork` (160 ms), `/fieldwork` (1,226 ms) all returned 200. GET `/api/hue/isochrone?check=1` returned 200 with `configured:false`, `provider:none`; do not infer a live walking network from the UI alone. POST `/api/hue/study-ai` returned 200 in 2,087 ms with `aiUsed:false`, `reason:no-consent`. These single samples do not test paid generation, the navigation transition or its subrequests.
+
 ## Study AI
 
 - `src/features/hue/studies/StudyAI.tsx:189–198,272–287,367–413`: the widget starts a **55 s** timer. Changing the signature (first three wards and center coordinates, industry, radius or finance) or unmounting aborts the in-flight controller. A stale/unmounted result is ignored. These events can happen before the deadline.

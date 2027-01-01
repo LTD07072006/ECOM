@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { tourismGrid } from "../../src/features/hue/studies/tourism-grid";
+import {
+	sparseServiceCells,
+	tourismGrid,
+} from "../../src/features/hue/studies/tourism-grid";
 
 function point(
 	kind: string,
@@ -37,6 +40,20 @@ test("400 m squares around Huế, ranked by lodging, not services", () => {
 		center: { lon: 107.59, lat: 16.46 },
 	});
 	expect(coverage.pharmacy).toBe(true);
+});
+test("service screen requires 3 stays, at most one service per three stays and layer coverage", () => {
+	const rows = [
+		point("hotel", "a"),
+		point("hotel", "b"),
+		point("hotel", "c"),
+		point("hotel", "d", 500),
+		point("cafe", "e"),
+	];
+	expect(sparseServiceCells(tourismGrid(rows), "cafe")).toHaveLength(1);
+	expect(sparseServiceCells(tourismGrid(rows), "pharmacy")).toHaveLength(0);
+	expect(
+		sparseServiceCells(tourismGrid([...rows, point("cafe", "f")]), "cafe"),
+	).toHaveLength(0);
 });
 test("deduplicates IDs and normalized colocated names, keeps branches and ignores invalid rows", () => {
 	const { cells, coverage } = tourismGrid([
