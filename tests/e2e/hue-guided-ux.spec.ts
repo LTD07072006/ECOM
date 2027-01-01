@@ -6,6 +6,24 @@ import fieldwork from "../../src/features/hue/demo-cases/fieldwork-cases.json";
 import hue from "../../src/features/hue/demo-cases/hue-cases.json";
 
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
+test("explicit destinations win over a running master scenario", async ({
+	page,
+}) => {
+	await page.goto(base + "/customers?lang=vi");
+	await page.locator(".hue-demo-bar-trigger").click();
+	await page.locator('[data-master="true"]').click();
+	for (const hash of ["hue-customers-tourism", "nen-mo"]) {
+		await page.goto(base + "/hue/customers?lang=vi#" + hash);
+		await expect(page.locator("#" + hash)).toBeVisible();
+		await expect(page).toHaveURL(new RegExp("#" + hash + "$"));
+	}
+	await page.goto(base + "/hue/compare?lang=vi&tab=finance&floodDays=9");
+	await expect(page.locator("#compare-tab-finance")).toHaveAttribute(
+		"aria-selected",
+		"true",
+	);
+	await expect(page.getByTestId("channel-flood-days")).toHaveValue("9");
+});
 for (const [name, bundle] of Object.entries({
 	hue,
 	atlas,
@@ -48,6 +66,8 @@ for (const [name, bundle] of Object.entries({
 				);
 			await trigger.click();
 			await expect(choice).toHaveAttribute("aria-pressed", "true");
+			await expect(choice).toBeFocused();
+			await expect(choice).toBeInViewport({ ratio: 0.9 });
 			await page.keyboard.press("Escape");
 		}
 		await trigger.click();

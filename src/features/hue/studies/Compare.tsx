@@ -4192,7 +4192,10 @@ export function Compare({
 
 	/* --------------------------------------------------------------- render */
 
-	const applyCompareDemoCase = (demoCase: HueDemoCase<CompareDemoState>) => {
+	const applyCompareDemoCase = (
+		demoCase: HueDemoCase<CompareDemoState>,
+		preserveFlood = false,
+	) => {
 		const { state } = demoCase;
 		const nextCenters = state.scope.centers.slice(0, maxSites);
 		const nextScopeKey = buildScopeKey({
@@ -4294,7 +4297,7 @@ export function Compare({
 			loadRoads();
 		}
 		setFinanceEpoch((value) => value + 1);
-		setInitialFloodScenario(null);
+		if (!preserveFlood) setInitialFloodScenario(null);
 		if (
 			state.finance ||
 			state.channelScenario ||
@@ -4380,7 +4383,24 @@ export function Compare({
 		setFinanceEpoch((value) => value + 1);
 	};
 
-	useMasterDemoAutoApply("compare", applyCompareDemoCase);
+	useMasterDemoAutoApply("compare", (preset) => {
+		const params = new URLSearchParams(window.location.search);
+		if (params.has("floodDays") || params.has("floodOrderDeltaPct")) {
+			applyCompareDemoCase(
+				{
+					...preset,
+					state: {
+						...preset.state,
+						activeTab: "finance",
+						scrollToSection: undefined,
+						channelScenario: undefined,
+						floodClosureDays: undefined,
+					},
+				},
+				true,
+			);
+		} else applyCompareDemoCase(preset);
+	});
 
 	return (
 		<div className="study-compare">
@@ -4619,6 +4639,18 @@ export function Compare({
 
 			{/* ====================== ANALYSIS TABS ====================== */}
 			<div className="study-compare-tabs-shell">
+				<label className="research-flow-consent">
+					<input
+						type="checkbox"
+						checked={researchConsent}
+						onChange={(event) =>
+							handleResearchConsentChange(event.target.checked)
+						}
+					/>{" "}
+					{vi
+						? "Cho phép lưu khảo sát và bản ghi đánh giá trên thiết bị"
+						: "Allow survey observations and evaluation records to be saved on this device"}
+				</label>
 				<div
 					className="study-compare-tabs study-compare-noprint"
 					role="tablist"
@@ -5020,18 +5052,6 @@ export function Compare({
 						locale={locale}
 						compact
 					/>
-					<label className="research-flow-consent">
-						<input
-							type="checkbox"
-							checked={researchConsent}
-							onChange={(event) =>
-								handleResearchConsentChange(event.target.checked)
-							}
-						/>{" "}
-						{vi
-							? "Cho phép lưu khảo sát và bản ghi đánh giá trên thiết bị"
-							: "Allow survey observations and evaluation records to be saved on this device"}
-					</label>
 
 					<div className="study-compare-settings">
 						<ul className="study-compare-verdict-bullets">

@@ -1808,7 +1808,9 @@ export function HueWorkspace({
 	const showWardCompareSection =
 		showAllSections || sectionFilter === "ward-compare";
 	const showPointTableSection =
-		showAllSections || sectionFilter === "point-table";
+		showAllSections ||
+		sectionFilter === "point-table" ||
+		(sectionFilter === "overview" && !!scan);
 	const showCoffeeLegalSection =
 		showAllSections || sectionFilter === "coffee-legal";
 

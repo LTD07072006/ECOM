@@ -954,6 +954,7 @@ export function Customers(props: StudyProps) {
 
 	const applyCustomersDemoCase = (
 		demoCase: HueDemoCase<CustomersDemoState>,
+		preserveDestination = false,
 	) => {
 		const { state } = demoCase;
 		const nextCenters = state.scope.centers.slice(0, 2);
@@ -980,6 +981,7 @@ export function Customers(props: StudyProps) {
 		if (nextCenters.length === 2) {
 			setFitNonce((v) => v + 1);
 		}
+		if (preserveDestination) return;
 		selectTab(1);
 		if (state.scrollToSection)
 			setDestination({
@@ -1020,7 +1022,15 @@ export function Customers(props: StudyProps) {
 		setShowAllGapWards(false);
 	};
 
-	useMasterDemoAutoApply("customers", applyCustomersDemoCase);
+	useMasterDemoAutoApply("customers", (preset) => {
+		const id = window.location.hash.slice(1);
+		applyCustomersDemoCase(
+			preset,
+			id === "nen-mo" ||
+				id === "hue-customers-tourism" ||
+				customersSectionAnchors.some((anchor) => anchor === id),
+		);
+	});
 
 	return (
 		<>

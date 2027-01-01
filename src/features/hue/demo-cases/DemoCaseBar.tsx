@@ -114,6 +114,13 @@ export function DemoCaseBar<TState>({
 				".hue-demo-tile, .hue-demo-bar-btn",
 			);
 		first?.focus({ preventScroll: true });
+		if (first && panel) {
+			const bounds = panel.getBoundingClientRect();
+			const tile = first.getBoundingClientRect();
+			if (tile.bottom > bounds.bottom)
+				panel.scrollTop += tile.bottom - bounds.bottom;
+			else if (tile.top < bounds.top) panel.scrollTop -= bounds.top - tile.top;
+		}
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key === "Escape") {
 				setOpen(false);
