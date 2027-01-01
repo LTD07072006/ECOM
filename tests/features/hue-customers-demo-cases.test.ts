@@ -216,6 +216,11 @@ describe("Customers (/hue/customers) JSON demo cases", () => {
 				}),
 			),
 		);
+		for (const label of ["Nên mở gì?", "Đối thủ", "Du lịch", "Khảo sát"]) {
+			expect(html).toContain(`>${label}</button>`);
+		}
+		expect(html.match(/role="tabpanel"/g)?.length).toBe(4);
+		expect(html.match(/role="tabpanel"[^>]*hidden/g)?.length).toBe(3);
 		expect(html).toContain('data-demo-page="customers"');
 		expect(html).toContain('class="hue-demo-bar-trigger"');
 		expect(html).toContain('aria-expanded="false"');
