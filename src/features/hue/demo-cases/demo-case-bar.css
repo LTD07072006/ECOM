@@ -78,6 +78,18 @@
 	}
 }
 
+@media (max-width: 40rem) {
+	.hue-demo-bar
+		:is(
+			.hue-demo-bar-trigger,
+			.hue-demo-tile,
+			.hue-demo-bar-btn,
+			.hue-demo-bar-close
+		) {
+		min-block-size: 44px;
+		min-inline-size: 44px;
+	}
+}
 .hue-demo-bar-head {
 	display: flex;
 	align-items: center;

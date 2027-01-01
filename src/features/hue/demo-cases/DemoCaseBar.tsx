@@ -101,11 +101,19 @@ export function DemoCaseBar<TState>({
 	const allCases = [...builtInCases, ...customCases];
 	const displayedMaster = activeMaster ?? BUILT_IN_MASTER_CASE;
 	const isMasterActive = activeMaster !== null;
-	const hasActive =
-		isMasterActive || allCases.some((item) => item.id === activeId);
+	const activeTitle = isMasterActive
+		? copy.masterLabel
+		: allCases.find((item) => item.id === activeId)?.title[locale];
 
 	useEffect(() => {
 		if (!open) return;
+		const panel = rootRef.current?.querySelector(".hue-demo-bar-panel");
+		const first =
+			panel?.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ??
+			panel?.querySelector<HTMLButtonElement>(
+				".hue-demo-tile, .hue-demo-bar-btn",
+			);
+		first?.focus({ preventScroll: true });
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key === "Escape") {
 				setOpen(false);
@@ -129,6 +137,11 @@ export function DemoCaseBar<TState>({
 		};
 	}, [open]);
 
+	const closePanel = () => {
+		setOpen(false);
+		triggerRef.current?.focus({ preventScroll: true });
+	};
+
 	const runMaster = (master: HueMasterDemoCase, closeAfter = true) => {
 		setError(null);
 		setNotice(null);
@@ -138,7 +151,7 @@ export function DemoCaseBar<TState>({
 		onApplyCase(
 			masterCaseToPageCase(master, page) as unknown as HueDemoCase<TState>,
 		);
-		if (closeAfter) setOpen(false);
+		if (closeAfter) closePanel();
 	};
 
 	const runCase = (demoCase: HueDemoCase<TState>, closeAfter = true) => {
@@ -148,7 +161,7 @@ export function DemoCaseBar<TState>({
 		setActiveMaster(null);
 		setActiveId(demoCase.id);
 		onApplyCase(demoCase);
-		if (closeAfter) setOpen(false);
+		if (closeAfter) closePanel();
 	};
 
 	const handleImport = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -233,7 +246,7 @@ export function DemoCaseBar<TState>({
 		setError(null);
 		setNotice(null);
 		onReset();
-		setOpen(false);
+		closePanel();
 	};
 
 	return (
@@ -247,14 +260,16 @@ export function DemoCaseBar<TState>({
 				ref={triggerRef}
 				type="button"
 				className="hue-demo-bar-trigger"
+				title={activeTitle}
 				aria-expanded={open}
 				aria-haspopup="dialog"
 				onClick={() => setOpen((prev) => !prev)}
 			>
-				{hasActive ? (
+				{activeTitle ? (
 					<span className="hue-demo-bar-dot" aria-hidden="true" />
 				) : null}
 				<span>{copy.trigger}</span>
+				{activeTitle && <span className="sr-only">: {activeTitle}</span>}
 			</button>
 
 			{open ? (
@@ -269,10 +284,7 @@ export function DemoCaseBar<TState>({
 							type="button"
 							className="hue-demo-bar-close"
 							aria-label={copy.close}
-							onClick={() => {
-								setOpen(false);
-								triggerRef.current?.focus();
-							}}
+							onClick={closePanel}
 						>
 							×
 						</button>
