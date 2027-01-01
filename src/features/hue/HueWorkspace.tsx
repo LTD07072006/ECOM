@@ -2679,6 +2679,24 @@ export function HueWorkspace({
 								: "Huế Market Analytics & Data"}
 						</h2>
 						<div className="hue-analytics-filter-group">
+							<a
+								className="hue-analytics-jump"
+								href={vi ? "/customers#nen-mo" : "/customers?lang=en#nen-mo"}
+							>
+								{vi ? "Nên mở gì ở đây?" : "What should I open here?"}
+							</a>
+							<a
+								className="hue-analytics-jump"
+								href={
+									vi
+										? "/customers#hue-customers-tourism"
+										: "/customers?lang=en#hue-customers-tourism"
+								}
+							>
+								{vi ? "Du lịch" : "Tourism"}
+							</a>
+						</div>
+						<div className="hue-analytics-filter-group">
 							<label
 								htmlFor="hue-section-filter"
 								className="hue-analytics-filter-label"

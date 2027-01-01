@@ -350,7 +350,9 @@ describe("Customers page F06 + F08 rendering", () => {
 		expect(viHtml).toContain("đường chim bay");
 		expect(viHtml).toContain("03/12/2026");
 		expect(viHtml).toContain('id="hue-customers-market-gaps"');
-		expect(viHtml).toContain("Khoảng trống thị trường");
+		expect(viHtml).toContain("Phường, xã nào ít điểm cùng ngành?");
+		expect(viHtml).toContain('id="nen-mo"');
+		expect(viHtml).toContain('id="hue-customers-tourism"');
 		expect(viHtml).toContain("Cần xác minh");
 
 		const enHtml = renderToStaticMarkup(

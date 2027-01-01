@@ -35,6 +35,21 @@
 	font-size: 0.875rem;
 }
 
+#customer-map,
+#nen-mo,
+#hue-customers-tourism {
+	scroll-margin-top: 6rem;
+}
+#nen-mo select,
+#hue-customers-tourism select {
+	max-width: 100%;
+	min-height: 44px;
+	font: inherit;
+	color: var(--lane-ink);
+	background: var(--lane-paper);
+	border: 1px solid var(--lane-rule-strong);
+	padding-inline: 0.5rem;
+}
 .hue-customers-intro-actions {
 	display: flex;
 	flex-wrap: wrap;

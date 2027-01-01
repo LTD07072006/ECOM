@@ -1,0 +1,30 @@
+.study p,
+.site li {
+	color: var(--lane-ink-2);
+	font-size: 0.875rem;
+	line-height: 1.55;
+	overflow-wrap: anywhere;
+}
+.site {
+	margin-block: 1rem;
+}
+.site h3 {
+	font-size: 1rem;
+	color: var(--lane-ink);
+}
+.site ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.site li {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+	gap: 0.25rem 1rem;
+	border-top: 1px solid var(--lane-rule-strong);
+	padding-block: 0.75rem;
+	font-variant-numeric: tabular-nums;
+}
+.site strong {
+	color: var(--accent-teal-deep);
+}
