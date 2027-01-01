@@ -24,10 +24,11 @@ for (const [width, height] of [
 			"POI thuộc 4 nhóm theo dõi",
 			"POI thuộc 4 nhóm theo dõi",
 		]);
-		const rows = page
-			.locator(".hue-customers-table")
-			.first()
-			.locator("tbody tr");
+		await page.getByRole("tab", { name: "Đối thủ", exact: true }).click();
+		const rows = page.locator(
+			"#hue-customers-counts .hue-customers-table tbody tr",
+		);
+		await expect(rows.first()).toBeVisible();
 		for (const [i, n] of ["1", "41"].entries())
 			await expect(rows.nth(i).locator("td").nth(2)).toHaveText(n);
 		for (const radius of ["1 km", "500 m"]) {

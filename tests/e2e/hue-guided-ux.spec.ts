@@ -16,6 +16,7 @@ for (const [name, bundle] of Object.entries({
 	test(`Guided UX · ${name} presets and master`, async ({ page }) => {
 		const errors: string[] = [];
 		page.on("pageerror", (error) => errors.push(error.message));
+		await page.emulateMedia({ reducedMotion: "reduce" });
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto(`${base}/${name}?lang=vi`);
 		const bar = page.locator(`[data-demo-page="${name}"]`);
@@ -33,6 +34,18 @@ for (const [name, bundle] of Object.entries({
 			await choice.click();
 			await expect(trigger).toHaveAttribute("aria-expanded", "false");
 			await expect(trigger).toHaveAttribute("title", item.title.vi);
+			if ("scrollToSection" in item.state && item.state.scrollToSection) {
+				const target = page.locator(`#${item.state.scrollToSection}`);
+				await expect(target).toBeVisible();
+				if (name === "atlas")
+					await expect(target.locator("..")).toHaveJSProperty("open", true);
+				if (item.id.startsWith("fieldwork-f05"))
+					await expect(target).toHaveJSProperty("open", true);
+			}
+			if ("sectionFilter" in item.state && item.state.sectionFilter)
+				await expect(page.locator("#hue-section-filter")).toHaveValue(
+					item.state.sectionFilter,
+				);
 			await trigger.click();
 			await expect(choice).toHaveAttribute("aria-pressed", "true");
 			await page.keyboard.press("Escape");

@@ -79,6 +79,7 @@ test("Pasted coordinates fly locally, show ten neighbours and export only publis
 	await search.press("Escape");
 	expect(page.url()).not.toMatch(/16\.46419|107\.57525/);
 	expect(leaks).toEqual([]);
+	await page.locator("#hue-section-filter").selectOption("all");
 	const download = page.waitForEvent("download");
 	await page.getByRole("button", { name: /Xuất CSV kèm tọa độ/ }).click();
 	const csv = await readFile(await (await download).path(), "utf8");
@@ -94,6 +95,10 @@ test("All four chart groups support ward and category navigation", async ({
 	await page.setViewportSize({ width: 1366, height: 768 });
 	await page.goto(`${base}/hue`);
 	const deck = page.locator("#hue-analytics");
+	const filter = page.locator("#hue-section-filter");
+	await expect(filter).toHaveValue("overview");
+	await expect(deck.locator(".hue-deck-card")).toHaveCount(2);
+	await filter.selectOption("all");
 	await expect(deck.locator(".hue-deck-card")).toHaveCount(4);
 	await expect(deck.locator(".hue-deck-row")).toHaveCount(17);
 	await expect(deck.locator(".hue-deck-bubble")).toHaveCount(40);

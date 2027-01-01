@@ -25,6 +25,7 @@ test("D12: clearing an observation date blocks all three forms without changing 
 	await page
 		.getByRole("button", { name: "Tải hai tâm ví dụ công khai" })
 		.click();
+	await page.getByRole("tab", { name: "Khảo sát", exact: true }).click();
 	await page.getByRole("button", { name: /^Khảo sát khách/ }).click();
 	const drawer = page.getByRole("dialog", { name: "Thu thập sơ cấp" });
 	const tabs = drawer.getByRole("tab");
@@ -61,6 +62,7 @@ async function customerAtA(page: Page) {
 	await expect(
 		page.locator(".hue-customers-summary-card .hue-customers-total strong"),
 	).toHaveText(["4", "152"]);
+	await page.getByRole("tab", { name: "Khảo sát", exact: true }).click();
 	await page.getByRole("button", { name: /^Khảo sát khách/ }).click();
 	const drawer = page.getByRole("dialog", { name: "Thu thập sơ cấp" });
 	await expect(drawer).toContainText(siteA);
@@ -202,7 +204,10 @@ async function trafficAtA(page: Page, count: 75 | 90) {
 		page.waitForURL(/\/hue\/fieldwork(?:\?|$)/, { timeout: 90000 }),
 		next.click(),
 	]);
-	await page.getByRole("button", { name: /^Đếm lưu lượng/ }).click();
+	await page
+		.locator("#hue-fieldwork-survey")
+		.getByRole("button", { name: /^Đếm lưu lượng/ })
+		.click();
 	const drawer = page.getByRole("dialog", { name: "Thu thập sơ cấp" });
 	await expect(drawer).toContainText(siteA);
 	await expect(
@@ -332,7 +337,10 @@ for (const timezoneId of ["UTC", "Asia/Ho_Chi_Minh"]) {
 				page.waitForURL(/\/hue\/fieldwork(?:\?|$)/, { timeout: 90000 }),
 				page.locator('.study-heading a[href*="fieldwork"]').click(),
 			]);
-			await page.getByRole("button", { name: /^Đếm lưu lượng/ }).click();
+			await page
+				.locator("#hue-fieldwork-survey")
+				.getByRole("button", { name: /^Đếm lưu lượng/ })
+				.click();
 			const drawer = page.getByRole("dialog", { name: "Thu thập sơ cấp" });
 			for (const [window, people] of [
 				["18:00-18:15", "90"],
@@ -445,6 +453,8 @@ for (const tab of ["customers", "fieldwork"]) {
 		}
 		const drawer = page.locator(".rf-survey-drawer");
 		await expect(drawer).toBeHidden();
+		if (tab === "customers")
+			await page.getByRole("tab", { name: "Khảo sát", exact: true }).click();
 		const actions = page.locator(".rf-survey-launch");
 		await expect(actions).toHaveCount(3);
 		await actions.first().click();

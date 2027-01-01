@@ -193,10 +193,13 @@ for (const [width, height, locale] of [
 						name: /Tải hai tâm ví dụ công khai|Load the two public example centres/,
 					})
 					.click();
-				const counts = page
-					.locator(".hue-customers-table")
-					.first()
-					.locator("tbody tr");
+				await page
+					.getByRole("tab", { name: /^(Đối thủ|Competitors)$/ })
+					.click();
+				const counts = page.locator(
+					"#hue-customers-counts .hue-customers-table tbody tr",
+				);
+				await expect(counts.first()).toBeVisible();
 				await expect(counts).toHaveCount(2);
 				for (const [i, n] of [268, 266].entries())
 					await expect(counts.nth(i).locator("td").nth(2)).toHaveText(

@@ -982,7 +982,12 @@ export function Customers(props: StudyProps) {
 		}
 		selectTab(1);
 		if (state.scrollToSection)
-			setDestination({ id: state.scrollToSection, behavior: "smooth" });
+			setDestination({
+				id: state.scrollToSection,
+				behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+					? "instant"
+					: "smooth",
+			});
 	};
 
 	const getCurrentCustomersState = (): CustomersDemoState => ({

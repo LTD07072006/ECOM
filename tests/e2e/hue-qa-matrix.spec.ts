@@ -926,7 +926,9 @@ test("QA-06 · the compare page reconciles its competitor figures and offers the
 		await page
 			.getByLabel("B Thuê mặt bằng mỗi tháng", { exact: true })
 			.fill("3400000");
+		await page.locator("#compare-tab-overview").click();
 		await page.getByRole("button", { name: "Bỏ điểm A", exact: true }).click();
+		await page.locator("#compare-tab-finance").click();
 		await expect(rentA).toHaveValue("3400000");
 
 		await expectClean(guard);
@@ -977,6 +979,7 @@ test("QA-06 · customers count schools the same way twice, and the map fills its
 		// With Tâm A / Tâm B at 1 km, `Trường học` must read the same in the
 		// count table and in the gap table, or say why it does not.
 		await openStudy(page, customersLink);
+		await page.getByRole("tab", { name: "Đối thủ", exact: true }).click();
 		const countsHeading = "Đếm điểm trong vòng bán kính theo từng tâm";
 		const gapsHeading = "Khoảng trống dịch vụ trong vòng";
 		await expect(
@@ -1086,12 +1089,14 @@ test("QA-07 · a ward name in Bảng đơn vị joins the selected scope", async
 		const wards = page.locator('section[aria-labelledby="hue-atlas-wards"]');
 		await expect(wards).toBeVisible({ timeout: 60_000 });
 		// The name cell of the row, i.e. the button the hint tells a reader to press.
-		await wards
+		const ward = wards
 			.locator("tbody tr")
-			.filter({ hasText: "Phường Thuận Hóa" })
-			.locator("th button")
-			.first()
-			.click();
+			.filter({ hasText: "Phường Thuận Hóa" });
+		await expect(wards.locator("thead th").nth(1)).toHaveText("Rút gọn");
+		const shortlist = ward.locator("td").first().getByRole("button");
+		await expect(shortlist).toHaveAttribute("data-picked", "false");
+		await ward.locator("th button[data-ward]").click();
+		await expect(shortlist).toHaveAttribute("data-picked", "false");
 
 		await expect(scope).toContainText("(1/3 địa bàn)", { timeout: 30_000 });
 		await expect(
@@ -1101,6 +1106,18 @@ test("QA-07 · a ward name in Bảng đơn vị joins the selected scope", async
 		await expect(scope.locator(".hue-atlas-chips")).toContainText(
 			"Phường Thuận Hóa",
 		);
+		await shortlist.click();
+		await expect(shortlist).toHaveAttribute("data-picked", "true");
+		await expect(page.locator(".hue-atlas-shortlist")).toContainText(
+			"Phường Thuận Hóa",
+		);
+		await expect(scope).toContainText("(1/3 địa bàn)");
+		for (const id of ["banks", "groups", "context"]) {
+			const fold = page.locator(`details[aria-labelledby="hue-atlas-${id}"]`);
+			await expect(fold).toHaveJSProperty("open", false);
+			await fold.locator(":scope > summary").click();
+			await expect(fold).toHaveJSProperty("open", true);
+		}
 
 		await expectClean(guard);
 	} finally {

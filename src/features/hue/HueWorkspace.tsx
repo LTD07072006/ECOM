@@ -1652,15 +1652,29 @@ export function HueWorkspace({
 				requestAnimationFrame(() => {
 					if (target === "fieldwork") {
 						const panel = document.getElementById("hue-fieldwork");
-						panel?.scrollIntoView({ block: "start", behavior: "smooth" });
+						panel?.scrollIntoView({
+							block: "start",
+							behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+								.matches
+								? "instant"
+								: "smooth",
+						});
 					} else if (target === "analytics") {
-						document
-							.getElementById("hue-analytics")
-							?.scrollIntoView({ block: "start", behavior: "smooth" });
+						document.getElementById("hue-analytics")?.scrollIntoView({
+							block: "start",
+							behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+								.matches
+								? "instant"
+								: "smooth",
+						});
 					} else {
-						document
-							.querySelector(".hue-stage")
-							?.scrollIntoView({ block: "center", behavior: "smooth" });
+						document.querySelector(".hue-stage")?.scrollIntoView({
+							block: "center",
+							behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+								.matches
+								? "instant"
+								: "smooth",
+						});
 					}
 				});
 			}

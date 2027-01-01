@@ -323,10 +323,12 @@ test("Fieldwork offers local distances for all three stops before consent", asyn
 		.locator("[data-import-source]")
 		.getByRole("button", { name: /Tạo phiếu từ 3 điểm/ })
 		.click();
-	const sheet = page.locator(".fieldwork-summary");
+	const sheet = page.locator("#hue-fieldwork-summary .fieldwork-summary");
 	await expect(sheet).toContainText("Phường Thuận Hóa");
 	await expect(sheet).not.toContainText(/phường (phường|xã)/i);
-	const actions = page.locator(".fieldwork-plan button[aria-pressed]");
+	const actions = page.locator(
+		"#hue-fieldwork-plan .fieldwork-plan button[aria-pressed]",
+	);
 	await expect(actions).toHaveText([
 		"Đường thẳng",
 		"Đường thẳng",
@@ -335,11 +337,11 @@ test("Fieldwork offers local distances for all three stops before consent", asyn
 	for (const action of await actions.all()) {
 		await action.click();
 		await expect(action).toHaveAttribute("aria-pressed", "true");
-		await expect(page.locator(".fieldwork-route")).toContainText(
-			"Đường thẳng, chưa có tuyến thực tế",
-		);
+		await expect(
+			page.locator("#hue-fieldwork-route .fieldwork-route"),
+		).toContainText("Đường thẳng, chưa có tuyến thực tế");
 	}
-	const consent = page.locator(".fieldwork-consent input");
+	const consent = page.locator("#hue-fieldwork-route .fieldwork-consent input");
 	if (await consent.isVisible()) {
 		await consent.check();
 		await expect(actions).toHaveText(["Tuyến", "Tuyến", "Đường thẳng"]);

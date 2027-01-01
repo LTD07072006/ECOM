@@ -1688,7 +1688,13 @@ export function Fieldwork({
 						?.querySelector(".fieldwork-pin-tools")
 						?.setAttribute("open", "");
 				}
-				destination?.scrollIntoView({ behavior: "smooth", block: "start" });
+				destination?.scrollIntoView({
+					behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+						.matches
+						? "instant"
+						: "smooth",
+					block: "start",
+				});
 			});
 		}
 	};

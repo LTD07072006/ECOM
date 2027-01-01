@@ -405,6 +405,7 @@ test("The radius a link derives is centred on the place it names", async ({
 	const guard = watch(page);
 	await openHue(page, `${deepLink}&industry=cafe`);
 
+	await page.locator("#hue-section-filter").selectOption("all");
 	const centre = page.locator(".hue-market-center h4").first();
 	await expect(centre, "the circle counts something").toBeVisible({
 		timeout: 60_000,
@@ -579,6 +580,7 @@ test("Each one-tap chip narrows the drawn points to its own set", async ({
 	await page.locator(".hue-rail-fold").click();
 	await page.locator("#hue-mode").selectOption("heat");
 	await page.locator(".hue-rail-fold").click();
+	await page.locator("#hue-section-filter").selectOption("all");
 	const drawn = page.locator(".hue-market-panel [role=status]").first();
 	await expect(drawn).toContainText("Đang vẽ 1.754 điểm");
 
