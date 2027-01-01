@@ -554,6 +554,38 @@
 	outline-offset: 2px;
 }
 
+.study-compare-methods > summary {
+	cursor: pointer;
+	font-weight: 600;
+	padding-block: 0.75rem;
+}
+
+.study-compare-report-actions,
+.study-compare-report-actions .hue-pdf-export {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.study-compare-report-actions button {
+	min-block-size: 44px;
+}
+
+@media (max-width: 640px) {
+	.study-compare-tabs {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	.hue-study .study-compare-tabs > button[role="tab"] {
+		min-block-size: 44px;
+		padding-inline: 0.25rem;
+		white-space: normal;
+		border-radius: var(--r-ctl, 6px);
+	}
+}
+
 .study-compare-tabpanel {
 	display: grid;
 	gap: 1rem;

@@ -61,8 +61,8 @@ import {
 	rankFinance,
 	reversalBetween,
 	type ScenarioEvaluationCell,
-	summarizeCapexBreakdown,
 	SURPLUS_BASIS_NOTE,
+	summarizeCapexBreakdown,
 } from "../compare-finance";
 import {
 	CANNIBALIZATION_DISCLAIMER,
@@ -90,15 +90,9 @@ import {
 	matchesIndustry,
 } from "../competition";
 import {
-	type ComparePaneCamera,
-	formatMeasureArea,
-	formatMeasureDistance,
-	nudgeByMeters,
-	type OpenLayersBasemap,
-	OpenLayersCompareMap,
-	type PaneMeasurement,
-	projectToUtm48N,
-} from "../engines/OpenLayersCompareMap";
+	DASYMETRIC_PREVIEW_VERSION,
+	estimateDasymetricCirclePopulation,
+} from "../dasymetric-population";
 import compareCasesBundle from "../demo-cases/compare-cases.json";
 import { DemoCaseBar } from "../demo-cases/DemoCaseBar";
 import {
@@ -110,6 +104,15 @@ import {
 } from "../demo-cases/schema";
 import { useMasterDemoAutoApply } from "../demo-cases/storage";
 import {
+	type ComparePaneCamera,
+	formatMeasureArea,
+	formatMeasureDistance,
+	nudgeByMeters,
+	type OpenLayersBasemap,
+	OpenLayersCompareMap,
+	type PaneMeasurement,
+} from "../engines/OpenLayersCompareMap";
+import {
 	CumulativeCashFlowChart,
 	type CumulativeCashFlowSiteSeries,
 	SiteMultiRadiusChart,
@@ -118,6 +121,11 @@ import {
 } from "../HueCharts";
 import { opportunityPoints } from "../hue-analytics";
 import type { HueMapMode } from "../hue-basemap";
+import { campusesForWards } from "../hue-ward-context";
+import {
+	computeLocalRoadWalkingIsochrone,
+	type LocalWalkingIsochroneResult,
+} from "../local-walking-isochrone";
 import {
 	geometryDeficit,
 	profileTotals,
@@ -134,15 +142,6 @@ import {
 	poiGroup,
 	pointProperties,
 } from "../points";
-import {
-	computeLocalRoadWalkingIsochrone,
-	type LocalWalkingIsochroneResult,
-} from "../local-walking-isochrone";
-import {
-	DASYMETRIC_PREVIEW_VERSION,
-	estimateDasymetricCirclePopulation,
-} from "../dasymetric-population";
-import { campusesForWards } from "../hue-ward-context";
 import {
 	ACCESS_V3_FORMULA_VERSION,
 	compareAccessV3,
@@ -166,6 +165,7 @@ import {
 import { sensitivityLabel, sensitivityWeights } from "../site-sensitivity";
 import type { WemapMap } from "../wemap-map";
 import "./compare.css";
+import { CASE_STUDY_CENTERS, CASE_STUDY_META } from "../case-study-data";
 import { buildTopOnlyResearchAddon } from "../report/compare-snapshot";
 import { ExportPdf } from "../report/ExportPdf";
 import {
@@ -173,6 +173,8 @@ import {
 	buildResearchReportAddon,
 	buildScopeKey,
 	buildSixQuestions,
+	competitorMeasure,
+	competitorOverlap,
 	createDefaultBrief,
 	createWeightVersion,
 	type DecisionCandidate,
@@ -193,8 +195,6 @@ import {
 	type ShortlistAction,
 	type SummaryEvidenceRef,
 	saveResearchConsent,
-	competitorMeasure,
-	competitorOverlap,
 	selectObservationMetrics,
 	selectResearchEvidenceSummary,
 	selectSiteEvaluationInput,
@@ -217,7 +217,10 @@ import {
 	scenarioSensitivity,
 } from "../research-flow/scenario";
 import type { PrimaryObservation } from "../research-flow/surveys";
-import { CASE_STUDY_CENTERS, CASE_STUDY_META } from "../case-study-data";
+import {
+	buildTopThreeExplainability,
+	type TopThreeCandidateItem,
+} from "../top-three-explainability";
 import { CaseStudyEvidenceSection } from "./CaseStudyEvidenceSection";
 import { ChannelFinancePanel } from "./ChannelFinancePanel";
 import { allSources, sourceBucket } from "./customers-analysis";
@@ -229,10 +232,6 @@ import {
 import { formatPointDDCompact, placeDetail } from "./point-readout";
 import { StudyPointReadout } from "./StudyPointReadout";
 import { demoCenters, type StudyProps } from "./study";
-import {
-	buildTopThreeExplainability,
-	type TopThreeCandidateItem,
-} from "../top-three-explainability";
 import { TopSitesPanel } from "./TopSitesPanel";
 import { TopThreeVerdictCard } from "./TopThreeVerdictCard";
 
@@ -268,6 +267,33 @@ type CompareTabId =
 	| "finance"
 	| "risks"
 	| "report";
+
+const sectionTabs: Partial<Record<string, CompareTabId>> = {
+	"compare-map-stage": "overview",
+	"top-sites-panel": "overview",
+	"study-compare-table": "overview",
+	"compare-why-score": "overview",
+	"compare-matrix": "overview",
+	"study-compare-radar": "market",
+	"study-compare-overlap": "market",
+	"compare-walking-heading": "access",
+	"study-compare-finance": "finance",
+	"channel-finance-title": "finance",
+	"compare-cashflow-heading": "finance",
+	"hue-compare-report": "report",
+};
+function revealSection(id: string) {
+	requestAnimationFrame(() => {
+		const target = document.getElementById(id);
+		if (!target) return;
+		for (let el: HTMLElement | null = target; el; el = el.parentElement) {
+			if (el instanceof HTMLDetailsElement) el.open = true;
+		}
+		target.tabIndex = -1;
+		target.focus({ preventScroll: true });
+		target.scrollIntoView({ block: "start" });
+	});
+}
 
 const compareTabIds: readonly CompareTabId[] = [
 	"overview",
@@ -362,7 +388,7 @@ const copy = {
 		verdictGeneralCaveat:
 			"Các điểm chỉ để tham khảo, không xác nhận có mặt bằng cho thuê hay giá thuê thực tế.",
 		verdictWhyBtn: "Xem nguyên nhân",
-		verdictTryReversalBtn: "Thử cấu hình đảo hạng",
+		verdictTryReversalBtn: "Thử đổi thứ hạng",
 		verdictFieldworkBtn: "Chuyển sang Thực địa",
 		verdictLoadRoadsBtn: "Tải lớp đường",
 		thinSampleTitle: "Cảnh báo mẫu mỏng:",
@@ -744,8 +770,7 @@ const copy = {
 
 		/* Report */
 		reportTitle: "Bản in bằng chứng",
-		reportHint:
-			"In trang này làm bản ghi: kết luận, phạm vi, kỳ dữ liệu, đầu vào tài chính, ma trận độ nhạy, kết quả và giới hạn.",
+		reportHint: "Tải PDF hoặc in kết quả kèm số liệu, nguồn và giới hạn.",
 		print: "In bản bằng chứng",
 		reportVerdict: "Kết luận đầu trang (đồng bộ)",
 		reportScope: "Phạm vi đã dùng",
@@ -853,7 +878,7 @@ const copy = {
 		verdictGeneralCaveat:
 			"Pins are for reference only. They don’t confirm availability or rent.",
 		verdictWhyBtn: "Why this score",
-		verdictTryReversalBtn: "Try rank-reversal setup",
+		verdictTryReversalBtn: "Test a ranking change",
 		verdictFieldworkBtn: "Send to Fieldwork",
 		verdictLoadRoadsBtn: "Load road layer",
 		thinSampleTitle: "Thin-sample warning:",
@@ -1236,7 +1261,7 @@ const copy = {
 		/* Report */
 		reportTitle: "Printable evidence report",
 		reportHint:
-			"Print this page as the record: verdict, scope, data period, financial inputs, sensitivity matrix, results and limits.",
+			"Download a PDF or print the results with figures, sources and limitations.",
 		print: "Print the evidence report",
 		reportVerdict: "Executive summary (synced)",
 		reportScope: "Scope used",
@@ -1927,12 +1952,13 @@ export function Compare({
 		if (params.get("returned") === "fieldwork") {
 			setReturningFromFieldwork(true);
 		}
-		if (params.get("tab") === "finance") {
-			setActiveTab("finance");
-		}
+		const requestedTab = compareTabIds.find((id) => id === params.get("tab"));
+		if (requestedTab) setActiveTab(requestedTab);
 		const rawFloodDays = params.get("floodDays");
 		const rawOrderDelta = params.get("floodOrderDeltaPct");
 		if (rawFloodDays !== null || rawOrderDelta !== null) {
+			setActiveTab("finance");
+			revealSection("channel-finance-title");
 			const parsedDays = rawFloodDays !== null ? Number(rawFloodDays) : 0;
 			const parsedDelta = rawOrderDelta !== null ? Number(rawOrderDelta) : 0;
 			setInitialFloodScenario({
@@ -2062,7 +2088,7 @@ export function Compare({
 
 	const [activeTab, setActiveTab] = useState<CompareTabId>("overview");
 	const [fullTable, setFullTable] = useState(false);
-	const [whyExpanded, setWhyExpanded] = useState(true);
+	const [whyExpanded, setWhyExpanded] = useState(false);
 	const [demandSubWeights, setDemandSubWeights] = useState<DemandSubWeights>(
 		DEMAND_SUB_WEIGHT_PRESETS[1],
 	);
@@ -4237,13 +4263,29 @@ export function Compare({
 					}
 				: null,
 		);
-		setActiveTab(state.activeTab ?? "overview");
-		if (state.desktopPair) setDesktopPair(state.desktopPair);
-		if (state.whyExpanded !== undefined) setWhyExpanded(state.whyExpanded);
-		if (state.dasymetricOpen !== undefined)
-			setDasymetricOpen(state.dasymetricOpen);
-		if (state.accessV3Open !== undefined) setAccessV3Open(state.accessV3Open);
-		if (state.topOpen !== undefined) setTopOpen(state.topOpen);
+		const targetId =
+			state.channelScenario &&
+			(state.scrollToSection === "study-compare-finance" ||
+				(!state.scrollToSection &&
+					(!state.activeTab || state.activeTab === "finance")))
+				? "channel-finance-title"
+				: state.scrollToSection;
+		setActiveTab(
+			(targetId && sectionTabs[targetId]) ??
+				state.activeTab ??
+				(state.channelScenario ? "finance" : "overview"),
+		);
+		setDesktopPair(state.desktopPair ?? [0, 1]);
+		setWhyExpanded(
+			Boolean(
+				state.whyExpanded ||
+					state.dasymetricOpen ||
+					targetId === "compare-why-score",
+			),
+		);
+		setDasymetricOpen(state.dasymetricOpen ?? false);
+		setAccessV3Open(state.accessV3Open ?? false);
+		setTopOpen(state.topOpen ?? false);
 		if (state.catchmentMode !== undefined)
 			setCatchmentMode(state.catchmentMode);
 		if (state.walkingMinutes !== undefined)
@@ -4251,6 +4293,8 @@ export function Compare({
 		if (state.loadRoads && !data.roads && roadState !== "loading") {
 			loadRoads();
 		}
+		setFinanceEpoch((value) => value + 1);
+		setInitialFloodScenario(null);
 		if (
 			state.finance ||
 			state.channelScenario ||
@@ -4259,7 +4303,6 @@ export function Compare({
 			state.seasonalityEnabled !== undefined ||
 			state.floodClosureDays !== undefined
 		) {
-			setFinanceEpoch((value) => value + 1);
 			setDemoFinancePreset((prev) => ({
 				nonce: (prev?.nonce ?? 0) + 1,
 				cashFlowHorizon: state.cashFlowHorizon,
@@ -4268,21 +4311,10 @@ export function Compare({
 				floodClosureDays: state.floodClosureDays,
 				channelScenario: state.channelScenario,
 			}));
-			if (state.channelScenario?.floodDays !== undefined) {
-				setInitialFloodScenario({
-					disruptionDays: state.channelScenario.floodDays,
-					orderDeltaPct: state.channelScenario.floodOrderDeltaPct ?? 0,
-				});
-			}
+		} else {
+			setDemoFinancePreset(null);
 		}
-		if (state.scrollToSection && typeof document !== "undefined") {
-			const targetId = state.scrollToSection;
-			requestAnimationFrame(() => {
-				document
-					.getElementById(targetId)
-					?.scrollIntoView({ behavior: "smooth", block: "start" });
-			});
-		}
+		if (targetId) revealSection(targetId);
 	};
 
 	const getCurrentCompareState = (): CompareDemoState => {
@@ -4344,7 +4376,7 @@ export function Compare({
 		setTopOpen(false);
 		setDasymetricOpen(false);
 		setAccessV3Open(false);
-		setWhyExpanded(true);
+		setWhyExpanded(false);
 		setFinanceEpoch((value) => value + 1);
 	};
 
@@ -4460,17 +4492,9 @@ export function Compare({
 							const id = event.target.value;
 							if (!id) return;
 							if (id === "top-sites-panel") setTopOpen(true);
-							if (id === "study-compare-finance") setActiveTab("finance");
-							if (id === "hue-compare-report") setActiveTab("report");
-							requestAnimationFrame(() => {
-								const target = document.getElementById(id);
-								if (!target) return;
-								const details = target.closest("details");
-								if (details) details.open = true;
-								target.tabIndex = -1;
-								target.focus({ preventScroll: true });
-								target.scrollIntoView({ block: "start" });
-							});
+							const tab = sectionTabs[id];
+							if (tab) setActiveTab(tab);
+							revealSection(id);
 						}}
 					>
 						<option value="" disabled>
@@ -4593,1141 +4617,7 @@ export function Compare({
 				) : null}
 			</section>
 
-			{/* ====================== 2. COMPACT TOOLBAR ====================== */}
-			<section
-				className="study-panel study-compare-toolbar study-compare-noprint"
-				aria-label={text.toolbarTitle}
-			>
-				<div className="study-compare-toolbar-row">
-					<label className="study-compare-inline-field">
-						<span>{text.industry}</span>
-						<select
-							value={scope.industry}
-							onChange={(event) => {
-								if (!confirmScopeChange()) return;
-								setExcludedAnchors({});
-								updateRef.current({
-									industry: event.target.value as (typeof industries)[number],
-								});
-							}}
-						>
-							{industries.map((industry) => (
-								<option key={industry} value={industry}>
-									{industryLabel(industry, locale)}
-								</option>
-							))}
-						</select>
-					</label>
-
-					<div
-						className="study-compare-segmented"
-						role="group"
-						aria-label={text.catchmentModeLabel}
-					>
-						<button
-							type="button"
-							aria-pressed={catchmentMode === "radius"}
-							onClick={() => setCatchmentMode("radius")}
-						>
-							{text.catchmentRadius}
-						</button>
-						{walkingConfigured ? (
-							<button
-								type="button"
-								aria-pressed={catchmentMode === "walking"}
-								onClick={() => setCatchmentMode("walking")}
-							>
-								{text.catchmentWalking}
-							</button>
-						) : localWalkingAvailable ? (
-							<button
-								type="button"
-								data-testid="local-walking-toggle"
-								aria-pressed={catchmentMode === "walking"}
-								onClick={() => setCatchmentMode("walking")}
-							>
-								{text.localWalkingToggle}
-							</button>
-						) : null}
-					</div>
-
-					{catchmentMode === "radius" ? (
-						<div
-							className="study-actions"
-							role="group"
-							aria-label={text.radius}
-						>
-							{radiusChoices.map((choice) => (
-								<button
-									type="button"
-									key={choice}
-									aria-pressed={Math.abs(choice - effectiveRadiusKm) < 1e-9}
-									onClick={() => {
-										if (choice !== effectiveRadiusKm && !confirmScopeChange())
-											return;
-										setLocalRadiusOverride(null);
-										setConfigBackup(null);
-										updateRef.current({ radiusKm: choice });
-									}}
-								>
-									{formatRadius(choice)}
-								</button>
-							))}
-						</div>
-					) : (
-						<div
-							className="study-actions"
-							role="group"
-							aria-label={text.walkingMinutesLabel}
-						>
-							{WALKING_ISOCHRONE_MINUTES.map((min) => (
-								<button
-									type="button"
-									key={min}
-									aria-pressed={walkingMinutes === min}
-									onClick={() => setWalkingMinutes(min)}
-								>
-									{fill(text.walkingMinuteOption, { min: String(min) })}
-								</button>
-							))}
-						</div>
-					)}
-				</div>
-
-				<div className="study-compare-toolbar-row">
-					<div className="study-actions">
-						<button
-							type="button"
-							onClick={() => {
-								if (
-									!sites.every(
-										(site, i) =>
-											site.lon === demoCenters[i]?.lon &&
-											site.lat === demoCenters[i]?.lat,
-									) ||
-									sites.length !== demoCenters.length
-								) {
-									if (!confirmScopeChange()) return;
-								}
-								setPreviousSiteC(null);
-								setExcludedAnchors({});
-								updateRef.current({ centers: demoCenters });
-							}}
-						>
-							{text.loadDemo}
-						</button>
-						<button
-							type="button"
-							data-testid="load-case-study"
-							onClick={() => {
-								const sameSites =
-									sites.length === CASE_STUDY_CENTERS.length &&
-									sites.every(
-										(site, i) =>
-											site.lon === CASE_STUDY_CENTERS[i]?.lon &&
-											site.lat === CASE_STUDY_CENTERS[i]?.lat,
-									);
-								if (
-									!sameSites ||
-									scope.industry !== CASE_STUDY_META.industry ||
-									Math.abs(
-										effectiveRadiusKm - CASE_STUDY_META.defaultRadiusKm,
-									) > 1e-9
-								) {
-									if (!confirmScopeChange()) return;
-								}
-								setPreviousSiteC(null);
-								setExcludedAnchors({});
-								setLocalRadiusOverride(null);
-								setConfigBackup(null);
-								updateRef.current({
-									centers: CASE_STUDY_CENTERS.map((point) => ({ ...point })),
-									industry: CASE_STUDY_META.industry,
-									radiusKm: CASE_STUDY_META.defaultRadiusKm,
-								});
-							}}
-						>
-							{vi
-								? "Nạp bộ mẫu Cà phê Thuận Hóa (3 điểm)"
-								: "Load Thuận Hóa Café Sample (3 sites)"}
-						</button>
-						<button
-							type="button"
-							data-testid="top-open"
-							aria-controls="top-sites-panel"
-							aria-expanded={topOpen}
-							onClick={() => setTopOpen((value) => !value)}
-						>
-							{vi ? "Tìm Top 5" : "Find Top 5"}
-						</button>
-						<button
-							type="button"
-							data-compare-primary={selecting || undefined}
-							aria-pressed={picking}
-							onClick={() => setPicking((on) => !on)}
-						>
-							{selecting
-								? vi
-									? "Chọn điểm " + letters[sites.length] + " trên bản đồ"
-									: "Pick site " + letters[sites.length] + " on the map"
-								: text.startPick + (sites.length === 2 ? " C" : "")}
-						</button>
-						<button
-							type="button"
-							onClick={reframe}
-							hidden={sites.length < 2 || isMobile}
-							disabled={!cameras[0] && !cameras[1]}
-						>
-							{text.frame}
-						</button>
-						{!isMobile && sites.length >= 2 ? (
-							<button
-								type="button"
-								aria-pressed={linked}
-								onClick={() => setLinked((on) => !on)}
-							>
-								{text.linkPanes}
-							</button>
-						) : null}
-						<button
-							type="button"
-							onClick={() => zoomBothBy(1)}
-							aria-label={text.zoomIn}
-						>
-							+
-						</button>
-						<button
-							type="button"
-							onClick={() => zoomBothBy(-1)}
-							aria-label={text.zoomOut}
-						>
-							−
-						</button>
-					</div>
-				</div>
-			</section>
-
-			<TopSitesPanel
-				data={data}
-				locale={locale}
-				industry={scope.industry}
-				radiusKm={effectiveRadiusKm}
-				weights={weights}
-				scopeWards={scope.wards}
-				walking={catchmentMode === "walking"}
-				onSwitchToRadius={() => setCatchmentMode("radius")}
-				loadRoads={loadRoads}
-				onApply={applyTopSelection}
-				onLocate={(site) => {
-					setActiveTab("overview");
-					for (const camera of camerasRef.current) {
-						camera?.jumpTo({
-							center: [site.lon, site.lat],
-							zoom: camera.getZoom(),
-						});
-					}
-					if (typeof document !== "undefined") {
-						document
-							.getElementById("compare-map-stage")
-							?.scrollIntoView({ behavior: "smooth", block: "start" });
-					}
-				}}
-				currentCenters={sites}
-				hasFinance={hasFinanceDraft}
-				scopeWarning={scopeWarning}
-				pdf={(openLabel) => (
-					<ExportPdf
-						openLabel={openLabel}
-						data={data}
-						analysis={analysis}
-						top={topRun}
-						locale={locale}
-						fromTop
-						researchAddon={researchReportAddon}
-						topResearchAddon={topResearchReportAddon}
-					/>
-				)}
-				excludedIds={siteInputs.flatMap((site) =>
-					site.anchorId ? [site.anchorId] : [],
-				)}
-				open={topOpen}
-				onOpenChange={setTopOpen}
-				onRunResult={setTopRun}
-			/>
-
-			{/* ====================== 3. MAP STAGE (DESKTOP PAIR / MOBILE SINGLE-PANE) ====================== */}
-			<section
-				id="compare-map-stage"
-				className="study-compare-stage study-compare-noprint"
-			>
-				{!isMobile && sites.length >= 3 ? (
-					<div
-						className="study-compare-pair-bar"
-						role="group"
-						aria-label={text.pairSelectorLabel}
-					>
-						<span>{text.pairSelectorLabel}:</span>
-						{pairOptions.map(([l, r]) => {
-							const active =
-								activeDesktopPair[0] === l && activeDesktopPair[1] === r;
-							return (
-								<button
-									type="button"
-									key={`${l}-${r}`}
-									aria-pressed={active}
-									onClick={() => setDesktopPair([l, r])}
-								>
-									{letters[l]} / {letters[r]}
-								</button>
-							);
-						})}
-					</div>
-				) : null}
-
-				{isMobile ? (
-					<div className="study-compare-mobile-stage">
-						{sites.length > 1 ? (
-							<div
-								className="study-compare-mobile-switcher"
-								role="group"
-								aria-label={text.mobilePaneLabel}
-							>
-								{sites.map((_, idx) => (
-									<button
-										type="button"
-										key={`mob-${letters[idx]}`}
-										aria-pressed={activeMobileIndex === idx}
-										onClick={() => setMobileSiteIndex(idx)}
-									>
-										{text.site} {letters[idx]}
-									</button>
-								))}
-							</div>
-						) : null}
-						<div className="study-compare-maps is-mobile-single">
-							{renderMapPane(activeMobileIndex, 0, mobilePaneCenters)}
-						</div>
-					</div>
-				) : (
-					<div className="study-compare-maps">
-						{desktopPaneIndices.map((siteIndex, slot) =>
-							renderMapPane(
-								siteIndex,
-								slot as 0 | 1,
-								paneCenters[slot] ?? noCenter,
-							),
-						)}
-					</div>
-				)}
-			</section>
-
-			{sites.length > 0 && (
-				<ExecutiveSummaryCard
-					locale={locale}
-					brief={researchBrief}
-					siteEvidence={primarySiteEvidence}
-					siteEvaluations={siteEvaluationList}
-					siteCount={analysis.sites.length}
-					roadsLoaded={analysis.roadsLoaded}
-					poisLoaded={analysis.poisLoaded}
-					weightsValid={analysis.weightsValid}
-					verdictState={analysis.verdict.state}
-					industry={scope.industry}
-					radiusKm={effectiveRadiusKm}
-					topLeaderName={topRun?.sites[0]?.name ?? null}
-					datasetVersion={analysis.dataVersion}
-					dataDate={analysis.poisLoaded ? osmSnapshot : null}
-					onInspectEvidence={handleInspectEvidence}
-					onNavigateTab={(target) => {
-						if (target === "fieldwork") {
-							handleSendToFieldwork();
-							window.location.assign(fieldworkHref);
-						} else handleSummaryNavigateTab(target);
-					}}
-				/>
-			)}
-
-			<ResearchBriefCard
-				scope={researchScope}
-				brief={researchBrief}
-				onChange={setResearchBrief}
-				consent={researchConsent}
-				locale={locale}
-				compact
-			/>
-			<label className="research-flow-consent">
-				<input
-					type="checkbox"
-					checked={researchConsent}
-					onChange={(event) =>
-						handleResearchConsentChange(event.target.checked)
-					}
-				/>{" "}
-				{vi
-					? "Cho phép lưu khảo sát và bản ghi đánh giá trên thiết bị"
-					: "Allow survey observations and evaluation records to be saved on this device"}
-			</label>
-
-			<div className="study-compare-settings">
-				<ul className="study-compare-verdict-bullets">
-					{analysis.verdict.bullets[locale].map((bullet) => (
-						<li key={bullet}>{bullet}</li>
-					))}
-				</ul>
-				{sites.length > 0 && (
-					<p className="hue-hint study-compare-verdict-slot">
-						{analysis.verdict.willReplaceC
-							? text.verdictNextSlotReplaceC
-							: fill(text.verdictNextSlotAdd, {
-									slot: analysis.verdict.nextSiteSlot,
-								})}
-					</p>
-				)}
-				{!walkingConfigured ? (
-					<details className="hue-hint study-compare-walking-note">
-						<summary>{text.walkingStatusUnconfigured}</summary>
-						{text.walkingUnconfiguredNote}
-					</details>
-				) : catchmentMode === "walking" ? (
-					<p className="hue-hint study-compare-walking-note">
-						{WALKING_SCORING_NOTE[locale]}
-					</p>
-				) : null}
-				<details
-					className="study-compare-drawer study-compare-noprint"
-					open={sites.length > 0}
-				>
-					<summary>{text.layersAndSitesToggle}</summary>
-					<div className="study-compare-drawer-grid">
-						<fieldset className="study-compare-fieldset">
-							<legend>{text.layers}</legend>
-							<label className="study-compare-check">
-								<input
-									type="checkbox"
-									checked={showCompetition}
-									onChange={(event) => setShowCompetition(event.target.checked)}
-								/>
-								<span>{text.competition}</span>
-							</label>
-							<label className="study-compare-check">
-								<input
-									type="checkbox"
-									checked={showAmenities}
-									onChange={(event) => setShowAmenities(event.target.checked)}
-								/>
-								<span>{text.amenities}</span>
-							</label>
-							<label className="study-compare-check">
-								<input
-									type="checkbox"
-									checked={showCompanies}
-									onChange={(event) => setShowCompanies(event.target.checked)}
-								/>
-								<span>{text.companies}</span>
-							</label>
-							<label className="study-compare-check">
-								<input
-									type="checkbox"
-									checked={showRoads && Boolean(data.roads)}
-									disabled={!data.roads}
-									onChange={(event) => setShowRoads(event.target.checked)}
-								/>
-								<span>{text.roads}</span>
-							</label>
-							{data.roads ? (
-								<p className="hue-hint">{text.roadsHiddenKeepScore}</p>
-							) : (
-								<p className="hue-hint">{text.roadsNote}</p>
-							)}
-							<label className="study-compare-check">
-								<input
-									type="checkbox"
-									checked={heat}
-									onChange={(event) => setHeat(event.target.checked)}
-								/>
-								<span>{text.heat}</span>
-							</label>
-							<div className="study-actions">
-								<span className="hue-hint">{text.mode}:</span>
-								{modeChoices.map((mode) => (
-									<button
-										type="button"
-										key={mode}
-										aria-pressed={mapMode === mode}
-										onClick={() => setMapMode(mode)}
-									>
-										{text[mode]}
-									</button>
-								))}
-							</div>
-						</fieldset>
-
-						<fieldset className="study-compare-fieldset">
-							<legend>{text.sites}</legend>
-							{sites.length === 0 ? (
-								<p className="hue-hint">{text.addSecond}</p>
-							) : null}
-							{sites.length > 0 ? (
-								<div className="study-compare-nudge-step">
-									<span>{text.nudgeMeters}</span>
-									<div className="study-actions study-compare-nudge">
-										{nudgeMeterOptions.map((step) => (
-											<button
-												type="button"
-												key={step}
-												aria-pressed={nudgeMeters === step}
-												onClick={() => setNudgeMeters(step)}
-											>
-												{step} m
-											</button>
-										))}
-									</div>
-								</div>
-							) : null}
-							<ol className="study-compare-sites">
-								{sites.map((site, index) => {
-									const utm = projectToUtm48N(site.lon, site.lat);
-									const anchor = matchedAnchors[index];
-									const siteAnalysis = analysis.sites[index];
-									return (
-										<li key={letters[index] ?? index}>
-											<div className="study-compare-site-head">
-												<strong>{siteHeading(siteAnalysis)}</strong>
-												<button
-													type="button"
-													onClick={() => removeSite(index)}
-													aria-label={`${text.remove} ${letters[index]}`}
-												>
-													{text.remove}
-												</button>
-											</div>
-											{anchor ? (
-												<label className="study-compare-check study-compare-anchor-check">
-													<input
-														type="checkbox"
-														checked={Boolean(
-															excludedAnchors[
-																anchorExclusionKey(scope.industry, anchor.id)
-															],
-														)}
-														onChange={(event) => {
-															const key = anchorExclusionKey(
-																scope.industry,
-																anchor.id,
-															);
-															setExcludedAnchors((prev) => ({
-																...prev,
-																[key]: event.target.checked,
-															}));
-														}}
-													/>
-													<span>
-														{fill(text.whyAnchorToggle, {
-															name: anchor.name,
-															id: anchor.id,
-														})}
-													</span>
-												</label>
-											) : null}
-											{siteAnalysis &&
-											siteAnalysis.scoreResult.excludedAnchorIds.length > 0 ? (
-												<p className="hue-hint">
-													{fill(text.whyAnchorExcludedStatus, {
-														excluded: number(
-															siteAnalysis.scoreResult.excludedAnchorIds.length,
-														),
-														matched: number(
-															siteAnalysis.scoreResult.matchedPoiCount,
-														),
-														counted: number(
-															siteAnalysis.scoreResult.countedCompetitorCount,
-														),
-													})}
-												</p>
-											) : null}
-											<div className="study-compare-site-grid">
-												<label className="study-compare-field">
-													<span>{text.lat}</span>
-													<input
-														type="number"
-														step={0.0001}
-														value={site.lat}
-														onChange={(event) =>
-															moveSite(index, {
-																...site,
-																lat: Number(event.target.value),
-															})
-														}
-													/>
-												</label>
-												<label className="study-compare-field">
-													<span>{text.lon}</span>
-													<input
-														type="number"
-														step={0.0001}
-														value={site.lon}
-														onChange={(event) =>
-															moveSite(index, {
-																...site,
-																lon: Number(event.target.value),
-															})
-														}
-													/>
-												</label>
-											</div>
-											<div className="study-actions study-compare-nudge">
-												<button
-													type="button"
-													aria-label={`${text.nudgeUp} ${letters[index]}`}
-													onClick={() =>
-														moveSite(index, nudgeByMeters(site, 0, nudgeMeters))
-													}
-												>
-													↑
-												</button>
-												<button
-													type="button"
-													aria-label={`${text.nudgeDown} ${letters[index]}`}
-													onClick={() =>
-														moveSite(
-															index,
-															nudgeByMeters(site, 0, -nudgeMeters),
-														)
-													}
-												>
-													↓
-												</button>
-												<button
-													type="button"
-													aria-label={`${text.nudgeLeft} ${letters[index]}`}
-													onClick={() =>
-														moveSite(
-															index,
-															nudgeByMeters(site, -nudgeMeters, 0),
-														)
-													}
-												>
-													←
-												</button>
-												<button
-													type="button"
-													aria-label={`${text.nudgeRight} ${letters[index]}`}
-													onClick={() =>
-														moveSite(index, nudgeByMeters(site, nudgeMeters, 0))
-													}
-												>
-													→
-												</button>
-												<span className="study-compare-nudge-badge">
-													±{nudgeMeters} m
-												</span>
-											</div>
-										</li>
-									);
-								})}
-							</ol>
-						</fieldset>
-					</div>
-				</details>
-			</div>
-			<section
-				className="study-compare-mobile-v5"
-				data-populated={analysis.sites.length > 0}
-				aria-label={text.mobileSummaryTitle}
-			>
-				<section
-					className="study-compare-mobile-score-card"
-					aria-labelledby="compare-mobile-score-title"
-				>
-					<div className="study-compare-mobile-photo">
-						<Image
-							src="/hue/sights/ngo-mon.webp"
-							alt={
-								vi ? "Ngọ Môn Đại Nội Huế" : "Ngọ Môn Gate, Huế Imperial City"
-							}
-							width={640}
-							height={360}
-							unoptimized
-						/>
-					</div>
-					<div className="study-compare-mobile-title">
-						<h2 id="compare-mobile-score-title">
-							{vi
-								? `So sánh ${analysis.sites.length} mặt bằng`
-								: `Compare ${analysis.sites.length} sites`}{" "}
-							{analysis.industryLabel[locale].toLowerCase()}
-						</h2>
-						<p>
-							{formatRadius(effectiveRadiusKm)} · {analysis.weightsLabel}
-						</p>
-					</div>
-					<div className="study-compare-mobile-scores">
-						{analysis.sites.map((site) => (
-							<div
-								className={`study-compare-mobile-score ${site.isLeader ? "is-leader" : ""}`}
-								key={`mobile-score-${site.letter}`}
-							>
-								<div>
-									<span>
-										{site.name} — {site.scoreResult.ward || site.letter}
-									</span>
-									<strong>{number(site.scoreResult.score, 2)} / 100</strong>
-								</div>
-								<div className="study-compare-mobile-score-track">
-									<span
-										style={{
-											width: `${Math.max(0, Math.min(site.scoreResult.score ?? 0, 100))}%`,
-											backgroundColor: ["#7d2419", "#086b60", "#174b68"][
-												site.index
-											],
-										}}
-									/>
-								</div>
-							</div>
-						))}
-					</div>
-				</section>
-
-				<section
-					className="study-compare-mobile-layer-card"
-					aria-labelledby="compare-mobile-layers-title"
-				>
-					<h2 id="compare-mobile-layers-title">
-						{vi ? "6 lớp dữ liệu TP. Huế" : "Six Huế data layers"}
-					</h2>
-					<div className="study-compare-mobile-layer-grid">
-						{mobileLayerStats.map(([display, value, label]) => (
-							<div key={label}>
-								<strong>{value === null ? "—" : display}</strong>
-								<span>{label}</span>
-							</div>
-						))}
-					</div>
-				</section>
-
-				<section
-					className="study-compare-mobile-culture"
-					aria-labelledby="compare-mobile-culture-title"
-				>
-					<h2 id="compare-mobile-culture-title">
-						{vi ? "Văn hóa và thị trường" : "Culture and markets"}
-					</h2>
-					<div>
-						<a href="/hue#discover-food">
-							<Image
-								src="/hue/media/ca-phe-muoi.webp"
-								alt=""
-								width={320}
-								height={200}
-								unoptimized
-							/>
-							<strong>{vi ? "Cà phê muối" : "Salt coffee"}</strong>
-						</a>
-						<a href="/hue#discover-craft">
-							<Image
-								src="/hue/media/lang-huong-thuy-xuan.webp"
-								alt=""
-								width={320}
-								height={200}
-								unoptimized
-							/>
-							<strong>
-								{vi ? "Làng hương Thủy Xuân" : "Thủy Xuân incense village"}
-							</strong>
-						</a>
-					</div>
-				</section>
-			</section>
-
-			<section
-				className="study-compare-opportunity"
-				aria-labelledby="compare-opportunity-title"
-			>
-				<div>
-					<h2 id="compare-opportunity-title">
-						{vi ? "Ma trận cơ hội theo phường, xã" : "Ward opportunity matrix"}
-					</h2>
-					<p>
-						{vi
-							? "X: mật độ dân số · Y: POI cùng ngành trên 10.000 dân"
-							: "X: population density · Y: same-sector POIs per 10,000 residents"}{" "}
-						·{" "}
-						{
-							mobileOpportunityPoints.filter(
-								(ward) => ward.density !== null && ward.per10k !== null,
-							).length
-						}
-						/{mobileOpportunityPoints.length}{" "}
-						{vi ? "đơn vị có đủ dữ liệu." : "areas with complete data."}
-					</p>
-				</div>
-				{mobileOpportunityPoints.some(
-					(ward) => ward.density !== null && ward.per10k !== null,
-				) ? (
-					<div
-						className="study-compare-opportunity-plot"
-						role="img"
-						aria-labelledby="compare-opportunity-title"
-					>
-						<small className="matrix-y">{number(maxPer10k, 1)}</small>
-						<small className="matrix-x">{number(maxDensity, 0)} /km²</small>
-						<small className="matrix-origin">0</small>
-						{mobileOpportunityPoints.map((ward) => {
-							if (ward.density === null || ward.per10k === null) return null;
-							return (
-								<span
-									key={ward.code}
-									title={`${ward.name}: ${number(ward.density, 0)} ${vi ? "người" : "people"}/km²; ${number(ward.per10k, 1)} ${vi ? "POI/10.000 dân" : "POIs/10,000 residents"}`}
-									style={{
-										left: `${(ward.density / maxDensity) * 96}%`,
-										bottom: `${(ward.per10k / maxPer10k) * 96}%`,
-									}}
-								/>
-							);
-						})}
-					</div>
-				) : (
-					<p className="hue-hint">
-						{vi
-							? "Chưa có đủ lớp dữ liệu để vẽ ma trận."
-							: "Insufficient data for the matrix."}
-					</p>
-				)}
-				<details>
-					<summary>
-						{vi ? "Bảng số liệu từng phường, xã" : "Ward data table"}
-					</summary>
-					<div className="study-table">
-						<table>
-							<thead>
-								<tr>
-									<th>{vi ? "Địa bàn" : "Area"}</th>
-									<th>{vi ? "Người/km²" : "People/km²"}</th>
-									<th>
-										{vi
-											? "POI cùng ngành/10.000 dân"
-											: "Sector POIs/10,000 residents"}
-									</th>
-								</tr>
-							</thead>
-							<tbody>
-								{mobileOpportunityPoints.map((ward) => (
-									<tr key={ward.code}>
-										<th scope="row">{ward.name}</th>
-										<td>
-											{ward.density === null ? "—" : number(ward.density, 0)}
-										</td>
-										<td>
-											{ward.per10k === null ? "—" : number(ward.per10k, 1)}
-										</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
-				</details>
-			</section>
-
-			{topThreeModel ? (
-				<TopThreeVerdictCard
-					model={topThreeModel}
-					onInspectEvidence={handleInspectEvidence}
-					onCompareSite={handleTopThreeCompare}
-					getFieldworkHref={(item) => buildTopThreeFieldworkAction(item).href}
-					onSendToFieldwork={(item) => {
-						buildTopThreeFieldworkAction(item).send();
-					}}
-				/>
-			) : null}
-
-			{/* ====================== 4. COMPACT DIFFERENCE TABLE ====================== */}
-			{analysis.sites.length === 0 ? null : (
-				<section
-					className="study-section"
-					aria-labelledby="study-compare-table"
-				>
-					<h2 id="study-compare-table">{text.tableTitle}</h2>
-					<button
-						type="button"
-						aria-expanded={fullTable}
-						aria-controls="compare-metrics"
-						onClick={() => setFullTable((v) => !v)}
-					>
-						{fullTable
-							? vi
-								? "Rút gọn bảng"
-								: "Show fewer rows"
-							: vi
-								? "Xem đầy đủ chỉ số"
-								: "Show all metrics"}
-					</button>
-					<p className="hue-hint">{text.tableHint}</p>
-					<p className="hue-hint">
-						{fill(text.tableScope, {
-							term: competitorRowLabel,
-							industry: analysis.industryLabel[locale],
-							radius: km(effectiveRadiusKm),
-						})}
-					</p>
-					{!hasPois ? <p className="hue-hint">{text.noPois}</p> : null}
-					<div className="study-table">
-						<table id="compare-metrics">
-							<thead>
-								<tr>
-									<th scope="col">{text.tableColumn}</th>
-									{analysis.sites.map((site) => (
-										<th scope="col" key={`${site.letter}-head`}>
-											{site.letter}
-											{site.isLeader ? " ★" : ""}
-										</th>
-									))}
-								</tr>
-							</thead>
-							<tbody>
-								<tr>
-									<th scope="row">{text.score}</th>
-									{analysis.sites.map((site) => {
-										const result = site.scoreResult;
-										const label =
-											result.score === null
-												? (result.reason && gapReason(result.reason, text)) ||
-													text.notScored
-												: number(result.scoreRaw ?? result.score, 1);
-										return (
-											<td
-												key={`${site.letter}-score`}
-												className={
-													site.isLeader ? "study-compare-best" : undefined
-												}
-											>
-												{label}
-											</td>
-										);
-									})}
-								</tr>
-								<tr>
-									<th scope="row">{competitorRowLabel}</th>
-									{analysis.sites.map((site) => {
-										const matched = site.scoreResult.matchedPoiCount;
-										const counted = site.scoreResult.countedCompetitorCount;
-										const excludedCount =
-											site.scoreResult.excludedAnchorIds.length;
-										return (
-											<td key={`${site.letter}-competitors`}>
-												{count(counted)}
-												{excludedCount > 0 && matched !== null
-													? ` (${number(matched)} − ${number(excludedCount)})`
-													: ""}
-											</td>
-										);
-									})}
-								</tr>
-								<tr hidden={!fullTable}>
-									<th scope="row">
-										{fill(text.broadGroupRow, {
-											group: analysis.broadGroupLabel[locale],
-										})}
-									</th>
-									{analysis.sites.map((site) => (
-										<td key={`${site.letter}-broad`}>
-											{count(site.scoreResult.broadGroupCount)}
-										</td>
-									))}
-								</tr>
-								<tr hidden={!fullTable}>
-									<th scope="row">{text.density}</th>
-									{analysis.sites.map((site) => (
-										<td key={`${site.letter}-density`}>
-											{number(site.survey.densityPerKm2, 1)}
-										</td>
-									))}
-								</tr>
-								<tr>
-									<th scope="row">{text.poiSample}</th>
-									{analysis.sites.map((site) => (
-										<td key={`${site.letter}-pois`}>
-											{count(site.scoreResult.sampleSize)}
-										</td>
-									))}
-								</tr>
-								<tr hidden={!fullTable}>
-									<th scope="row">{text.companySample}</th>
-									{analysis.sites.map((site) => (
-										<td key={`${site.letter}-companies`}>
-											{number(site.scoreResult.companies)}
-										</td>
-									))}
-								</tr>
-								<tr hidden={!fullTable}>
-									<th scope="row">{text.companyReview}</th>
-									{analysis.sites.map((site) => (
-										<td key={`${site.letter}-review`}>
-											{number(
-												site.scoreResult.activityAttractors.reviewCompanies,
-											)}
-										</td>
-									))}
-								</tr>
-								<tr hidden={!fullTable}>
-									<th scope="row">{text.supportEducation}</th>
-									{analysis.sites.map((site) => (
-										<td key={`${site.letter}-education`}>
-											{count(site.survey.support.education)}
-										</td>
-									))}
-								</tr>
-								<tr hidden={!fullTable}>
-									<th scope="row">{text.supportLodging}</th>
-									{analysis.sites.map((site) => (
-										<td key={`${site.letter}-lodging`}>
-											{count(site.survey.support.lodging)}
-										</td>
-									))}
-								</tr>
-								<tr hidden={!fullTable}>
-									<th scope="row">{text.supportTourism}</th>
-									{analysis.sites.map((site) => (
-										<td key={`${site.letter}-tourism`}>
-											{count(site.survey.support.tourism)}
-										</td>
-									))}
-								</tr>
-								<tr>
-									<th scope="row">{text.majorRoad}</th>
-									{analysis.sites.map((site) => {
-										const road = site.scoreResult.nearestMajorRoad;
-										return (
-											<td key={`${site.letter}-road`}>
-												{road
-													? `${road.name || road.kind} · ${number(road.meters)} m`
-													: data.roads
-														? "—"
-														: text.gapMissing}
-											</td>
-										);
-									})}
-								</tr>
-								<tr>
-									<th scope="row">{text.wardShareRow}</th>
-									{analysis.sites.map((site) => {
-										const shares = site.scoreResult.wardShares;
-										const topWards = shares.slice(0, 2);
-										const remainingWards = shares.slice(2);
-										const otherPct = remainingWards.reduce(
-											(sum, ws) => sum + ws.share * 100,
-											0,
-										);
-										const outsideShare = site.scoreResult.outsideShare;
-										const roundedSum =
-											shares.reduce(
-												(sum, ws) => sum + Math.round(ws.share * 1000) / 10,
-												0,
-											) +
-											(outsideShare > 0
-												? Math.round(outsideShare * 1000) / 10
-												: 0);
-										const roundingResidual = 100 - roundedSum;
-										return (
-											<td key={`${site.letter}-wards`}>
-												{shares.length ? (
-													<>
-														<div>
-															{topWards
-																.map(
-																	(ws) =>
-																		`${ws.name} (${number(ws.share * 100, 1)}%)`,
-																)
-																.join(", ")}
-														</div>
-														{remainingWards.length > 0 ? (
-															<div className="hue-hint">
-																{fill(text.wardOtherLabel, {
-																	share: number(otherPct, 1),
-																})}
-																<details className="study-compare-wards-more">
-																	<summary>
-																		{fill(text.wardMoreToggle, {
-																			count: number(remainingWards.length),
-																		})}
-																	</summary>
-																	<span>
-																		{remainingWards
-																			.map(
-																				(ws) =>
-																					`${ws.name} (${number(ws.share * 100, 1)}%)`,
-																			)
-																			.join(", ")}
-																	</span>
-																</details>
-															</div>
-														) : null}
-														{outsideShare > 0 ? (
-															<div className="hue-hint">
-																{fill(text.wardOutsideBoundary, {
-																	share: number(outsideShare * 100, 1),
-																})}
-															</div>
-														) : null}
-														{Math.abs(roundingResidual) >= 0.05 ? (
-															<div className="hue-hint">
-																{fill(text.wardRoundingResidual, {
-																	share: number(Math.abs(roundingResidual), 1),
-																})}
-															</div>
-														) : null}
-													</>
-												) : (
-													site.scoreResult.wardName || "—"
-												)}
-											</td>
-										);
-									})}
-								</tr>
-								<tr hidden={!fullTable}>
-									<th scope="row">{text.clearance}</th>
-									{analysis.sites.map((site) => (
-										<td key={`${site.letter}-clearance`}>
-											{site.survey.insideTerritory === false
-												? text.gapOutside
-												: km(site.survey.clearanceKm)}
-											{site.survey.extendsBeyondTerritory
-												? ` · ${text.beyond}`
-												: ""}
-										</td>
-									))}
-								</tr>
-								<tr>
-									<th scope="row">{vi ? "Đã xác minh" : "Verified checks"}</th>
-									{decisionCandidates.map((c) => {
-										const checks = Object.values(
-											siteEvaluations.get(c.siteId)?.verificationChecks ?? {},
-										);
-										return (
-											<td key={c.siteId}>
-												{checks.length
-													? checks.filter((status) => status === "verified")
-															.length +
-														"/" +
-														checks.length
-													: vi
-														? "Chưa kiểm tra"
-														: "Not checked"}
-												{checks.includes("conflict")
-													? vi
-														? " · Mâu thuẫn"
-														: " · Conflicting evidence"
-													: null}
-											</td>
-										);
-									})}
-								</tr>
-							</tbody>
-						</table>
-					</div>
-				</section>
-			)}
-
-			{/* ====================== 5. GROUPED LOWER TABS ====================== */}
+			{/* ====================== ANALYSIS TABS ====================== */}
 			<div className="study-compare-tabs-shell">
 				<div
 					className="study-compare-tabs study-compare-noprint"
@@ -5762,6 +4652,1179 @@ export function Compare({
 					hidden={activeTab !== "overview"}
 					className="study-compare-tabpanel"
 				>
+					{/* ====================== 2. COMPACT TOOLBAR ====================== */}
+					<section
+						className="study-panel study-compare-toolbar study-compare-noprint"
+						aria-label={text.toolbarTitle}
+					>
+						<div className="study-compare-toolbar-row">
+							<label className="study-compare-inline-field">
+								<span>{text.industry}</span>
+								<select
+									value={scope.industry}
+									onChange={(event) => {
+										if (!confirmScopeChange()) return;
+										setExcludedAnchors({});
+										updateRef.current({
+											industry: event.target
+												.value as (typeof industries)[number],
+										});
+									}}
+								>
+									{industries.map((industry) => (
+										<option key={industry} value={industry}>
+											{industryLabel(industry, locale)}
+										</option>
+									))}
+								</select>
+							</label>
+
+							<div
+								className="study-compare-segmented"
+								role="group"
+								aria-label={text.catchmentModeLabel}
+							>
+								<button
+									type="button"
+									aria-pressed={catchmentMode === "radius"}
+									onClick={() => setCatchmentMode("radius")}
+								>
+									{text.catchmentRadius}
+								</button>
+								{walkingConfigured ? (
+									<button
+										type="button"
+										aria-pressed={catchmentMode === "walking"}
+										onClick={() => setCatchmentMode("walking")}
+									>
+										{text.catchmentWalking}
+									</button>
+								) : localWalkingAvailable ? (
+									<button
+										type="button"
+										data-testid="local-walking-toggle"
+										aria-pressed={catchmentMode === "walking"}
+										onClick={() => setCatchmentMode("walking")}
+									>
+										{text.localWalkingToggle}
+									</button>
+								) : null}
+							</div>
+
+							{catchmentMode === "radius" ? (
+								<div
+									className="study-actions"
+									role="group"
+									aria-label={text.radius}
+								>
+									{radiusChoices.map((choice) => (
+										<button
+											type="button"
+											key={choice}
+											aria-pressed={Math.abs(choice - effectiveRadiusKm) < 1e-9}
+											onClick={() => {
+												if (
+													choice !== effectiveRadiusKm &&
+													!confirmScopeChange()
+												)
+													return;
+												setLocalRadiusOverride(null);
+												setConfigBackup(null);
+												updateRef.current({ radiusKm: choice });
+											}}
+										>
+											{formatRadius(choice)}
+										</button>
+									))}
+								</div>
+							) : (
+								<div
+									className="study-actions"
+									role="group"
+									aria-label={text.walkingMinutesLabel}
+								>
+									{WALKING_ISOCHRONE_MINUTES.map((min) => (
+										<button
+											type="button"
+											key={min}
+											aria-pressed={walkingMinutes === min}
+											onClick={() => setWalkingMinutes(min)}
+										>
+											{fill(text.walkingMinuteOption, { min: String(min) })}
+										</button>
+									))}
+								</div>
+							)}
+						</div>
+
+						<div className="study-compare-toolbar-row">
+							<div className="study-actions">
+								<button
+									type="button"
+									onClick={() => {
+										if (
+											!sites.every(
+												(site, i) =>
+													site.lon === demoCenters[i]?.lon &&
+													site.lat === demoCenters[i]?.lat,
+											) ||
+											sites.length !== demoCenters.length
+										) {
+											if (!confirmScopeChange()) return;
+										}
+										setPreviousSiteC(null);
+										setExcludedAnchors({});
+										updateRef.current({ centers: demoCenters });
+									}}
+								>
+									{text.loadDemo}
+								</button>
+								<button
+									type="button"
+									data-testid="load-case-study"
+									onClick={() => {
+										const sameSites =
+											sites.length === CASE_STUDY_CENTERS.length &&
+											sites.every(
+												(site, i) =>
+													site.lon === CASE_STUDY_CENTERS[i]?.lon &&
+													site.lat === CASE_STUDY_CENTERS[i]?.lat,
+											);
+										if (
+											!sameSites ||
+											scope.industry !== CASE_STUDY_META.industry ||
+											Math.abs(
+												effectiveRadiusKm - CASE_STUDY_META.defaultRadiusKm,
+											) > 1e-9
+										) {
+											if (!confirmScopeChange()) return;
+										}
+										setPreviousSiteC(null);
+										setExcludedAnchors({});
+										setLocalRadiusOverride(null);
+										setConfigBackup(null);
+										updateRef.current({
+											centers: CASE_STUDY_CENTERS.map((point) => ({
+												...point,
+											})),
+											industry: CASE_STUDY_META.industry,
+											radiusKm: CASE_STUDY_META.defaultRadiusKm,
+										});
+									}}
+								>
+									{vi
+										? "Nạp bộ mẫu Cà phê Thuận Hóa (3 điểm)"
+										: "Load Thuận Hóa Café Sample (3 sites)"}
+								</button>
+								<button
+									type="button"
+									data-testid="top-open"
+									aria-controls="top-sites-panel"
+									aria-expanded={topOpen}
+									onClick={() => setTopOpen((value) => !value)}
+								>
+									{vi ? "Tìm Top 5" : "Find Top 5"}
+								</button>
+								<button
+									type="button"
+									data-compare-primary={selecting || undefined}
+									aria-pressed={picking}
+									onClick={() => setPicking((on) => !on)}
+								>
+									{selecting
+										? vi
+											? "Chọn điểm " + letters[sites.length] + " trên bản đồ"
+											: "Pick site " + letters[sites.length] + " on the map"
+										: text.startPick + (sites.length === 2 ? " C" : "")}
+								</button>
+								<button
+									type="button"
+									onClick={reframe}
+									hidden={sites.length < 2 || isMobile}
+									disabled={!cameras[0] && !cameras[1]}
+								>
+									{text.frame}
+								</button>
+								{!isMobile && sites.length >= 2 ? (
+									<button
+										type="button"
+										aria-pressed={linked}
+										onClick={() => setLinked((on) => !on)}
+									>
+										{text.linkPanes}
+									</button>
+								) : null}
+								<button
+									type="button"
+									onClick={() => zoomBothBy(1)}
+									aria-label={text.zoomIn}
+								>
+									+
+								</button>
+								<button
+									type="button"
+									onClick={() => zoomBothBy(-1)}
+									aria-label={text.zoomOut}
+								>
+									−
+								</button>
+							</div>
+						</div>
+					</section>
+
+					<TopSitesPanel
+						data={data}
+						locale={locale}
+						industry={scope.industry}
+						radiusKm={effectiveRadiusKm}
+						weights={weights}
+						scopeWards={scope.wards}
+						walking={catchmentMode === "walking"}
+						onSwitchToRadius={() => setCatchmentMode("radius")}
+						loadRoads={loadRoads}
+						onApply={applyTopSelection}
+						onLocate={(site) => {
+							setActiveTab("overview");
+							for (const camera of camerasRef.current) {
+								camera?.jumpTo({
+									center: [site.lon, site.lat],
+									zoom: camera.getZoom(),
+								});
+							}
+							if (typeof document !== "undefined") {
+								document
+									.getElementById("compare-map-stage")
+									?.scrollIntoView({ behavior: "smooth", block: "start" });
+							}
+						}}
+						currentCenters={sites}
+						hasFinance={hasFinanceDraft}
+						scopeWarning={scopeWarning}
+						pdf={(openLabel) => (
+							<ExportPdf
+								openLabel={openLabel}
+								data={data}
+								analysis={analysis}
+								top={topRun}
+								locale={locale}
+								fromTop
+								researchAddon={researchReportAddon}
+								topResearchAddon={topResearchReportAddon}
+							/>
+						)}
+						excludedIds={siteInputs.flatMap((site) =>
+							site.anchorId ? [site.anchorId] : [],
+						)}
+						open={topOpen}
+						onOpenChange={setTopOpen}
+						onRunResult={setTopRun}
+					/>
+
+					{/* ====================== 3. MAP STAGE (DESKTOP PAIR / MOBILE SINGLE-PANE) ====================== */}
+					<section
+						id="compare-map-stage"
+						className="study-compare-stage study-compare-noprint"
+					>
+						{!isMobile && sites.length >= 3 ? (
+							<div
+								className="study-compare-pair-bar"
+								role="group"
+								aria-label={text.pairSelectorLabel}
+							>
+								<span>{text.pairSelectorLabel}:</span>
+								{pairOptions.map(([l, r]) => {
+									const active =
+										activeDesktopPair[0] === l && activeDesktopPair[1] === r;
+									return (
+										<button
+											type="button"
+											key={`${l}-${r}`}
+											aria-pressed={active}
+											onClick={() => setDesktopPair([l, r])}
+										>
+											{letters[l]} / {letters[r]}
+										</button>
+									);
+								})}
+							</div>
+						) : null}
+
+						{isMobile ? (
+							<div className="study-compare-mobile-stage">
+								{sites.length > 1 ? (
+									<div
+										className="study-compare-mobile-switcher"
+										role="group"
+										aria-label={text.mobilePaneLabel}
+									>
+										{sites.map((_, idx) => (
+											<button
+												type="button"
+												key={`mob-${letters[idx]}`}
+												aria-pressed={activeMobileIndex === idx}
+												onClick={() => setMobileSiteIndex(idx)}
+											>
+												{text.site} {letters[idx]}
+											</button>
+										))}
+									</div>
+								) : null}
+								<div className="study-compare-maps is-mobile-single">
+									{renderMapPane(activeMobileIndex, 0, mobilePaneCenters)}
+								</div>
+							</div>
+						) : (
+							<div className="study-compare-maps">
+								{desktopPaneIndices.map((siteIndex, slot) =>
+									renderMapPane(
+										siteIndex,
+										slot as 0 | 1,
+										paneCenters[slot] ?? noCenter,
+									),
+								)}
+							</div>
+						)}
+					</section>
+
+					{sites.length > 0 && (
+						<ExecutiveSummaryCard
+							locale={locale}
+							brief={researchBrief}
+							siteEvidence={primarySiteEvidence}
+							siteEvaluations={siteEvaluationList}
+							siteCount={analysis.sites.length}
+							roadsLoaded={analysis.roadsLoaded}
+							poisLoaded={analysis.poisLoaded}
+							weightsValid={analysis.weightsValid}
+							verdictState={analysis.verdict.state}
+							industry={scope.industry}
+							radiusKm={effectiveRadiusKm}
+							topLeaderName={topRun?.sites[0]?.name ?? null}
+							datasetVersion={analysis.dataVersion}
+							dataDate={analysis.poisLoaded ? osmSnapshot : null}
+							onInspectEvidence={handleInspectEvidence}
+							onNavigateTab={(target) => {
+								if (target === "fieldwork") {
+									handleSendToFieldwork();
+									window.location.assign(fieldworkHref);
+								} else handleSummaryNavigateTab(target);
+							}}
+						/>
+					)}
+
+					<ResearchBriefCard
+						scope={researchScope}
+						brief={researchBrief}
+						onChange={setResearchBrief}
+						consent={researchConsent}
+						locale={locale}
+						compact
+					/>
+					<label className="research-flow-consent">
+						<input
+							type="checkbox"
+							checked={researchConsent}
+							onChange={(event) =>
+								handleResearchConsentChange(event.target.checked)
+							}
+						/>{" "}
+						{vi
+							? "Cho phép lưu khảo sát và bản ghi đánh giá trên thiết bị"
+							: "Allow survey observations and evaluation records to be saved on this device"}
+					</label>
+
+					<div className="study-compare-settings">
+						<ul className="study-compare-verdict-bullets">
+							{analysis.verdict.bullets[locale].map((bullet) => (
+								<li key={bullet}>{bullet}</li>
+							))}
+						</ul>
+						{sites.length > 0 && (
+							<p className="hue-hint study-compare-verdict-slot">
+								{analysis.verdict.willReplaceC
+									? text.verdictNextSlotReplaceC
+									: fill(text.verdictNextSlotAdd, {
+											slot: analysis.verdict.nextSiteSlot,
+										})}
+							</p>
+						)}
+						{!walkingConfigured ? (
+							<details className="hue-hint study-compare-walking-note">
+								<summary>{text.walkingStatusUnconfigured}</summary>
+								{text.walkingUnconfiguredNote}
+							</details>
+						) : catchmentMode === "walking" ? (
+							<p className="hue-hint study-compare-walking-note">
+								{WALKING_SCORING_NOTE[locale]}
+							</p>
+						) : null}
+						<details
+							className="study-compare-drawer study-compare-noprint"
+							open={sites.length > 0}
+						>
+							<summary>{text.layersAndSitesToggle}</summary>
+							<div className="study-compare-drawer-grid">
+								<fieldset className="study-compare-fieldset">
+									<legend>{text.layers}</legend>
+									<label className="study-compare-check">
+										<input
+											type="checkbox"
+											checked={showCompetition}
+											onChange={(event) =>
+												setShowCompetition(event.target.checked)
+											}
+										/>
+										<span>{text.competition}</span>
+									</label>
+									<label className="study-compare-check">
+										<input
+											type="checkbox"
+											checked={showAmenities}
+											onChange={(event) =>
+												setShowAmenities(event.target.checked)
+											}
+										/>
+										<span>{text.amenities}</span>
+									</label>
+									<label className="study-compare-check">
+										<input
+											type="checkbox"
+											checked={showCompanies}
+											onChange={(event) =>
+												setShowCompanies(event.target.checked)
+											}
+										/>
+										<span>{text.companies}</span>
+									</label>
+									<label className="study-compare-check">
+										<input
+											type="checkbox"
+											checked={showRoads && Boolean(data.roads)}
+											disabled={!data.roads}
+											onChange={(event) => setShowRoads(event.target.checked)}
+										/>
+										<span>{text.roads}</span>
+									</label>
+									{data.roads ? (
+										<p className="hue-hint">{text.roadsHiddenKeepScore}</p>
+									) : (
+										<p className="hue-hint">{text.roadsNote}</p>
+									)}
+									<label className="study-compare-check">
+										<input
+											type="checkbox"
+											checked={heat}
+											onChange={(event) => setHeat(event.target.checked)}
+										/>
+										<span>{text.heat}</span>
+									</label>
+									<div className="study-actions">
+										<span className="hue-hint">{text.mode}:</span>
+										{modeChoices.map((mode) => (
+											<button
+												type="button"
+												key={mode}
+												aria-pressed={mapMode === mode}
+												onClick={() => setMapMode(mode)}
+											>
+												{text[mode]}
+											</button>
+										))}
+									</div>
+								</fieldset>
+
+								<fieldset className="study-compare-fieldset">
+									<legend>{text.sites}</legend>
+									{sites.length === 0 ? (
+										<p className="hue-hint">{text.addSecond}</p>
+									) : null}
+									{sites.length > 0 ? (
+										<div className="study-compare-nudge-step">
+											<span>{text.nudgeMeters}</span>
+											<div className="study-actions study-compare-nudge">
+												{nudgeMeterOptions.map((step) => (
+													<button
+														type="button"
+														key={step}
+														aria-pressed={nudgeMeters === step}
+														onClick={() => setNudgeMeters(step)}
+													>
+														{step} m
+													</button>
+												))}
+											</div>
+										</div>
+									) : null}
+									<ol className="study-compare-sites">
+										{sites.map((site, index) => {
+											const anchor = matchedAnchors[index];
+											const siteAnalysis = analysis.sites[index];
+											return (
+												<li key={letters[index] ?? index}>
+													<div className="study-compare-site-head">
+														<strong>{siteHeading(siteAnalysis)}</strong>
+														<button
+															type="button"
+															onClick={() => removeSite(index)}
+															aria-label={`${text.remove} ${letters[index]}`}
+														>
+															{text.remove}
+														</button>
+													</div>
+													{anchor ? (
+														<label className="study-compare-check study-compare-anchor-check">
+															<input
+																type="checkbox"
+																checked={Boolean(
+																	excludedAnchors[
+																		anchorExclusionKey(
+																			scope.industry,
+																			anchor.id,
+																		)
+																	],
+																)}
+																onChange={(event) => {
+																	const key = anchorExclusionKey(
+																		scope.industry,
+																		anchor.id,
+																	);
+																	setExcludedAnchors((prev) => ({
+																		...prev,
+																		[key]: event.target.checked,
+																	}));
+																}}
+															/>
+															<span>
+																{fill(text.whyAnchorToggle, {
+																	name: anchor.name,
+																	id: anchor.id,
+																})}
+															</span>
+														</label>
+													) : null}
+													{siteAnalysis &&
+													siteAnalysis.scoreResult.excludedAnchorIds.length >
+														0 ? (
+														<p className="hue-hint">
+															{fill(text.whyAnchorExcludedStatus, {
+																excluded: number(
+																	siteAnalysis.scoreResult.excludedAnchorIds
+																		.length,
+																),
+																matched: number(
+																	siteAnalysis.scoreResult.matchedPoiCount,
+																),
+																counted: number(
+																	siteAnalysis.scoreResult
+																		.countedCompetitorCount,
+																),
+															})}
+														</p>
+													) : null}
+													<div className="study-compare-site-grid">
+														<label className="study-compare-field">
+															<span>{text.lat}</span>
+															<input
+																type="number"
+																step={0.0001}
+																value={site.lat}
+																onChange={(event) =>
+																	moveSite(index, {
+																		...site,
+																		lat: Number(event.target.value),
+																	})
+																}
+															/>
+														</label>
+														<label className="study-compare-field">
+															<span>{text.lon}</span>
+															<input
+																type="number"
+																step={0.0001}
+																value={site.lon}
+																onChange={(event) =>
+																	moveSite(index, {
+																		...site,
+																		lon: Number(event.target.value),
+																	})
+																}
+															/>
+														</label>
+													</div>
+													<div className="study-actions study-compare-nudge">
+														<button
+															type="button"
+															aria-label={`${text.nudgeUp} ${letters[index]}`}
+															onClick={() =>
+																moveSite(
+																	index,
+																	nudgeByMeters(site, 0, nudgeMeters),
+																)
+															}
+														>
+															↑
+														</button>
+														<button
+															type="button"
+															aria-label={`${text.nudgeDown} ${letters[index]}`}
+															onClick={() =>
+																moveSite(
+																	index,
+																	nudgeByMeters(site, 0, -nudgeMeters),
+																)
+															}
+														>
+															↓
+														</button>
+														<button
+															type="button"
+															aria-label={`${text.nudgeLeft} ${letters[index]}`}
+															onClick={() =>
+																moveSite(
+																	index,
+																	nudgeByMeters(site, -nudgeMeters, 0),
+																)
+															}
+														>
+															←
+														</button>
+														<button
+															type="button"
+															aria-label={`${text.nudgeRight} ${letters[index]}`}
+															onClick={() =>
+																moveSite(
+																	index,
+																	nudgeByMeters(site, nudgeMeters, 0),
+																)
+															}
+														>
+															→
+														</button>
+														<span className="study-compare-nudge-badge">
+															±{nudgeMeters} m
+														</span>
+													</div>
+												</li>
+											);
+										})}
+									</ol>
+								</fieldset>
+							</div>
+						</details>
+					</div>
+					<section
+						className="study-compare-mobile-v5"
+						data-populated={analysis.sites.length > 0}
+						aria-label={text.mobileSummaryTitle}
+					>
+						<section
+							className="study-compare-mobile-score-card"
+							aria-labelledby="compare-mobile-score-title"
+						>
+							<div className="study-compare-mobile-photo">
+								<Image
+									src="/hue/sights/ngo-mon.webp"
+									alt={
+										vi
+											? "Ngọ Môn Đại Nội Huế"
+											: "Ngọ Môn Gate, Huế Imperial City"
+									}
+									width={640}
+									height={360}
+									unoptimized
+								/>
+							</div>
+							<div className="study-compare-mobile-title">
+								<h2 id="compare-mobile-score-title">
+									{vi
+										? `So sánh ${analysis.sites.length} mặt bằng`
+										: `Compare ${analysis.sites.length} sites`}{" "}
+									{analysis.industryLabel[locale].toLowerCase()}
+								</h2>
+								<p>
+									{formatRadius(effectiveRadiusKm)} · {analysis.weightsLabel}
+								</p>
+							</div>
+							<div className="study-compare-mobile-scores">
+								{analysis.sites.map((site) => (
+									<div
+										className={`study-compare-mobile-score ${site.isLeader ? "is-leader" : ""}`}
+										key={`mobile-score-${site.letter}`}
+									>
+										<div>
+											<span>
+												{site.name} — {site.scoreResult.ward || site.letter}
+											</span>
+											<strong>{number(site.scoreResult.score, 2)} / 100</strong>
+										</div>
+										<div className="study-compare-mobile-score-track">
+											<span
+												style={{
+													width: `${Math.max(0, Math.min(site.scoreResult.score ?? 0, 100))}%`,
+													backgroundColor: ["#7d2419", "#086b60", "#174b68"][
+														site.index
+													],
+												}}
+											/>
+										</div>
+									</div>
+								))}
+							</div>
+						</section>
+
+						<section
+							className="study-compare-mobile-layer-card"
+							aria-labelledby="compare-mobile-layers-title"
+						>
+							<h2 id="compare-mobile-layers-title">
+								{vi ? "6 lớp dữ liệu TP. Huế" : "Six Huế data layers"}
+							</h2>
+							<div className="study-compare-mobile-layer-grid">
+								{mobileLayerStats.map(([display, value, label]) => (
+									<div key={label}>
+										<strong>{value === null ? "—" : display}</strong>
+										<span>{label}</span>
+									</div>
+								))}
+							</div>
+						</section>
+
+						<section
+							className="study-compare-mobile-culture"
+							aria-labelledby="compare-mobile-culture-title"
+						>
+							<h2 id="compare-mobile-culture-title">
+								{vi ? "Văn hóa và thị trường" : "Culture and markets"}
+							</h2>
+							<div>
+								<a href="/hue#discover-food">
+									<Image
+										src="/hue/media/ca-phe-muoi.webp"
+										alt=""
+										width={320}
+										height={200}
+										unoptimized
+									/>
+									<strong>{vi ? "Cà phê muối" : "Salt coffee"}</strong>
+								</a>
+								<a href="/hue#discover-craft">
+									<Image
+										src="/hue/media/lang-huong-thuy-xuan.webp"
+										alt=""
+										width={320}
+										height={200}
+										unoptimized
+									/>
+									<strong>
+										{vi ? "Làng hương Thủy Xuân" : "Thủy Xuân incense village"}
+									</strong>
+								</a>
+							</div>
+						</section>
+					</section>
+
+					<section
+						className="study-compare-opportunity"
+						aria-labelledby="compare-opportunity-title"
+					>
+						<div>
+							<h2 id="compare-opportunity-title">
+								{vi
+									? "Ma trận cơ hội theo phường, xã"
+									: "Ward opportunity matrix"}
+							</h2>
+							<p>
+								{vi
+									? "X: mật độ dân số · Y: POI cùng ngành trên 10.000 dân"
+									: "X: population density · Y: same-sector POIs per 10,000 residents"}{" "}
+								·{" "}
+								{
+									mobileOpportunityPoints.filter(
+										(ward) => ward.density !== null && ward.per10k !== null,
+									).length
+								}
+								/{mobileOpportunityPoints.length}{" "}
+								{vi ? "đơn vị có đủ dữ liệu." : "areas with complete data."}
+							</p>
+						</div>
+						{mobileOpportunityPoints.some(
+							(ward) => ward.density !== null && ward.per10k !== null,
+						) ? (
+							<div
+								className="study-compare-opportunity-plot"
+								role="img"
+								aria-labelledby="compare-opportunity-title"
+							>
+								<small className="matrix-y">{number(maxPer10k, 1)}</small>
+								<small className="matrix-x">{number(maxDensity, 0)} /km²</small>
+								<small className="matrix-origin">0</small>
+								{mobileOpportunityPoints.map((ward) => {
+									if (ward.density === null || ward.per10k === null)
+										return null;
+									return (
+										<span
+											key={ward.code}
+											title={`${ward.name}: ${number(ward.density, 0)} ${vi ? "người" : "people"}/km²; ${number(ward.per10k, 1)} ${vi ? "POI/10.000 dân" : "POIs/10,000 residents"}`}
+											style={{
+												left: `${(ward.density / maxDensity) * 96}%`,
+												bottom: `${(ward.per10k / maxPer10k) * 96}%`,
+											}}
+										/>
+									);
+								})}
+							</div>
+						) : (
+							<p className="hue-hint">
+								{vi
+									? "Chưa có đủ lớp dữ liệu để vẽ ma trận."
+									: "Insufficient data for the matrix."}
+							</p>
+						)}
+						<details>
+							<summary>
+								{vi ? "Bảng số liệu từng phường, xã" : "Ward data table"}
+							</summary>
+							<div className="study-table">
+								<table>
+									<thead>
+										<tr>
+											<th>{vi ? "Địa bàn" : "Area"}</th>
+											<th>{vi ? "Người/km²" : "People/km²"}</th>
+											<th>
+												{vi
+													? "POI cùng ngành/10.000 dân"
+													: "Sector POIs/10,000 residents"}
+											</th>
+										</tr>
+									</thead>
+									<tbody>
+										{mobileOpportunityPoints.map((ward) => (
+											<tr key={ward.code}>
+												<th scope="row">{ward.name}</th>
+												<td>
+													{ward.density === null
+														? "—"
+														: number(ward.density, 0)}
+												</td>
+												<td>
+													{ward.per10k === null ? "—" : number(ward.per10k, 1)}
+												</td>
+											</tr>
+										))}
+									</tbody>
+								</table>
+							</div>
+						</details>
+					</section>
+
+					{topThreeModel ? (
+						<TopThreeVerdictCard
+							model={topThreeModel}
+							onInspectEvidence={handleInspectEvidence}
+							onCompareSite={handleTopThreeCompare}
+							getFieldworkHref={(item) =>
+								buildTopThreeFieldworkAction(item).href
+							}
+							onSendToFieldwork={(item) => {
+								buildTopThreeFieldworkAction(item).send();
+							}}
+						/>
+					) : null}
+
+					{/* ====================== 4. COMPACT DIFFERENCE TABLE ====================== */}
+					{analysis.sites.length === 0 ? null : (
+						<section
+							className="study-section"
+							aria-labelledby="study-compare-table"
+						>
+							<h2 id="study-compare-table">{text.tableTitle}</h2>
+							<button
+								type="button"
+								aria-expanded={fullTable}
+								aria-controls="compare-metrics"
+								onClick={() => setFullTable((v) => !v)}
+							>
+								{fullTable
+									? vi
+										? "Rút gọn bảng"
+										: "Show fewer rows"
+									: vi
+										? "Xem đầy đủ chỉ số"
+										: "Show all metrics"}
+							</button>
+							<p className="hue-hint">{text.tableHint}</p>
+							<p className="hue-hint">
+								{fill(text.tableScope, {
+									term: competitorRowLabel,
+									industry: analysis.industryLabel[locale],
+									radius: km(effectiveRadiusKm),
+								})}
+							</p>
+							{!hasPois ? <p className="hue-hint">{text.noPois}</p> : null}
+							<div className="study-table">
+								<table id="compare-metrics">
+									<thead>
+										<tr>
+											<th scope="col">{text.tableColumn}</th>
+											{analysis.sites.map((site) => (
+												<th scope="col" key={`${site.letter}-head`}>
+													{site.letter}
+													{site.isLeader ? " ★" : ""}
+												</th>
+											))}
+										</tr>
+									</thead>
+									<tbody>
+										<tr>
+											<th scope="row">{text.score}</th>
+											{analysis.sites.map((site) => {
+												const result = site.scoreResult;
+												const label =
+													result.score === null
+														? (result.reason &&
+																gapReason(result.reason, text)) ||
+															text.notScored
+														: number(result.scoreRaw ?? result.score, 1);
+												return (
+													<td
+														key={`${site.letter}-score`}
+														className={
+															site.isLeader ? "study-compare-best" : undefined
+														}
+													>
+														{label}
+													</td>
+												);
+											})}
+										</tr>
+										<tr>
+											<th scope="row">{competitorRowLabel}</th>
+											{analysis.sites.map((site) => {
+												const matched = site.scoreResult.matchedPoiCount;
+												const counted = site.scoreResult.countedCompetitorCount;
+												const excludedCount =
+													site.scoreResult.excludedAnchorIds.length;
+												return (
+													<td key={`${site.letter}-competitors`}>
+														{count(counted)}
+														{excludedCount > 0 && matched !== null
+															? ` (${number(matched)} − ${number(excludedCount)})`
+															: ""}
+													</td>
+												);
+											})}
+										</tr>
+										<tr hidden={!fullTable}>
+											<th scope="row">
+												{fill(text.broadGroupRow, {
+													group: analysis.broadGroupLabel[locale],
+												})}
+											</th>
+											{analysis.sites.map((site) => (
+												<td key={`${site.letter}-broad`}>
+													{count(site.scoreResult.broadGroupCount)}
+												</td>
+											))}
+										</tr>
+										<tr hidden={!fullTable}>
+											<th scope="row">{text.density}</th>
+											{analysis.sites.map((site) => (
+												<td key={`${site.letter}-density`}>
+													{number(site.survey.densityPerKm2, 1)}
+												</td>
+											))}
+										</tr>
+										<tr>
+											<th scope="row">{text.poiSample}</th>
+											{analysis.sites.map((site) => (
+												<td key={`${site.letter}-pois`}>
+													{count(site.scoreResult.sampleSize)}
+												</td>
+											))}
+										</tr>
+										<tr hidden={!fullTable}>
+											<th scope="row">{text.companySample}</th>
+											{analysis.sites.map((site) => (
+												<td key={`${site.letter}-companies`}>
+													{number(site.scoreResult.companies)}
+												</td>
+											))}
+										</tr>
+										<tr hidden={!fullTable}>
+											<th scope="row">{text.companyReview}</th>
+											{analysis.sites.map((site) => (
+												<td key={`${site.letter}-review`}>
+													{number(
+														site.scoreResult.activityAttractors.reviewCompanies,
+													)}
+												</td>
+											))}
+										</tr>
+										<tr hidden={!fullTable}>
+											<th scope="row">{text.supportEducation}</th>
+											{analysis.sites.map((site) => (
+												<td key={`${site.letter}-education`}>
+													{count(site.survey.support.education)}
+												</td>
+											))}
+										</tr>
+										<tr hidden={!fullTable}>
+											<th scope="row">{text.supportLodging}</th>
+											{analysis.sites.map((site) => (
+												<td key={`${site.letter}-lodging`}>
+													{count(site.survey.support.lodging)}
+												</td>
+											))}
+										</tr>
+										<tr hidden={!fullTable}>
+											<th scope="row">{text.supportTourism}</th>
+											{analysis.sites.map((site) => (
+												<td key={`${site.letter}-tourism`}>
+													{count(site.survey.support.tourism)}
+												</td>
+											))}
+										</tr>
+										<tr>
+											<th scope="row">{text.majorRoad}</th>
+											{analysis.sites.map((site) => {
+												const road = site.scoreResult.nearestMajorRoad;
+												return (
+													<td key={`${site.letter}-road`}>
+														{road
+															? `${road.name || road.kind} · ${number(road.meters)} m`
+															: data.roads
+																? "—"
+																: text.gapMissing}
+													</td>
+												);
+											})}
+										</tr>
+										<tr>
+											<th scope="row">{text.wardShareRow}</th>
+											{analysis.sites.map((site) => {
+												const shares = site.scoreResult.wardShares;
+												const topWards = shares.slice(0, 2);
+												const remainingWards = shares.slice(2);
+												const otherPct = remainingWards.reduce(
+													(sum, ws) => sum + ws.share * 100,
+													0,
+												);
+												const outsideShare = site.scoreResult.outsideShare;
+												const roundedSum =
+													shares.reduce(
+														(sum, ws) => sum + Math.round(ws.share * 1000) / 10,
+														0,
+													) +
+													(outsideShare > 0
+														? Math.round(outsideShare * 1000) / 10
+														: 0);
+												const roundingResidual = 100 - roundedSum;
+												return (
+													<td key={`${site.letter}-wards`}>
+														{shares.length ? (
+															<>
+																<div>
+																	{topWards
+																		.map(
+																			(ws) =>
+																				`${ws.name} (${number(ws.share * 100, 1)}%)`,
+																		)
+																		.join(", ")}
+																</div>
+																{remainingWards.length > 0 ? (
+																	<div className="hue-hint">
+																		{fill(text.wardOtherLabel, {
+																			share: number(otherPct, 1),
+																		})}
+																		<details className="study-compare-wards-more">
+																			<summary>
+																				{fill(text.wardMoreToggle, {
+																					count: number(remainingWards.length),
+																				})}
+																			</summary>
+																			<span>
+																				{remainingWards
+																					.map(
+																						(ws) =>
+																							`${ws.name} (${number(ws.share * 100, 1)}%)`,
+																					)
+																					.join(", ")}
+																			</span>
+																		</details>
+																	</div>
+																) : null}
+																{outsideShare > 0 ? (
+																	<div className="hue-hint">
+																		{fill(text.wardOutsideBoundary, {
+																			share: number(outsideShare * 100, 1),
+																		})}
+																	</div>
+																) : null}
+																{Math.abs(roundingResidual) >= 0.05 ? (
+																	<div className="hue-hint">
+																		{fill(text.wardRoundingResidual, {
+																			share: number(
+																				Math.abs(roundingResidual),
+																				1,
+																			),
+																		})}
+																	</div>
+																) : null}
+															</>
+														) : (
+															site.scoreResult.wardName || "—"
+														)}
+													</td>
+												);
+											})}
+										</tr>
+										<tr hidden={!fullTable}>
+											<th scope="row">{text.clearance}</th>
+											{analysis.sites.map((site) => (
+												<td key={`${site.letter}-clearance`}>
+													{site.survey.insideTerritory === false
+														? text.gapOutside
+														: km(site.survey.clearanceKm)}
+													{site.survey.extendsBeyondTerritory
+														? ` · ${text.beyond}`
+														: ""}
+												</td>
+											))}
+										</tr>
+										<tr>
+											<th scope="row">
+												{vi ? "Đã xác minh" : "Verified checks"}
+											</th>
+											{decisionCandidates.map((c) => {
+												const checks = Object.values(
+													siteEvaluations.get(c.siteId)?.verificationChecks ??
+														{},
+												);
+												return (
+													<td key={c.siteId}>
+														{checks.length
+															? checks.filter((status) => status === "verified")
+																	.length +
+																"/" +
+																checks.length
+															: vi
+																? "Chưa kiểm tra"
+																: "Not checked"}
+														{checks.includes("conflict")
+															? vi
+																? " · Mâu thuẫn"
+																: " · Conflicting evidence"
+															: null}
+													</td>
+												);
+											})}
+										</tr>
+									</tbody>
+								</table>
+							</div>
+						</section>
+					)}
+
 					{/* P0.1 / P0.2 Explainability ("Vì sao có điểm này?") */}
 					<section
 						id="compare-why-score"
@@ -5778,7 +5841,7 @@ export function Compare({
 								aria-label={whyExpanded ? text.whyCollapse : text.whyExpand}
 								onClick={() => setWhyExpanded((open) => !open)}
 							>
-								{whyExpanded ? "−" : "+"}
+								{whyExpanded ? text.whyCollapse : text.whyExpand}
 							</button>
 						</div>
 						<p className="hue-hint">{text.whyHint}</p>
@@ -6151,6 +6214,7 @@ export function Compare({
 							<details
 								className="study-compare-preview-details"
 								data-testid="dasymetric-preview"
+								open={dasymetricOpen}
 								onToggle={(event) =>
 									setDasymetricOpen(event.currentTarget.open)
 								}
@@ -6212,7 +6276,7 @@ export function Compare({
 					{/* P1.1 4x5 Sensitivity Matrix */}
 					<details
 						id="compare-matrix"
-						className="study-section"
+						className="study-section study-compare-methods"
 						aria-labelledby="compare-matrix-title"
 					>
 						<summary id="compare-matrix-title">{text.matrixTitle}</summary>
@@ -6375,16 +6439,15 @@ export function Compare({
 								</button>
 							</div>
 						) : null}
+						{/* P1.1 Multi-radius chart */}
+						<section className="study-section">
+							<SiteMultiRadiusChart
+								series={analysis.multiRadiusSeries}
+								activeRadiusKm={effectiveRadiusKm}
+								competitorLabel={competitorRowLabel}
+							/>
+						</section>
 					</details>
-
-					{/* P1.1 Multi-radius chart */}
-					<section className="study-section">
-						<SiteMultiRadiusChart
-							series={analysis.multiRadiusSeries}
-							activeRadiusKm={effectiveRadiusKm}
-							competitorLabel={competitorRowLabel}
-						/>
-					</section>
 				</div>
 
 				{/* -------- TAB 2: MARKET (Weights + Radar + Circle Overlap) -------- */}
@@ -6625,7 +6688,10 @@ export function Compare({
 																{!est ? (
 																	<button
 																		type="button"
-																		onClick={() => setActiveTab("finance")}
+																		onClick={() => {
+																			setActiveTab("finance");
+																			revealSection("study-compare-finance");
+																		}}
 																	>
 																		{vi
 																			? "Mở tab Tài chính"
@@ -6705,6 +6771,7 @@ export function Compare({
 						<details
 							className="study-compare-preview-details"
 							data-testid="access-v3-preview"
+							open={accessV3Open}
 							onToggle={(event) => setAccessV3Open(event.currentTarget.open)}
 						>
 							<summary>{text.accessV3Title}</summary>
@@ -7308,6 +7375,14 @@ export function Compare({
 
 /* ====================================================== Finance & Print Report */
 
+const blankCapexDraft = () => ({
+	fitOut: "",
+	equipment: "",
+	deposit: "",
+	licensesAndSetup: "",
+	workingCapitalReserve: "",
+});
+
 function CompareFinanceAndReport({
 	previousSiteC,
 	researchConsent,
@@ -7383,13 +7458,7 @@ function CompareFinanceAndReport({
 	);
 	const [refundDepositAtEnd, setRefundDepositAtEnd] = useState(true);
 	const [cashFlowHorizon, setCashFlowHorizon] = useState<CashFlowHorizon>(12);
-	const blankCapexDraft = () => ({
-		fitOut: "",
-		equipment: "",
-		deposit: "",
-		licensesAndSetup: "",
-		workingCapitalReserve: "",
-	});
+
 	const [capexRows, setCapexRows] = useState<
 		Record<keyof CapexBreakdown, string>[]
 	>(() =>
@@ -8745,6 +8814,7 @@ function CompareFinanceAndReport({
 													: "Rent \\ Orders/day"}
 											</th>
 											{rentOrdersMatrix.orders.map((orderCount, oIdx) => (
+												// biome-ignore lint/suspicious/noArrayIndexKey: Fixed sensitivity steps can round to the same order count.
 												<th scope="col" key={`hm-col-${oIdx}-${orderCount}`}>
 													{number(orderCount, 0)}
 												</th>
@@ -8913,20 +8983,20 @@ function CompareFinanceAndReport({
 				>
 					<h2 id="hue-compare-report">{text.reportTitle}</h2>
 					<p className="hue-hint">{text.reportHint}</p>
-					<div className="study-actions hue-compare-noprint">
+					<div className="study-actions hue-compare-noprint study-compare-report-actions">
+						<div data-testid="pdf-report-mount">
+							<ExportPdf
+								data={data}
+								analysis={analysis}
+								top={topRun}
+								locale={locale}
+								researchAddon={researchReportAddon}
+								topResearchAddon={topResearchReportAddon}
+							/>
+						</div>
 						<button type="button" onClick={() => window.print()}>
 							{text.print}
 						</button>
-					</div>
-					<div data-testid="pdf-report-mount">
-						<ExportPdf
-							data={data}
-							analysis={analysis}
-							top={topRun}
-							locale={locale}
-							researchAddon={researchReportAddon}
-							topResearchAddon={topResearchReportAddon}
-						/>
 					</div>
 
 					<dl className="study-compare-report-list">
