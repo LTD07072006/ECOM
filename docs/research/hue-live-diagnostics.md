@@ -1,0 +1,24 @@
+# Huế: reported ~25 s AI abort and Compare → Fieldwork 503
+
+Method: static trace of `b2b09be82b8db01efd6ed69837d97a373f8f9504` and local tooling checks. **0 live HTTP probes** (no GET, HEAD or POST), no consent, paid calls, login attempts or deployment changes. No verified production target, deployed revision, request trace or server logs were supplied. Neither symptom was reproduced here.
+
+## Study AI
+
+- `src/features/hue/studies/StudyAI.tsx:189–198,272–287,367–413`: the widget starts a **55 s** timer. Changing the signature (first three wards and center coordinates, industry, radius or finance) or unmounting aborts the in-flight controller. A stale/unmounted result is ignored. These events can happen before the deadline.
+- `study-ai.ts:156,622–650,671–739,806–808` in that directory: a second **55 s** timer starts around the same POST to `/api/hue/study-ai` (not another 55 s after the first). It relays caller cancellation and races fetch and NDJSON reads against abort. Receiving facts does not reset the timer.
+- `src/app/api/hue/study-ai/route.ts:17,43–137`: Next declares `maxDuration = 60` seconds, not evidence of an ingress limit. Missing layers can produce 503 before streaming. The NDJSON path combines request disconnect and stream cancellation, emits facts then data or an error record, and requests `X-Accel-Buffering: no`. HTTP 200 alone cannot establish completion.
+- `study-ai-server.ts:166–218,276–330,448–572`: consent/access and provider selection precede a **50 s** model-stage signal shared with any correction attempt, combined with caller and, for managed settings, route cancellation. No model or an outage can yield a rules answer. Provider choice is runtime-dependent. `docker-compose.yml` defines CLIProxyAPI and passes `CLIPROXY_BASE_URL`; this does not establish the live backend.
+- `src/features/ai/{cliproxy-chat,zai-chat,openai-compatible-chat}.ts`: compatible requests POST to the resolved base plus `/chat/completions`. The default **44 s** total budget is divided among remaining models (ceiling), capped at **22 s** per attempt, or **44 s** for CLIProxy's sole `zai/glm-5.3`. Z.ai specifies 22 s. Route cancellation also applies. Anthropic uses its SDK instead. An attempt expiring near 22 s does **not** establish a browser abort at 25 s.
+
+## Identify the 503 by path first
+
+- `src/features/hue/studies/Compare.tsx:2199–2282`, `compare-isochrone.ts:693–731,789–827` and `src/app/api/hue/isochrone/route.ts:69–85,106–136`: `GET ?check=1` reports configuration without contacting Valhalla. Strict walking requests (`strict=1`) can return 503 `routing_unconfigured` or `routing_unavailable`; the client converts failures to results. Compare can compute locally when unconfigured and roads exist. Fieldwork's `studies/fieldwork-catchment.ts` computes locally. Timing across navigation alone does not identify the caller.
+- `src/features/hue/engines/{WeMapFieldworkCanvas,LeafletFieldworkMap}.tsx`: WeMap mount has a **15 s** guard and failure switches to Leaflet. `src/app/api/site-visit/wemap/[...asset]/route.ts:176–216` returns 204 for unconfigured style, 503 for other unconfigured assets, 502 on failed upstream load (12 s timeout). Separately `src/app/api/hue/vietmap/[...asset]/route.ts` maps unavailable assets to 503 (10 s upstream timeout). Do not attribute VIETMAP to WeMap: `wemap-map.ts:714` separates the engines. A working fallback does not identify which request failed.
+
+## Operator checks
+
+SSH executable and local config file present; Docker, kubectl and Vercel CLIs absent from PATH. No matching `ECOM_*HOST`, `ECOM_*DEPLOY`, `DEPLOY_HOST`, `SSH_HOST`, `DOCKER_HOST`, `KUBECONFIG` or `VERCEL_TOKEN` environment names found. No config contents, credential values or keys inspected. Deployment access **unverified**, not ruled out.
+
+1. Confirm the served revision and actual ingress chain. Use existing sanitized network records with navigation preserved: method, path template, initiator, UTC start/end, status versus cancelled, and request ID. Omit cookies, bodies, precise coordinates, query values and personal identifiers. Check whether the 503 started before navigation; distinguish page/RSC, map asset, routing and unrelated background requests.
+2. For an existing AI incident, correlate first byte, first facts, last chunk, scope/navigation changes and disconnect with ingress upstream status/timing and application/provider attempt durations. Check effective idle/read and total limits and buffering at each hop. Distinguish a closed stream from a completed fallback. Do not replay consented requests or tune limits without this evidence.
+3. If an approved public origin becomes available, a single anonymous `GET /api/hue/isochrone?check=1` can check configuration only. Use existing service logs for reachability and match the exact failing path before investigating routing, map configuration or missing layers.
