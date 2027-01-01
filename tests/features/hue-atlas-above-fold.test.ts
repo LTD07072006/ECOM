@@ -114,6 +114,24 @@ function order(html: string, needles: readonly string[]): number[] {
 	});
 }
 
+test("Atlas puts shortlist and ward actions before supporting evidence", () => {
+	for (const locale of ["vi", "en"] as const) {
+		const html = renderAtlas({ locale });
+		const positions = order(
+			html,
+			["shortlist", "wards", "scope", "banks", "groups", "context"].map(
+				(id) => `aria-labelledby="hue-atlas-${id}"`,
+			),
+		);
+		expect(positions).toEqual([...positions].sort((a, b) => a - b));
+		for (const id of ["banks", "groups", "context"]) {
+			expect(html).toContain(
+				`<details class="study-section hue-atlas-fold" aria-labelledby="hue-atlas-${id}"><summary`,
+			);
+		}
+	}
+});
+
 describe("P2 #4 · ranking and legend come first in the panel", () => {
 	test("the ranking sits before the 2D/3D controls and the legend before the exclusions", () => {
 		const html = flat(renderAtlas());

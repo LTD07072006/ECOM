@@ -50,12 +50,6 @@ import {
 	visibleAtlasBuckets,
 } from "./atlas-data";
 import "./atlas.css";
-import {
-	HUE_CITY_MACRO,
-	HUE_TOURISM_SEASONALITY,
-	HUE_UNIVERSITY_CLUSTERS,
-	HUE_UNIVERSITY_ENROLLMENT_CITATIONS,
-} from "../hue-ward-context";
 import atlasCasesBundle from "../demo-cases/atlas-cases.json";
 import { DemoCaseBar } from "../demo-cases/DemoCaseBar";
 import {
@@ -68,6 +62,12 @@ import {
 	readActiveMasterDemoCase,
 	useMasterDemoAutoApply,
 } from "../demo-cases/storage";
+import {
+	HUE_CITY_MACRO,
+	HUE_TOURISM_SEASONALITY,
+	HUE_UNIVERSITY_CLUSTERS,
+	HUE_UNIVERSITY_ENROLLMENT_CITATIONS,
+} from "../hue-ward-context";
 import { boundsCenter, placeDetail } from "./point-readout";
 import { StudyMap } from "./StudyMap";
 import { StudyPointReadout } from "./StudyPointReadout";
@@ -534,9 +534,11 @@ export function Atlas({
 			if (state.scrollToSection && typeof document !== "undefined") {
 				const targetId = state.scrollToSection;
 				requestAnimationFrame(() => {
-					document
-						.querySelector(`[aria-labelledby="${targetId}"]`)
-						?.scrollIntoView({ behavior: "smooth", block: "start" });
+					const target = document.querySelector(
+						`[aria-labelledby="${targetId}"]`,
+					);
+					if (target instanceof HTMLDetailsElement) target.open = true;
+					target?.scrollIntoView({ behavior: "smooth", block: "start" });
 				});
 			}
 		},
@@ -1355,228 +1357,6 @@ export function Atlas({
 				</section>
 			</div>
 
-			<section className="study-section" aria-labelledby="hue-atlas-scope">
-				<h2 id="hue-atlas-scope">
-					{copy.scopeHeading(scope.wards.length, scopeLimit)}
-				</h2>
-				<p className="hue-hint">{copy.scopeNote}</p>
-				{scope.wards.length ? (
-					<ul className="hue-atlas-chips">
-						{scope.wards.map((code) => {
-							const name = names.get(code) ?? code;
-							return (
-								<li key={code}>
-									<button type="button" onClick={() => selectWard(code)}>
-										{name}
-									</button>
-									<button
-										type="button"
-										className="hue-clear"
-										aria-label={copy.removeWardLabel(name)}
-										onClick={() => toggleScope(code)}
-									>
-										×
-									</button>
-								</li>
-							);
-						})}
-					</ul>
-				) : (
-					<p className="hue-hint">{copy.scopeEmpty}</p>
-				)}
-				<div className="study-actions">
-					<button
-						type="button"
-						disabled={!scope.wards.length}
-						onClick={() => {
-							update({ wards: [] });
-							setPicked(null);
-							setLimitHit(false);
-						}}
-					>
-						{copy.clearScope}
-					</button>
-				</div>
-				{limitHit ? (
-					<p className="hue-hint" role="status">
-						{copy.scopeFull}
-					</p>
-				) : null}
-			</section>
-
-			<section className="study-section" aria-labelledby="hue-atlas-banks">
-				<h2 id="hue-atlas-banks">{copy.bankHeading}</h2>
-				<div className="study-table">
-					<table>
-						<caption>{copy.bankHeading}</caption>
-						<thead>
-							<tr>
-								<th scope="col">{copy.columnValue}</th>
-								{banks.map((bank) => (
-									<th key={bank.bank} scope="col">
-										{bank.bank === "north" ? copy.bankNorth : copy.bankSouth}
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{atlasMetrics.map((entry) => (
-								<tr key={entry.key}>
-									<th scope="row">{entry.label[locale]}</th>
-									{banks.map((bank) => (
-										<td key={bank.bank}>
-											{atlasFigure(
-												atlasBankValue(bank, entry.key),
-												entry,
-												locale,
-											)}
-										</td>
-									))}
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
-				{banks.map((bank) => {
-					const label = bank.bank === "north" ? copy.bankNorth : copy.bankSouth;
-					const dropped = bank.codes.filter((code) => excludedCodes.has(code));
-					return (
-						<div key={bank.bank}>
-							{bank.missing.length ? (
-								<p className="hue-hint">
-									{label}: {copy.bankMissing(bank.missing.join(", "))}
-								</p>
-							) : null}
-							{dropped.length ? (
-								<p className="hue-hint">
-									{label}:{" "}
-									{copy.bankExcluded(
-										dropped.map((code) => names.get(code) ?? code).join(", "),
-									)}
-								</p>
-							) : null}
-						</div>
-					);
-				})}
-			</section>
-
-			<section className="study-section" aria-labelledby="hue-atlas-wards">
-				<h2 id="hue-atlas-wards">{copy.wardHeading}</h2>
-				<p className="hue-hint">{copy.wardHint}</p>
-				<div className="study-table hue-atlas-ward-table">
-					<table>
-						<caption>
-							{copy.wardHeading} · {active.label[locale]}
-							{scope.wards.length > 0
-								? ` · ${copy.viewingWards(scope.wards.length)}`
-								: ""}
-							{" · "}
-							{copy.shortlistCount(shortlist.length)}
-						</caption>
-						<thead>
-							<tr>
-								<th scope="col">{copy.columnName}</th>
-								<th scope="col">{copy.columnBank}</th>
-								<th scope="col">{copy.columnValue}</th>
-								<th scope="col">
-									{excluded.length > 0
-										? copy.columnRankFiltered
-										: copy.columnRankCityWide}
-								</th>
-								<th scope="col">{copy.columnCoverage}</th>
-								<th scope="col">{copy.columnGaps}</th>
-								<th scope="col">{copy.columnSector}</th>
-								<th scope="col">{copy.columnAdd}</th>
-							</tr>
-						</thead>
-						<tbody>
-							{ranked.map(({ row, value, rank }) => {
-								const gap = row.gaps === null ? null : row.gaps.length;
-								const inScope = scope.wards.includes(row.code);
-								return (
-									<tr
-										key={row.code}
-										data-in-scope={inScope ? "true" : undefined}
-									>
-										<th scope="row">
-											<button
-												type="button"
-												data-ward={row.code}
-												aria-pressed={inScope}
-												onClick={() => selectWard(row.code)}
-											>
-												{row.name}
-											</button>
-											{inScope ? (
-												<span className="hue-atlas-scope-pill">
-													{copy.scopeBadge}
-												</span>
-											) : null}
-										</th>
-										<td>
-											{row.bank === "north"
-												? copy.bankNorth
-												: row.bank === "south"
-													? copy.bankSouth
-													: "—"}
-										</td>
-										<td>
-											{(() => {
-												const status = atlasCellStatus(row, metric);
-												if (status === "not-recorded-in-sample")
-													return copy.notRecorded;
-												if (status === "missing-layer") return "—";
-												return atlasFigure(value, active, locale);
-											})()}
-										</td>
-										<td>{rank ?? "—"}</td>
-										<td>
-											{row.coverage === null
-												? "—"
-												: `${atlasNumber(row.coverage, 0, locale)} %`}
-										</td>
-										<td>{gap === null ? "—" : atlasNumber(gap, 0, locale)}</td>
-										<td>
-											{row.sector
-												? poiGroupLabel(row.sector, locale)
-												: copy.noFigure}
-										</td>
-										<td>
-											{(() => {
-												const picked = shortlistHas(shortlist, row.code);
-												return (
-													<button
-														type="button"
-														data-picked={picked ? "true" : "false"}
-														aria-label={
-															picked
-																? copy.removeShortlistLabel(row.name)
-																: copy.addLabel(row.name)
-														}
-														disabled={
-															!picked && shortlist.length >= shortlistMax
-														}
-														onClick={() =>
-															setShortlist(
-																picked
-																	? shortlistRemove(shortlist, row.code)
-																	: shortlistAdd(shortlist, row.code),
-															)
-														}
-													>
-														{picked ? copy.columnPicked : copy.columnAddAction}
-													</button>
-												);
-											})()}
-										</td>
-									</tr>
-								);
-							})}
-						</tbody>
-					</table>
-				</div>
-			</section>
-
 			<section className="study-section" aria-labelledby="hue-atlas-shortlist">
 				<h2 id="hue-atlas-shortlist">{copy.shortlistHeading}</h2>
 				<p className="hue-hint">{copy.shortlistHint}</p>
@@ -1687,8 +1467,236 @@ export function Atlas({
 				)}
 			</section>
 
-			<section className="study-section" aria-labelledby="hue-atlas-groups">
-				<h2 id="hue-atlas-groups">{copy.groupHeading}</h2>
+			<section className="study-section" aria-labelledby="hue-atlas-wards">
+				<h2 id="hue-atlas-wards">{copy.wardHeading}</h2>
+				<p className="hue-hint">{copy.wardHint}</p>
+				<div className="study-table hue-atlas-ward-table">
+					<table>
+						<caption>
+							{copy.wardHeading} · {active.label[locale]}
+							{scope.wards.length > 0
+								? ` · ${copy.viewingWards(scope.wards.length)}`
+								: ""}
+							{" · "}
+							{copy.shortlistCount(shortlist.length)}
+						</caption>
+						<thead>
+							<tr>
+								<th scope="col">{copy.columnName}</th>
+								<th scope="col">{copy.columnAdd}</th>
+								<th scope="col">{copy.columnBank}</th>
+								<th scope="col">{copy.columnValue}</th>
+								<th scope="col">
+									{excluded.length > 0
+										? copy.columnRankFiltered
+										: copy.columnRankCityWide}
+								</th>
+								<th scope="col">{copy.columnCoverage}</th>
+								<th scope="col">{copy.columnGaps}</th>
+								<th scope="col">{copy.columnSector}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{ranked.map(({ row, value, rank }) => {
+								const gap = row.gaps === null ? null : row.gaps.length;
+								const inScope = scope.wards.includes(row.code);
+								return (
+									<tr
+										key={row.code}
+										data-in-scope={inScope ? "true" : undefined}
+									>
+										<th scope="row">
+											<button
+												type="button"
+												data-ward={row.code}
+												aria-pressed={inScope}
+												onClick={() => selectWard(row.code)}
+											>
+												{row.name}
+											</button>
+											{inScope ? (
+												<span className="hue-atlas-scope-pill">
+													{copy.scopeBadge}
+												</span>
+											) : null}
+										</th>
+										<td>
+											{(() => {
+												const picked = shortlistHas(shortlist, row.code);
+												return (
+													<button
+														type="button"
+														data-picked={picked ? "true" : "false"}
+														aria-label={
+															picked
+																? copy.removeShortlistLabel(row.name)
+																: copy.addLabel(row.name)
+														}
+														disabled={
+															!picked && shortlist.length >= shortlistMax
+														}
+														onClick={() =>
+															setShortlist(
+																picked
+																	? shortlistRemove(shortlist, row.code)
+																	: shortlistAdd(shortlist, row.code),
+															)
+														}
+													>
+														{picked ? copy.columnPicked : copy.columnAddAction}
+													</button>
+												);
+											})()}
+										</td>
+										<td>
+											{row.bank === "north"
+												? copy.bankNorth
+												: row.bank === "south"
+													? copy.bankSouth
+													: "—"}
+										</td>
+										<td>
+											{(() => {
+												const status = atlasCellStatus(row, metric);
+												if (status === "not-recorded-in-sample")
+													return copy.notRecorded;
+												if (status === "missing-layer") return "—";
+												return atlasFigure(value, active, locale);
+											})()}
+										</td>
+										<td>{rank ?? "—"}</td>
+										<td>
+											{row.coverage === null
+												? "—"
+												: `${atlasNumber(row.coverage, 0, locale)} %`}
+										</td>
+										<td>{gap === null ? "—" : atlasNumber(gap, 0, locale)}</td>
+										<td>
+											{row.sector
+												? poiGroupLabel(row.sector, locale)
+												: copy.noFigure}
+										</td>
+									</tr>
+								);
+							})}
+						</tbody>
+					</table>
+				</div>
+			</section>
+
+			<section className="study-section" aria-labelledby="hue-atlas-scope">
+				<h2 id="hue-atlas-scope">
+					{copy.scopeHeading(scope.wards.length, scopeLimit)}
+				</h2>
+				<p className="hue-hint">{copy.scopeNote}</p>
+				{scope.wards.length ? (
+					<ul className="hue-atlas-chips">
+						{scope.wards.map((code) => {
+							const name = names.get(code) ?? code;
+							return (
+								<li key={code}>
+									<button type="button" onClick={() => selectWard(code)}>
+										{name}
+									</button>
+									<button
+										type="button"
+										className="hue-clear"
+										aria-label={copy.removeWardLabel(name)}
+										onClick={() => toggleScope(code)}
+									>
+										×
+									</button>
+								</li>
+							);
+						})}
+					</ul>
+				) : (
+					<p className="hue-hint">{copy.scopeEmpty}</p>
+				)}
+				<div className="study-actions">
+					<button
+						type="button"
+						disabled={!scope.wards.length}
+						onClick={() => {
+							update({ wards: [] });
+							setPicked(null);
+							setLimitHit(false);
+						}}
+					>
+						{copy.clearScope}
+					</button>
+				</div>
+				{limitHit ? (
+					<p className="hue-hint" role="status">
+						{copy.scopeFull}
+					</p>
+				) : null}
+			</section>
+
+			<details
+				className="study-section hue-atlas-fold"
+				aria-labelledby="hue-atlas-banks"
+			>
+				<summary id="hue-atlas-banks">{copy.bankHeading}</summary>
+				<div className="study-table">
+					<table>
+						<caption>{copy.bankHeading}</caption>
+						<thead>
+							<tr>
+								<th scope="col">{copy.columnValue}</th>
+								{banks.map((bank) => (
+									<th key={bank.bank} scope="col">
+										{bank.bank === "north" ? copy.bankNorth : copy.bankSouth}
+									</th>
+								))}
+							</tr>
+						</thead>
+						<tbody>
+							{atlasMetrics.map((entry) => (
+								<tr key={entry.key}>
+									<th scope="row">{entry.label[locale]}</th>
+									{banks.map((bank) => (
+										<td key={bank.bank}>
+											{atlasFigure(
+												atlasBankValue(bank, entry.key),
+												entry,
+												locale,
+											)}
+										</td>
+									))}
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+				{banks.map((bank) => {
+					const label = bank.bank === "north" ? copy.bankNorth : copy.bankSouth;
+					const dropped = bank.codes.filter((code) => excludedCodes.has(code));
+					return (
+						<div key={bank.bank}>
+							{bank.missing.length ? (
+								<p className="hue-hint">
+									{label}: {copy.bankMissing(bank.missing.join(", "))}
+								</p>
+							) : null}
+							{dropped.length ? (
+								<p className="hue-hint">
+									{label}:{" "}
+									{copy.bankExcluded(
+										dropped.map((code) => names.get(code) ?? code).join(", "),
+									)}
+								</p>
+							) : null}
+						</div>
+					);
+				})}
+			</details>
+
+			<details
+				className="study-section hue-atlas-fold"
+				aria-labelledby="hue-atlas-groups"
+			>
+				<summary id="hue-atlas-groups">{copy.groupHeading}</summary>
 				{groupCoverage ? (
 					<div className="study-table">
 						<table>
@@ -1736,14 +1744,17 @@ export function Atlas({
 				) : (
 					<p className="hue-hint">{copy.groupsMissingLayer}</p>
 				)}
-			</section>
+			</details>
 
-			<section className="study-section" aria-labelledby="hue-atlas-context">
-				<h2 id="hue-atlas-context">
+			<details
+				className="study-section hue-atlas-fold"
+				aria-labelledby="hue-atlas-context"
+			>
+				<summary id="hue-atlas-context">
 					{locale === "vi"
 						? "Bối cảnh đại học, sức mua vĩ mô và mùa vụ du lịch"
 						: "University clusters, macro purchasing power & tourism seasonality"}
-				</h2>
+				</summary>
 
 				<div className="hue-atlas-context-grid">
 					<section aria-labelledby="hue-atlas-context-university">
@@ -2012,7 +2023,7 @@ export function Atlas({
 						</ul>
 					</section>
 				</div>
-			</section>
+			</details>
 		</div>
 	);
 }
