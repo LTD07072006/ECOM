@@ -31,6 +31,20 @@ function loadRealHueData(): Data {
 }
 
 describe("Fieldwork (/hue/fieldwork) JSON demo cases", () => {
+	test("four linked steps follow visit order and expose every demo destination", () => {
+		const page = readFileSync("src/features/hue/studies/Fieldwork.tsx", "utf8");
+		let previous = -1;
+		for (const step of ["sites", "plan", "survey", "summary"]) {
+			expect(page).toContain(`href="#hue-fieldwork-${step}"`);
+			const index = page.indexOf(`id="hue-fieldwork-${step}"`);
+			expect(index).toBeGreaterThan(previous);
+			previous = index;
+		}
+		for (const { state } of fieldworkCasesRaw.cases) {
+			expect(page).toContain(`id="${state.scrollToSection}"`);
+		}
+	});
+
 	test("bundle parses strictly and contains 4 unique cases without 2025 labels", () => {
 		const parsed = parseDemoCaseJson(
 			JSON.stringify(fieldworkCasesRaw),
